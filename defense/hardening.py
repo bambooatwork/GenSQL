@@ -275,6 +275,8 @@ Files in this folder:
 | `nginx-security-headers.conf` | HTTPS redirect, security headers, no directory index, no TRACE, rate limit. |
 | `apache-security-headers.conf` | The same controls for Apache 2.4. |
 | `db-least-privilege.sql` | Narrow database accounts for MySQL, PostgreSQL and SQL Server. |
+| `github-action.yml` | CI workflow: audit on every push and pull request, upload the SARIF report to code scanning. |
+| `pre-commit-config.yaml` | Runs the secret scan before each commit, so a key never reaches the remote. |
 
 How to use this pack:
 
@@ -288,6 +290,76 @@ How to use this pack:
 5. Apply the database grants and confirm the app still works with the narrow account.
 
 Nothing here is applied automatically. Read each file before you deploy it.
+"""
+
+
+GITHUB_ACTION = """# GenSQL Defense - CI workflow
+# Copy to .github/workflows/gensql-defense.yml
+# Runs the audit on every push and pull request, and on a weekly schedule so a
+# newly published CVE in your dependency list shows up without a code change.
+
+name: GenSQL Defense
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  defense:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Audit source code
+        run: python -m defense audit . --format sarif --output defense.sarif --fail-on HIGH
+
+      - name: Check dependencies
+        run: python -m defense deps . --online
+
+      - name: Scan for secrets
+        run: python -m defense secrets . --fail-on HIGH
+
+      - name: Upload SARIF to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: defense.sarif
+
+      - name: Keep the HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: defense-report
+          path: |
+            defense.sarif
+            defense-report.html
+"""
+
+PRE_COMMIT = """# GenSQL Defense - pre-commit hook
+# Copy to .pre-commit-config.yaml, then run: pre-commit install
+# It stops a commit that adds a credential. Remove the hook with: pre-commit uninstall
+
+repos:
+  - repo: local
+    hooks:
+      - id: gensql-defense-secrets
+        name: GenSQL Defense - secret scan
+        entry: python -m defense secrets .
+        language: system
+        pass_filenames: false
+        always_run: true
 """
 
 
@@ -335,6 +407,8 @@ def bundle():
         "nginx-security-headers.conf": NGINX_SNIPPET,
         "apache-security-headers.conf": APACHE_SNIPPET,
         "db-least-privilege.sql": DB_SNIPPET,
+        "github-action.yml": GITHUB_ACTION,
+        "pre-commit-config.yaml": PRE_COMMIT,
     }
 
 

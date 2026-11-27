@@ -6,6 +6,7 @@ import json
 import os
 from typing import Optional
 
+from defense import scoring
 from defense.models import Report, Severity
 
 _COLORS = {
@@ -27,6 +28,11 @@ _HTML_COLORS = {
     Severity.INFO: "#6b7280",
 }
 
+GRADE_COLORS = {
+    "A+": "#0f9d58", "A": "#1a9e4b", "B": "#7cb342",
+    "C": "#f9a825", "D": "#ef6c00", "E": "#d84315", "F": "#c62828",
+}
+
 
 def _paint(text, color, enabled):
     # type: (str, str, bool) -> str
@@ -37,6 +43,9 @@ def _paint(text, color, enabled):
 
 def render_text(report, color=True, show_fix=True):
     # type: (Report, bool, bool) -> str
+    findings = report.sorted_findings()
+    summary = scoring.summarise(findings)
+
     out = []
     out.append(_paint("=" * 74, _DIM, color))
     out.append(_paint(report.title, _BOLD, color))
@@ -45,10 +54,39 @@ def render_text(report, color=True, show_fix=True):
             out.append("  %-10s %s" % (key + ":", report.meta[key]))
     out.append(_paint("=" * 74, _DIM, color))
 
-    findings = report.sorted_findings()
+    grade_line = "  Grade %s  (%d/100)  %s" % (
+        summary["grade"],
+        summary["score"],
+        summary["verdict"],
+    )
+    out.append(_paint(grade_line, _BOLD, color))
+    out.append("")
+
     if not findings:
         out.append("No findings. Nothing to fix in what was checked.")
         return "\n".join(out)
+
+    counts = summary["counts"]
+    out.append("  " + "  ".join(
+        "%s: %d" % (level, counts.get(level, 0)) for level in Severity.ALL
+    ))
+    if summary["categories"]:
+        out.append("")
+        out.append(_paint("  By category", _DIM, color))
+        for category, bucket in sorted(
+            summary["categories"].items(), key=lambda item: -item[1]["total"]
+        ):
+            out.append("    %-16s %d" % (category, bucket["total"]))
+
+    if summary["actions"]:
+        out.append("")
+        out.append(_paint("  Fix these first", _BOLD, color))
+        for line in scoring.action_plan(summary):
+            for index, piece in enumerate(_wrap(line, 70)):
+                out.append(("  " if index == 0 else "     ") + piece)
+
+    out.append("")
+    out.append(_paint("-" * 74, _DIM, color))
 
     for finding in findings:
         label = "[%s] %s" % (finding.severity, finding.rule)
@@ -56,8 +94,11 @@ def render_text(report, color=True, show_fix=True):
         out.append(_paint(label, _COLORS.get(finding.severity, ""), color))
         out.append("  %s" % finding.title)
         out.append("  %s %s" % (_paint("at:", _DIM, color), finding.location))
-        if finding.cwe:
-            out.append("  %s %s" % (_paint("cwe:", _DIM, color), finding.cwe))
+        meta = " | ".join(
+            part for part in (finding.cwe, finding.extra.get("owasp", "")) if part
+        )
+        if meta:
+            out.append("  %s %s" % (_paint("ref:", _DIM, color), meta))
         if finding.evidence:
             label = "code:" if finding.file else "seen:"
             out.append("  %s %s" % (_paint(label, _DIM, color), finding.evidence))
@@ -71,11 +112,6 @@ def render_text(report, color=True, show_fix=True):
 
     out.append("")
     out.append(_paint("-" * 74, _DIM, color))
-    counts = report.counts()
-    summary = "  ".join(
-        "%s: %d" % (level, counts.get(level, 0)) for level in Severity.ALL
-    )
-    out.append(summary)
     out.append(report.summary_line())
     return "\n".join(out)
 
@@ -104,16 +140,21 @@ def render_json(report, indent=2):
 
 def render_html(report):
     # type: (Report) -> str
-    counts = report.counts()
+    findings = report.sorted_findings()
+    summary = scoring.summarise(findings)
+    counts = summary["counts"]
+    grade = summary["grade"]
+    grade_color = GRADE_COLORS.get(grade, "#6b7280")
+
     rows = []
-    for finding in report.sorted_findings():
+    for finding in findings:
         color = _HTML_COLORS.get(finding.severity, "#6b7280")
         rows.append(
             """
       <tr>
         <td><span class="badge" style="background:%s">%s</span></td>
         <td><code>%s</code></td>
-        <td><strong>%s</strong><div class="detail">%s</div>%s</td>
+        <td><strong>%s</strong><div class="detail">%s</div>%s<div class="refs">%s</div></td>
         <td><code>%s</code></td>
         <td><code>%s</code></td>
       </tr>"""
@@ -127,6 +168,13 @@ def render_html(report):
                     '<div class="fix"><b>Fix:</b> %s</div>' % html.escape(finding.fix)
                     if finding.fix
                     else ""
+                ),
+                html.escape(
+                    " | ".join(
+                        part
+                        for part in (finding.cwe, finding.extra.get("owasp", ""))
+                        if part
+                    )
                 ),
                 html.escape(finding.location),
                 html.escape(finding.evidence),
@@ -147,6 +195,22 @@ def render_html(report):
         % (_HTML_COLORS[level], _HTML_COLORS[level], level, counts.get(level, 0))
         for level in Severity.ALL
     )
+    actions = "".join(
+        "<li><b>%s</b> <span class=\"sev\">%s &middot; %d finding(s)</span><br>%s</li>"
+        % (
+            html.escape(action["title"]),
+            html.escape(action["severity"]),
+            action["count"],
+            html.escape(action["fix"] or ""),
+        )
+        for action in summary["actions"]
+    )
+    category_rows = "".join(
+        "<tr><td>%s</td><td>%d</td></tr>" % (html.escape(name), bucket["total"])
+        for name, bucket in sorted(
+            summary["categories"].items(), key=lambda item: -item[1]["total"]
+        )
+    )
 
     return """<!DOCTYPE html>
 <html lang="en">
@@ -161,12 +225,24 @@ def render_html(report):
          font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   h1 { font-size: 24px; margin: 0 0 6px; }
+  h2 { font-size: 17px; margin: 28px 0 10px; }
   .sub { color: #5b6674; font-size: 13px; margin-bottom: 18px; }
+  .hero { display: flex; gap: 18px; align-items: center; background: #fff; border-radius: 12px;
+          padding: 18px 20px; box-shadow: 0 1px 3px rgba(16,24,40,.08); margin-bottom: 18px; }
+  .grade { width: 74px; height: 74px; border-radius: 50%%; display: flex; align-items: center;
+           justify-content: center; color: #fff; font-size: 30px; font-weight: 800; flex: 0 0 auto; }
+  .hero p { margin: 0; }
+  .hero .verdict { color: #5b6674; font-size: 13px; }
+  .hero .score { font-size: 13px; color: #5b6674; }
   ul.meta { list-style: none; padding: 0; margin: 0 0 18px; color: #5b6674; font-size: 13px; }
   ul.meta li { margin-bottom: 2px; }
-  .chips { margin-bottom: 20px; }
+  .chips { margin-bottom: 8px; }
   .chip { display: inline-block; padding: 3px 10px; margin-right: 6px; border-radius: 999px;
           border: 1px solid; font-size: 12px; font-weight: 600; background: #fff; }
+  ol.actions { background: #fff; border-radius: 12px; padding: 16px 16px 16px 34px;
+               box-shadow: 0 1px 3px rgba(16,24,40,.08); margin: 0 0 8px; }
+  ol.actions li { margin-bottom: 12px; font-size: 13.5px; }
+  ol.actions .sev { color: #5b6674; font-weight: 400; font-size: 12px; }
   table { width: 100%%; border-collapse: collapse; background: #fff; border-radius: 10px;
           overflow: hidden; box-shadow: 0 1px 3px rgba(16,24,40,.08); }
   th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid #e6e9ee;
@@ -176,21 +252,48 @@ def render_html(report):
   tr:last-child td { border-bottom: 0; }
   .badge { color: #fff; padding: 2px 8px; border-radius: 5px; font-size: 11px; font-weight: 700; }
   .detail { color: #4b5663; margin-top: 4px; }
+  .refs { color: #8a93a0; font-size: 11.5px; margin-top: 4px; }
   .fix { color: #0f5132; background: #eefaf2; border-left: 3px solid #34a853;
          padding: 6px 10px; margin-top: 8px; border-radius: 4px; font-size: 12.5px; }
   code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
          font-size: 12.5px; background: #f1f3f7; padding: 1px 5px; border-radius: 4px;
          word-break: break-word; }
   .clean { text-align: center; color: #12805c; padding: 28px; }
+  .two { display: flex; gap: 18px; flex-wrap: wrap; }
+  .two > div { flex: 1 1 280px; }
   footer { margin-top: 22px; color: #7b8593; font-size: 12px; }
+  @media print { body { background: #fff; } .hero, table, ol.actions { box-shadow: none; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>%s</h1>
   <div class="sub">%s</div>
+
+  <div class="hero">
+    <div class="grade" style="background:%s">%s</div>
+    <div>
+      <p><b>%s</b></p>
+      <p class="verdict">%s</p>
+      <p class="score">Score %d/100 &middot; %d finding(s)</p>
+    </div>
+  </div>
+
   <ul class="meta">%s</ul>
   <div class="chips">%s</div>
+
+  <div class="two">
+    <div>
+      <h2>Fix these first</h2>
+      <ol class="actions">%s</ol>
+    </div>
+    <div>
+      <h2>By category</h2>
+      <table><thead><tr><th>Category</th><th>Findings</th></tr></thead><tbody>%s</tbody></table>
+    </div>
+  </div>
+
+  <h2>All findings</h2>
   <table>
     <thead><tr><th>Severity</th><th>Rule</th><th>Issue</th><th>Location</th><th>Evidence</th></tr></thead>
     <tbody>%s</tbody>
@@ -203,8 +306,16 @@ def render_html(report):
         html.escape(report.title),
         html.escape(report.title),
         html.escape(report.summary_line()),
+        grade_color,
+        html.escape(grade),
+        html.escape(summary["verdict"]),
+        html.escape(summary["verdict"]),
+        summary["score"],
+        len(findings),
         meta_rows,
         chips,
+        actions or "<li>Nothing to do.</li>",
+        category_rows or "<tr><td>None</td><td>0</td></tr>",
         "".join(rows),
         datetime.datetime.now().strftime("%d/%m/%Y %H:%M"),
     )

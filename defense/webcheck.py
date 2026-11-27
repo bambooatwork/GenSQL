@@ -1,12 +1,17 @@
 """Passive checks against a live website.
 
-Only ordinary requests are made: one GET for the page as a browser would ask
-for it, and one OPTIONS to see which methods the server advertises.  No
-injection payload is sent, so nothing here can change data or trigger an
-exploit; it reads the response and reports how the site is configured.
+Only ordinary requests are made: one GET for the page as a browser would ask for
+it, one OPTIONS to see which methods the server advertises, one GET of
+``/.well-known/security.txt``, and a TLS handshake on port 443.  No injection
+payload is sent, so nothing here can change data or trigger an exploit; it reads
+what the site already tells anyone who visits.
 """
 
+import datetime
+import os
 import re
+import socket
+import tempfile
 import ssl
 import urllib.error
 import urllib.parse
@@ -15,10 +20,11 @@ from typing import Dict, List, Optional, Tuple
 
 from defense.models import Finding, Severity
 
-DEFAULT_USER_AGENT = "Mozilla/5.0 (compatible; GenSQL-Defense/1.0; +passive-check)"
+DEFAULT_USER_AGENT = "Mozilla/5.0 (compatible; GenSQL-Defense/1.1; +passive-check)"
 MAX_BODY_BYTES = 512 * 1024
 
-HSTS_MIN_MAX_AGE = 15552000  # 180 days
+HSTS_MIN_MAX_AGE = 15552000          # 180 days
+HSTS_PRELOAD_MAX_AGE = 31536000      # one year, the preload list requirement
 
 # Signatures of a server that prints database or framework errors to the client.
 ERROR_SIGNATURES = (
@@ -146,6 +152,109 @@ def _header(headers, name):
     return value.strip() if isinstance(value, str) else value
 
 
+def _tls_probe(host, port, timeout):
+    # type: (str, int, float) -> Dict[str, object]
+    """One TLS handshake: certificate dates, issuer, protocol and cipher.
+
+    The probe always verifies, whatever ``--insecure`` says about the page
+    request, so an invalid certificate is reported even on a dev site.
+    """
+    info = {}  # type: Dict[str, object]
+    context = ssl.create_default_context()
+
+    def handshake(ctx):
+        with socket.create_connection((host, port), timeout=timeout) as raw:
+            with ctx.wrap_socket(raw, server_hostname=host) as tls:
+                return tls.version(), tls.cipher(), tls.getpeercert() or {}
+
+    try:
+        version, cipher, cert = handshake(context)
+    except ssl.SSLCertVerificationError as error:
+        info["verify_error"] = str(error)
+        # Retry without verification so we can still describe the certificate.
+        fallback = ssl.create_default_context()
+        fallback.check_hostname = False
+        fallback.verify_mode = ssl.CERT_NONE
+        try:
+            version, cipher, cert = handshake(fallback)
+            info["unverified"] = True
+            if not cert:
+                # getpeercert() is empty when verification is off; read the
+                # certificate again so the dates and subject are still reported.
+                cert = _decode_server_cert(host, port, timeout)
+        except Exception as second:  # noqa: BLE001
+            info["error"] = "%s (%s)" % (error, second)
+            return info
+    except Exception as error:  # noqa: BLE001 - TLS is a bonus check, never fatal
+        info["error"] = "%s: %s" % (type(error).__name__, error)
+        return info
+
+    info["version"] = version
+    info["cipher"] = cipher[0] if cipher else None
+    info["bits"] = cipher[2] if cipher and len(cipher) > 2 else None
+    info["subject"] = _flatten_name(cert.get("subject"))
+    info["issuer"] = _flatten_name(cert.get("issuer"))
+    info["sans"] = [value for key, value in cert.get("subjectAltName", ()) if key.lower() == "dns"]
+    if cert.get("notAfter"):
+        try:
+            expiry = ssl.cert_time_to_seconds(cert["notAfter"])
+            info["expires_in_days"] = int((expiry - datetime.datetime.now().timestamp()) // 86400)
+            info["expires_on"] = cert["notAfter"]
+        except ValueError:
+            pass
+    return info
+
+
+def _decode_server_cert(host, port, timeout):
+    # type: (str, int, float) -> Dict[str, object]
+    """Certificate details for a server whose chain does not verify.
+
+    Best effort: if the stdlib decoder is unavailable or the fetch fails, an
+    empty dict is returned and the report simply carries fewer details.
+    """
+    decoder = getattr(getattr(ssl, "_ssl", None), "_test_decode_cert", None)
+    if decoder is None:
+        return {}
+    path = None
+    try:
+        pem = ssl.get_server_certificate((host, port), timeout=timeout)
+        handle = tempfile.NamedTemporaryFile("w", suffix=".pem", delete=False)
+        handle.write(pem)
+        handle.close()
+        path = handle.name
+        return decoder(path) or {}
+    except Exception:  # noqa: BLE001 - details are a bonus, never fatal
+        return {}
+    finally:
+        if path and os.path.exists(path):
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
+
+def _csp_directives(csp):
+    # type: (str) -> Dict[str, List[str]]
+    """Parse a CSP header into {directive: [sources]}."""
+    directives = {}  # type: Dict[str, List[str]]
+    for part in (csp or "").split(";"):
+        bits = part.strip().split()
+        if not bits:
+            continue
+        directives[bits[0].lower()] = bits[1:]
+    return directives
+
+
+def _flatten_name(name):
+    # type: (object) -> str
+    try:
+        return ", ".join(
+            "%s=%s" % (key, value) for group in name for key, value in group
+        )
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def check_url(url, timeout=10.0, insecure=False):
     # type: (str, float, bool) -> Tuple[List[Finding], Dict[str, object]]
     """Run the passive checks.  Returns ``(findings, info)``."""
@@ -155,9 +264,7 @@ def check_url(url, timeout=10.0, insecure=False):
 
     recorder = _RedirectRecorder()
     opener = _build_opener(insecure, recorder)
-    status, headers, final_url, body = _request(
-        opener, target, "GET", timeout, origin
-    )
+    status, headers, final_url, body = _request(opener, target, "GET", timeout, origin)
     text = body.decode("utf-8", "replace")
 
     findings = []  # type: List[Finding]
@@ -170,7 +277,7 @@ def check_url(url, timeout=10.0, insecure=False):
         "body_bytes": len(body),
     }
 
-    def add(rule, title, severity, detail, fix, evidence=""):
+    def add(rule, title, severity, detail, fix, evidence="", category="Configuration"):
         findings.append(
             Finding(
                 rule=rule,
@@ -180,6 +287,7 @@ def check_url(url, timeout=10.0, insecure=False):
                 fix=fix,
                 target=final_url,
                 evidence=evidence,
+                extra={"category": category, "owasp": _owasp_for(rule)},
             )
         )
 
@@ -195,6 +303,7 @@ def check_url(url, timeout=10.0, insecure=False):
             "Serve the site over HTTPS only: get a certificate (Let's Encrypt is "
             "free), redirect every http:// request with a 301, and keep HSTS on.",
             "status=%s final=%s" % (status, final_url),
+            "Cryptography",
         )
     elif parsed.scheme == "http":
         add(
@@ -203,6 +312,7 @@ def check_url(url, timeout=10.0, insecure=False):
             "Nothing to change here; make sure the redirect is a 301 and that HSTS "
             "is also set.",
             "final=%s" % final_url,
+            "Cryptography",
         )
 
     if final_scheme == "https":
@@ -214,6 +324,7 @@ def check_url(url, timeout=10.0, insecure=False):
                 "attacker on the network a window to downgrade the connection.",
                 "Add 'Strict-Transport-Security: max-age=31536000; includeSubDomains' "
                 "once you are sure every subdomain supports HTTPS.",
+                category="Configuration",
             )
         else:
             match = re.search(r"max-age\s*=\s*(\d+)", hsts, re.IGNORECASE)
@@ -235,6 +346,76 @@ def check_url(url, timeout=10.0, insecure=False):
                     "Add includeSubDomains to the header once all subdomains are HTTPS.",
                     hsts,
                 )
+            elif max_age >= HSTS_PRELOAD_MAX_AGE and "preload" not in hsts.lower():
+                add(
+                    "HSTS-PRELOAD-READY", "HSTS is ready for the preload list", Severity.INFO,
+                    "max-age and includeSubDomains already meet the browser preload "
+                    "requirement; only the preload token is missing.",
+                    "Add 'preload' and submit the domain at hstspreload.org - it is "
+                    "hard to reverse, so be sure every subdomain is HTTPS.",
+                    hsts,
+                )
+
+    # ── TLS ──────────────────────────────────────────────────────────────────
+    if final_scheme == "https":
+        host = urllib.parse.urlsplit(final_url).hostname or parsed.hostname or ""
+        port = urllib.parse.urlsplit(final_url).port or 443
+        tls = _tls_probe(host, port, timeout)
+        info["tls"] = tls
+        if tls.get("error"):
+            info["tls_error"] = tls["error"]
+        if tls.get("unverified") or "verify_error" in tls:
+            add(
+                "TLS-INVALID-CERTIFICATE", "Certificate does not validate", Severity.HIGH,
+                "The certificate failed verification (%s), so visitors get a browser "
+                "warning and cannot tell your site from an impostor."
+                % (tls.get("verify_error") or "verification failed"),
+                "Install a certificate from a public CA for this exact hostname, "
+                "include the intermediate chain, and renew before it expires.",
+                tls.get("subject", ""),
+                "Cryptography",
+            )
+        if tls.get("version") in ("SSLv3", "TLSv1", "TLSv1.1"):
+            add(
+                "TLS-OLD-PROTOCOL", "Old TLS version accepted", Severity.MEDIUM,
+                "The handshake used %s, which is deprecated and has known weaknesses."
+                % tls.get("version"),
+                "Require TLS 1.2 or newer in the server configuration "
+                "(ssl_protocols TLSv1.2 TLSv1.3 in nginx).",
+                str(tls.get("version")),
+                "Cryptography",
+            )
+        if tls.get("bits") and int(tls["bits"]) < 128:
+            add(
+                "TLS-WEAK-CIPHER", "Weak TLS cipher negotiated", Severity.MEDIUM,
+                "The negotiated cipher %s provides only %s bits."
+                % (tls.get("cipher"), tls.get("bits")),
+                "Restrict the cipher list to AEAD suites (ECDHE + AES-GCM or "
+                "ChaCha20-Poly1305) and drop CBC and RC4.",
+                "%s (%s bits)" % (tls.get("cipher"), tls.get("bits")),
+                "Cryptography",
+            )
+        days = tls.get("expires_in_days")
+        if isinstance(days, int):
+            if days < 0:
+                add(
+                    "TLS-EXPIRED", "Certificate has expired", Severity.CRITICAL,
+                    "The certificate expired %d day(s) ago, so every visitor sees a "
+                    "security warning and cannot safely use the site." % abs(days),
+                    "Renew the certificate now and set up automatic renewal "
+                    "(certbot renew with a systemd timer or cron).",
+                    str(tls.get("expires_on")),
+                    "Cryptography",
+                )
+            elif days < 21:
+                add(
+                    "TLS-EXPIRING", "Certificate expires soon", Severity.MEDIUM,
+                    "The certificate expires in %d day(s)." % days,
+                    "Renew it now and automate renewal, then alert on expiry so this "
+                    "never becomes an outage.",
+                    str(tls.get("expires_on")),
+                    "Cryptography",
+                )
 
     # ── Headers ──────────────────────────────────────────────────────────────
     csp = _header(headers, "Content-Security-Policy")
@@ -247,15 +428,70 @@ def check_url(url, timeout=10.0, insecure=False):
             "The response has no %s header, so the browser applies no policy for it."
             % name, fix)
 
-    if csp and "'unsafe-inline'" in csp:
-        add(
-            "CSP-UNSAFE-INLINE", "CSP allows 'unsafe-inline'", Severity.LOW,
-            "The policy permits inline scripts, so it no longer stops the most "
-            "common cross-site scripting payloads.",
-            "Move inline scripts to files and use a nonce or hash with "
-            "script-src, then drop 'unsafe-inline'.",
-            csp[:200],
-        )
+    if csp:
+        directives = _csp_directives(csp)
+        script_sources = directives.get("script-src", directives.get("default-src", []))
+        if "'unsafe-inline'" in script_sources:
+            add(
+                "CSP-UNSAFE-INLINE", "CSP allows 'unsafe-inline' for scripts", Severity.LOW,
+                "The policy permits inline scripts, so it no longer stops the most "
+                "common cross-site scripting payloads.",
+                "Move inline scripts to files and use a nonce or hash with "
+                "script-src, then drop 'unsafe-inline'.",
+                csp[:200],
+            )
+        if "'unsafe-eval'" in script_sources:
+            add(
+                "CSP-UNSAFE-EVAL", "CSP allows 'unsafe-eval' for scripts", Severity.LOW,
+                "'unsafe-eval' re-enables eval() and new Function(), the exact "
+                "constructs an attacker uses after an injection.",
+                "Remove 'unsafe-eval'; rewrite the library that needs it, or move "
+                "that work to the server.",
+                csp[:200],
+            )
+        wildcard = [
+            source for source in script_sources if source in ("*", "http:", "https:")
+        ]
+        if wildcard:
+            add(
+                "CSP-WILDCARD", "CSP allows scripts from any host", Severity.MEDIUM,
+                "script-src (or the default-src it falls back to) contains '%s', so "
+                "any domain can serve code that runs on your page." % wildcard[0],
+                "List the exact hosts you load from, and use 'self' for your own "
+                "assets. A named subdomain wildcard such as *.cdn.example.com is "
+                "acceptable; a bare * or a whole scheme is not.",
+                "script-src ... %s" % wildcard[0],
+            )
+        if "default-src" not in directives:
+            add(
+                "CSP-NO-DEFAULT-SRC", "CSP has no default-src", Severity.LOW,
+                "Without default-src, any resource type the policy does not name is "
+                "unrestricted.",
+                "Add default-src 'self' as the baseline, then open only what you need.",
+                csp[:200],
+            )
+        if "object-src" not in directives and directives.get("default-src") != ["'none'"]:
+            add(
+                "CSP-NO-OBJECT-SRC", "CSP does not block plugins", Severity.INFO,
+                "object-src is not set and default-src does not forbid everything, so "
+                "legacy plugin content is still allowed.",
+                "Add object-src 'none'.",
+                csp[:200],
+            )
+        insecure = [
+            source
+            for sources in directives.values()
+            for source in sources
+            if source.startswith("http://")
+        ]
+        if insecure:
+            add(
+                "CSP-HTTP-SOURCE", "CSP allows resources over plain HTTP", Severity.MEDIUM,
+                "The policy lists '%s', which can be tampered with in transit, so the "
+                "protection it offers is only as good as the network." % insecure[0],
+                "Use https:// for every source, and add upgrade-insecure-requests.",
+                csp[:200],
+            )
 
     xfo = _header(headers, "X-Frame-Options")
     if not xfo and not (csp and "frame-ancestors" in csp.lower()):
@@ -276,6 +512,22 @@ def check_url(url, timeout=10.0, insecure=False):
             "and enable only what the site uses.",
         )
 
+    if not _header(headers, "Cross-Origin-Opener-Policy"):
+        add(
+            "COOP-MISSING", "No Cross-Origin-Opener-Policy", Severity.INFO,
+            "Without COOP, a page opened from another site can keep a handle on "
+            "your window, which enables cross-window attacks.",
+            "Add 'Cross-Origin-Opener-Policy: same-origin'.",
+        )
+
+    if not _header(headers, "Cross-Origin-Resource-Policy"):
+        add(
+            "CORP-MISSING", "No Cross-Origin-Resource-Policy", Severity.INFO,
+            "Without CORP, other sites can embed your responses as resources, which "
+            "is how some cross-site leaks work.",
+            "Add 'Cross-Origin-Resource-Policy: same-origin' (or same-site).",
+        )
+
     # ── Cookies ──────────────────────────────────────────────────────────────
     set_cookies = headers.get_all("Set-Cookie") or []
     if set_cookies:
@@ -291,6 +543,39 @@ def check_url(url, timeout=10.0, insecure=False):
             add(rule, "%s: %s" % (title, name), severity,
                 "The cookie '%s' is set without the %s attribute." % (name, flag),
                 fix, cookie[:180])
+
+        if name.startswith("__Host-"):
+            if "secure" not in lowered or "path=/" not in lowered.replace(" ", "") or "domain=" in lowered:
+                add(
+                    "COOKIE-PREFIX-INSECURE", "__Host- cookie breaks its own rules",
+                    Severity.MEDIUM,
+                    "A cookie named __Host- must be Secure, use Path=/ and set no "
+                    "Domain; otherwise the browser rejects it, which silently breaks "
+                    "the session.",
+                    "Set the attributes the prefix requires, or drop the prefix.",
+                    cookie[:180],
+                )
+        elif name.startswith("__Secure-") and "secure" not in lowered:
+            add(
+                "COOKIE-PREFIX-INSECURE", "__Secure- cookie without Secure",
+                Severity.MEDIUM,
+                "A cookie named __Secure- must carry the Secure attribute or the "
+                "browser drops it.",
+                "Add Secure to the cookie.",
+                cookie[:180],
+            )
+
+    if set_cookies and not _header(headers, "Cache-Control"):
+        add(
+            "CACHE-STORED-SESSION", "Page sets a cookie without Cache-Control",
+            Severity.LOW,
+            "A response that sets a cookie and carries no Cache-Control may be "
+            "stored by a shared cache or a browser, which can hand one user's page "
+            "to another.",
+            "Send 'Cache-Control: no-store' on any authenticated page or response "
+            "that sets a session cookie.",
+            "Set-Cookie present, no Cache-Control",
+        )
 
     # ── Information leakage ──────────────────────────────────────────────────
     for header_name in ("Server", "X-Powered-By", "X-AspNet-Version", "X-Generator"):
@@ -333,6 +618,56 @@ def check_url(url, timeout=10.0, insecure=False):
             "Turn auto-indexing off (Options -Indexes in Apache, autoindex off in "
             "nginx) and move configuration or backup files out of the web root.",
             "<title>Index of /</title>",
+        )
+
+    # ── Page content ─────────────────────────────────────────────────────────
+    script_tags = re.findall(r"<script\b[^>]*>", text, re.IGNORECASE)
+    external = []
+    missing_sri = []
+    for tag in script_tags:
+        match = re.search(r"\bsrc\s*=\s*[\"']([^\"']+)[\"']", tag, re.IGNORECASE)
+        if not match:
+            continue
+        source = match.group(1)
+        if not re.match(r"^(?:https?:)?//", source):
+            continue
+        external.append(source)
+        if "integrity=" not in tag.lower():
+            missing_sri.append(source)
+
+    if external:
+        info["external_scripts"] = len(external)
+    if missing_sri:
+        add(
+            "SRI-MISSING", "External script without an integrity hash", Severity.MEDIUM,
+            "%d external script(s) load without an integrity attribute, so if the "
+            "CDN or the file is compromised, the tampered script runs on your page."
+            % len(missing_sri),
+            "Add integrity=\"sha384-...\" and crossorigin=\"anonymous\" to every "
+            "external script, or host the file yourself.",
+            missing_sri[0][:160],
+        )
+
+    if re.search(r"<form\b[^>]*\baction\s*=\s*[\"']http://", text, re.IGNORECASE):
+        add(
+            "FORM-INSECURE-ACTION", "Form submits over plain HTTP", Severity.HIGH,
+            "A form posting to http:// sends its fields, including any password, "
+            "in clear text.",
+            "Point the action at https:// and add HSTS.",
+            "action=\"http://...\"",
+            "Cryptography",
+        )
+
+    if re.search(r"<input\b[^>]*\btype\s*=\s*[\"']password[\"'][^>]*>", text, re.IGNORECASE) and \
+            re.search(r"<input\b[^>]*\btype\s*=\s*[\"']password[\"'][^>]*\bautocomplete\s*=\s*[\"']on", text, re.IGNORECASE):
+        add(
+            "FORM-PASSWORD-AUTOCOMPLETE", "Password field caches the value",
+            Severity.INFO,
+            "autocomplete=on on a password field lets the browser store it on a "
+            "shared machine.",
+            "Use autocomplete=\"current-password\" for login and "
+            "\"new-password\" for registration.",
+            "input type=password autocomplete=on",
         )
 
     # ── CORS ─────────────────────────────────────────────────────────────────
@@ -406,7 +741,45 @@ def check_url(url, timeout=10.0, insecure=False):
     except Exception:  # noqa: BLE001 - OPTIONS is a bonus check, never fatal
         info["allow"] = None
 
+    # ── security.txt ─────────────────────────────────────────────────────────
+    try:
+        sec_url = urllib.parse.urljoin(final_url, "/.well-known/security.txt")
+        sec_status, _, _, sec_body = _request(opener, sec_url, "GET", timeout, origin)
+        sec_text = sec_body.decode("utf-8", "replace")
+        if sec_status == 200 and re.search(r"(?im)^\s*contact\s*:", sec_text):
+            info["security_txt"] = sec_url
+            add(
+                "SECURITY-TXT-FOUND", "security.txt is published", Severity.INFO,
+                "Researchers have a documented way to report a vulnerability to you.",
+                "Keep the Contact and Expires fields current.",
+                sec_url,
+            )
+        else:
+            add(
+                "SECURITY-TXT-MISSING", "No security.txt", Severity.INFO,
+                "There is no /.well-known/security.txt, so someone who finds a bug "
+                "has to guess how to tell you.",
+                "Publish /.well-known/security.txt with a Contact: line and an "
+                "Expires: date, and add a security@ alias.",
+                sec_url,
+            )
+    except Exception:  # noqa: BLE001
+        info["security_txt"] = None
+
     info["headers_seen"] = sorted(
         name for name in headers.keys() if name.lower() not in ("date", "connection")
     )
     return findings, info
+
+
+def _owasp_for(rule):
+    # type: (str) -> str
+    if rule.startswith(("NO-HTTPS", "HSTS", "TLS-", "MIXED-CONTENT", "FORM-INSECURE")):
+        return "A02:2021 Cryptographic Failures"
+    if rule.startswith(("COOKIE", "CACHE")):
+        return "A05:2021 Security Misconfiguration"
+    if rule.startswith("CORS"):
+        return "A01:2021 Broken Access Control"
+    if rule.startswith(("ERROR-DISCLOSURE", "BANNER", "DIRECTORY")):
+        return "A05:2021 Security Misconfiguration"
+    return "A05:2021 Security Misconfiguration"

@@ -156,29 +156,89 @@ The wizard asks you 5 questions and launches the perfect scan.
 python menu.py
 ```
 `1) Attack` runs the engine in this repository with the arguments you type, unchanged.
-`2) Defense` audits your own code and your own website, then gives you the rules to fix them.
+`2) Defense` walks you through checking your own code and your own site.
+`3) Learn` explains, in plain words, what each check looks for.
 
-### Defense Mode
-```bash
-python -m defense audit  .                       # injectable SQL in your source code
-python -m defense web    https://example.com     # passive check of your own site
-python -m defense harden ./hardening-pack        # checklist + WAF, server and DB rules
-python -m defense all --path . --url https://example.com --out ./defense-report
-```
+---
 
-| Command | What it does | Sends traffic? |
-|---------|--------------|----------------|
-| `audit <path>` | Static scan for SQL statements built with f-strings, `%`, `.format()`, `+`, template literals or `$var` interpolation, in Python, PHP, JavaScript/TypeScript, Java, C#, Ruby, Go and Perl. Reports `file:line`, severity and the parameterised rewrite. | No |
-| `web <url>` | Reads one response and reports missing security headers, HSTS, cookie flags, version banners, verbose DB/framework errors, directory listing, CORS misconfiguration and TRACE. | One GET + one OPTIONS, no payloads |
-| `harden <dir>` | Writes a 12-point hardening checklist, ModSecurity SQLi rules, nginx and Apache header snippets, and least-privilege DB grants. | No |
+## 🛡️ Defense Mode
 
-Add `--html report.html`, `--json report.json` or `--out ./dir` for reports, and
-`--min-severity HIGH` to filter. Exit code is `0` when clean, `1` when there are
-findings, `2` when the check could not run — so it drops straight into CI:
+Everything below looks at **your own** application. The code checks read files on
+disk and send nothing; the website check sends three ordinary requests and one TLS
+handshake, with no injection payloads. No dependencies, Python 3.8+.
 
 ```bash
-python -m defense audit . --min-severity HIGH --quiet || echo "fix the findings above"
+python -m defense audit   .                        # source code
+python -m defense secrets .                        # credentials only
+python -m defense deps    . --online               # dependency versions and CVEs
+python -m defense web     https://example.com      # your own live site
+python -m defense harden  ./hardening-pack         # checklist, WAF, server, DB rules
+python -m defense all     --path . --url https://example.com --out ./report
+python -m defense rules   --explain CODE-EVAL-PY   # explain one rule
+python -m defense init    .                        # config, baseline, CI workflow
 ```
+
+### What it checks
+
+| Area | Examples |
+|------|----------|
+| **SQL injection** | Queries built with f-strings, `%`, `.format()`, `+`, template literals or `$var` interpolation, plus raw-API use (`createStatement`, `mysql_query`, Django `raw`/`extra`). Ten languages. |
+| **Injection elsewhere** | Shell commands, `eval`/`exec`/`new Function`, `pickle`, `yaml.load`, `unserialize`, `ObjectInputStream`, `innerHTML`, `mark_safe`, file includes and paths from the request, SSRF, open redirect, NoSQL operators, XML external entities. |
+| **Secrets** | AWS, Google, GitHub, GitLab, Slack, Stripe, SendGrid, Twilio, Azure keys, private key blocks, JWTs, database URLs with passwords, plus a high-entropy check on `name = "value"` pairs. Values are masked in the report. |
+| **Cryptography** | MD5/SHA-1, passwords hashed with a fast hash, AES-ECB, DES/RC4, TLS verification disabled, `Math.random` for tokens. |
+| **Configuration** | Debug mode, wildcard CORS, placeholder `SECRET_KEY`, `ALLOWED_HOSTS = ['*']`, CSRF off, session cookies without Secure/HttpOnly/SameSite, world-writable files, `mktemp`. |
+| **Authentication** | JWT signature not verified, `alg: none` accepted, default logins, credentials in URLs, 6-character password minimums. |
+| **Dependencies** | Curated CVE list (Log4Shell, Spring4Shell, Text4Shell, PyYAML, lodash, minimatch-class bugs…), unpinned ranges, and with `--online` the newest release on PyPI/npm. |
+| **Live site** | TLS version, cipher strength, certificate validity and expiry, HSTS (including preload readiness), CSP quality, COOP/CORP, cookie flags and `__Host-` prefixes, SRI on external scripts, cache headers, version banners, verbose errors, directory listing, CORS, TRACE, mixed content, `security.txt`. |
+
+**57 rules**, each with a plain-language explanation, the CWE and OWASP reference, and
+the exact fix. `python -m defense rules` lists them.
+
+### Reports and CI
+
+One report, seven formats: text, `--html`, `--json`, `--sarif`, `--junit`,
+`--markdown`, `--csv`. SARIF uploads straight to GitHub code scanning; JUnit shows
+findings as failing tests in any build server.
+
+```bash
+python -m defense audit . --format sarif --output defense.sarif
+python -m defense audit . --out ./report          # html + json + sarif + markdown
+```
+
+Every run ends with a **grade (A+ to F)**, a score out of 100 and a "fix these first"
+list ordered by severity, so a business owner can read the same report as a developer.
+
+Exit codes: `0` nothing at or above `--fail-on` (default `HIGH`), `1` findings to fix,
+`2` the check could not run.
+
+### Quiet on a big codebase
+
+A baseline records what you have already accepted, so CI only fails on new findings.
+Inline comments silence a single line, with a reason in the code:
+
+```python
+# gensql-defense: ignore
+os.system(trusted_constant)
+
+password = "..."          # gensql-defense: ignore-line
+query = build()           # gensql-defense: ignore SQLI-STRING-BUILD
+```
+
+```bash
+python -m defense audit . --write-baseline .gensql-defense-baseline.json   # accept today
+python -m defense audit . --baseline .gensql-defense-baseline.json         # only new issues
+```
+
+`.gensql-defense.json` (written by `init`) sets excludes, ignore patterns
+(`RULE-ID`, `RULE-ID:path/glob`), a severity floor, the fail threshold and the
+report paths, all resolved relative to the config file.
+
+### Hardening pack
+
+`python -m defense harden <dir>` writes eight files: a 12-point review checklist,
+ModSecurity SQLi rules (detection-only first), nginx and Apache header snippets,
+least-privilege grants for MySQL/PostgreSQL/SQL Server, a GitHub Actions workflow and
+a pre-commit hook that stops a credential before it is committed.
 
 ### Basic SQL Injection Scan
 ```bash

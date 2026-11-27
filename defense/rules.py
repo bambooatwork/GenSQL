@@ -1,0 +1,925 @@
+"""The rule catalogue: what the code audit looks for, and how to explain it.
+
+Every rule carries a plain-language explanation and a concrete fix, because the
+report is meant to be readable by someone who has never heard of CWE-89.  Rules
+are data, so the engine, the report and the rule browser all read one source.
+
+``languages`` empty means "any source language"; ``("text",)`` means plain
+configuration files such as ``.env`` or ``.yaml``.
+"""
+
+from dataclasses import dataclass, field
+from typing import Dict, Tuple
+
+from defense.models import Severity
+
+PY = ("python",)
+PHP = ("php",)
+JS = ("javascript",)
+JAVA = ("java",)
+CS = ("csharp",)
+RB = ("ruby",)
+GO = ("go",)
+PERL = ("perl",)
+CONF = ("text",)
+
+OWASP_INJECTION = "A03:2021 Injection"
+OWASP_CRYPTO = "A02:2021 Cryptographic Failures"
+OWASP_CONFIG = "A05:2021 Security Misconfiguration"
+OWASP_AUTH = "A07:2021 Identification and Authentication Failures"
+OWASP_ACCESS = "A01:2021 Broken Access Control"
+OWASP_INTEGRITY = "A08:2021 Software and Data Integrity Failures"
+OWASP_COMPONENTS = "A06:2021 Vulnerable and Outdated Components"
+OWASP_LOGGING = "A09:2021 Security Logging and Monitoring Failures"
+OWASP_SSRF = "A10:2021 Server-Side Request Forgery"
+
+
+@dataclass(frozen=True)
+class Rule:
+    """One pattern to look for, with everything needed to explain and fix it."""
+
+    id: str
+    title: str
+    severity: str
+    category: str
+    detail: str
+    fix: str
+    pattern: str
+    languages: Tuple[str, ...] = ()
+    scope: str = "line"          # "line" or "window" (statement spanning lines)
+    cwe: str = ""
+    owasp: str = ""
+    refs: Tuple[str, ...] = ()
+    negative: str = ""           # if this also matches, the line is fine
+    hint: str = ""               # cheap substring test before the regex
+    in_comments: bool = False    # rule looks for problems inside comments
+    tags: Tuple[str, ...] = field(default_factory=tuple)
+
+
+def _r(**kwargs):
+    return Rule(**kwargs)
+
+
+RULES = (
+    # ── Injection ────────────────────────────────────────────────────────────
+    _r(
+        id="CMD-OS-SYSTEM",
+        title="Operating system command built from a value",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="A shell command is passed to the operating system. If any part of "
+               "it comes from a user, they can append their own command with "
+               "characters like ; or && and it will run with your app's rights.",
+        fix="Call the program directly with an argument list instead of a shell: "
+            "subprocess.run(['ls', '-l', path], shell=False) in Python, or "
+            "proc_open with an array in PHP. Validate the value against a strict "
+            "allow-list first.",
+        pattern=r"\b(?:os\.system|os\.popen|commands\.getoutput|shell_exec|passthru)\s*\(",
+        languages=PY + PHP,
+        cwe="CWE-78",
+        owasp=OWASP_INJECTION,
+        hint="(",
+    ),
+    _r(
+        id="CMD-SHELL-TRUE",
+        title="subprocess runs through a shell",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="shell=True hands the whole string to /bin/sh, so shell "
+               "metacharacters in the string are interpreted, not treated as data.",
+        fix="Pass a list and keep shell=False: "
+            "subprocess.run(['git', 'log', '-n', str(count)], check=True).",
+        pattern=r"subprocess\.(?:run|call|check_output|check_call|Popen)\s*\([^)]{0,200}?shell\s*=\s*True",
+        languages=PY,
+        scope="window",
+        cwe="CWE-78",
+        owasp=OWASP_INJECTION,
+        hint="shell",
+    ),
+    _r(
+        id="CMD-RUNTIME-EXEC",
+        title="Runtime.exec() starts an external program",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="Runtime.exec parses the string itself, so user input can add "
+               "arguments or a second command.",
+        fix="Use ProcessBuilder with a String array of separate arguments, and "
+            "validate each argument.",
+        pattern=r"Runtime\.getRuntime\(\)\s*\.exec\s*\(",
+        languages=JAVA,
+        cwe="CWE-78",
+        owasp=OWASP_INJECTION,
+        hint="exec(",
+    ),
+    _r(
+        id="CMD-CHILD-PROCESS",
+        title="Node child_process.exec runs a shell command",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="child_process.exec runs its string through a shell, so any "
+               "interpolated value can escape into a second command.",
+        fix="Use execFile or spawn with an argument array: "
+            "execFile('git', ['log', '-n', String(count)]).",
+        pattern=r"child_process\.(?:exec|execSync)\s*\(",
+        languages=JS,
+        cwe="CWE-78",
+        owasp=OWASP_INJECTION,
+        hint="exec",
+    ),
+    _r(
+        id="CODE-EVAL-PY",
+        title="eval() turns text into running code",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="eval executes whatever string it is given. Any value that reaches "
+               "it is effectively a way to run code on your server.",
+        fix="Parse the data instead: int(), float(), json.loads(), or ast.literal_eval "
+            "for simple literals. If you need a mapping, use a dict lookup.",
+        pattern=r"\beval\s*\(",
+        languages=PY,
+        cwe="CWE-95",
+        owasp=OWASP_INJECTION,
+        hint="eval(",
+    ),
+    _r(
+        id="CODE-EXEC-PY",
+        title="exec() runs arbitrary statements",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="exec compiles and runs a block of code from a string. With any "
+               "user input in that string, the attacker runs their own code.",
+        fix="Replace it with an explicit function call or a dispatch table of "
+            "allowed actions; never build code from data.",
+        pattern=r"\bexec\s*\(",
+        languages=PY,
+        cwe="CWE-95",
+        owasp=OWASP_INJECTION,
+        hint="exec(",
+    ),
+    _r(
+        id="CODE-EVAL-JS",
+        title="eval() executes a string as JavaScript",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="eval runs its argument as code in the page or on the server, so "
+               "any value that reaches it can execute.",
+        fix="Use JSON.parse for data, and a real function or lookup object for "
+            "behaviour.",
+        pattern=r"\beval\s*\(",
+        languages=JS,
+        cwe="CWE-95",
+        owasp=OWASP_INJECTION,
+        hint="eval(",
+    ),
+    _r(
+        id="CODE-NEW-FUNCTION",
+        title="new Function() compiles a string into code",
+        severity=Severity.MEDIUM,
+        category="Injection",
+        detail="new Function behaves like eval: the string becomes executable "
+               "code, and it is blocked by a strict CSP.",
+        fix="Define the function in your source and pass data as arguments.",
+        pattern=r"\bnew\s+Function\s*\(",
+        languages=JS,
+        cwe="CWE-95",
+        owasp=OWASP_INJECTION,
+        hint="Function(",
+    ),
+    _r(
+        id="XSS-INNERHTML",
+        title="innerHTML writes HTML into the page",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="Assigning to innerHTML parses the value as HTML, so a <script> or "
+               "an onerror attribute in the data runs in the visitor's browser.",
+        fix="Use textContent for text, or sanitise with DOMPurify.sanitize() before "
+            "assigning HTML.",
+        pattern=r"\.innerHTML\s*\+?=",
+        languages=JS,
+        cwe="CWE-79",
+        owasp=OWASP_INJECTION,
+        hint="innerHTML",
+    ),
+    _r(
+        id="XSS-DOCUMENT-WRITE",
+        title="document.write writes HTML into the page",
+        severity=Severity.MEDIUM,
+        category="Injection",
+        detail="document.write parses its argument as HTML, so injected markup "
+               "becomes part of the page.",
+        fix="Build DOM nodes with createElement and textContent instead.",
+        pattern=r"document\.write(?:ln)?\s*\(",
+        languages=JS,
+        cwe="CWE-79",
+        owasp=OWASP_INJECTION,
+        hint="document.write",
+    ),
+    _r(
+        id="XSS-REACT-HTML",
+        title="dangerouslySetInnerHTML bypasses React escaping",
+        severity=Severity.MEDIUM,
+        category="Injection",
+        detail="React escapes text automatically; this prop turns that off and "
+               "injects raw HTML.",
+        fix="Render text as children, or sanitise with DOMPurify first.",
+        pattern=r"dangerouslySetInnerHTML",
+        languages=JS,
+        cwe="CWE-79",
+        owasp=OWASP_INJECTION,
+        hint="dangerouslySetInnerHTML",
+    ),
+    _r(
+        id="XSS-TEMPLATE-SAFE",
+        title="Markup is marked safe for the template engine",
+        severity=Severity.MEDIUM,
+        category="Injection",
+        detail="mark_safe, Markup() and the |safe filter switch off HTML escaping, "
+               "so any value in them can inject markup and scripts.",
+        fix="Leave escaping on. If you must allow some HTML, sanitise it with "
+            "bleach.clean() (Python) or DOMPurify (JavaScript) first.",
+        pattern=r"(?:\|\s*safe\b|mark_safe\s*\(|Markup\s*\()",
+        languages=PY,
+        cwe="CWE-79",
+        owasp=OWASP_INJECTION,
+        hint="safe",
+    ),
+    _r(
+        id="XSS-ECHO-INPUT",
+        title="Request value echoed straight into the page",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="Outputting $_GET/$_POST without escaping lets the visitor's own "
+               "input become HTML or script in the page.",
+        fix="Escape on output: htmlspecialchars($value, ENT_QUOTES, 'UTF-8').",
+        pattern=r"\b(?:echo|print|printf)\s*\(?\s*\$_(?:GET|POST|REQUEST|COOKIE|SERVER)",
+        languages=PHP,
+        cwe="CWE-79",
+        owasp=OWASP_INJECTION,
+        hint="$_",
+    ),
+    _r(
+        id="PHP-INCLUDE-INPUT",
+        title="File include chosen by the request",
+        severity=Severity.CRITICAL,
+        category="Injection",
+        detail="include/require with a request value lets an attacker load a file "
+               "of their choosing, including one they uploaded, which runs as code.",
+        fix="Map a page parameter to a fixed list of files: "
+            "$pages = ['home' => 'home.php']; include $pages[$page] ?? 'home.php';",
+        pattern=r"\b(?:include|require)(?:_once)?\s*\(?\s*\$_(?:GET|POST|REQUEST|COOKIE)",
+        languages=PHP,
+        cwe="CWE-98",
+        owasp=OWASP_INJECTION,
+        hint="include",
+    ),
+    _r(
+        id="PHP-FILE-READ-INPUT",
+        title="File path taken straight from the request",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="Reading a file by a request value allows path traversal: "
+               "../../etc/passwd or ../../.env leaves your directory.",
+        fix="Resolve the path, then confirm it stays inside the allowed folder "
+            "(realpath() + str_starts_with), or map names to fixed files.",
+        pattern=r"\b(?:file_get_contents|fopen|readfile|file|unlink|copy)\s*\(\s*\$_(?:GET|POST|REQUEST)",
+        languages=PHP,
+        cwe="CWE-22",
+        owasp=OWASP_ACCESS,
+        hint="$",
+    ),
+    _r(
+        id="PATH-TRAVERSAL-JOIN",
+        title="File path built from request data",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="Joining a user value onto a directory lets ../ climb out of it, so "
+               "the request can read files you never meant to serve.",
+        fix="Use os.path.basename() on the name, then check that "
+            "os.path.realpath(target).startswith(os.path.realpath(base_dir)).",
+        pattern=r"os\.path\.join\([^)]{0,120}?(?:request\.|input\s*\(|\$_GET|sys\.argv)",
+        languages=PY,
+        cwe="CWE-22",
+        owasp=OWASP_ACCESS,
+        hint="join(",
+    ),
+    _r(
+        id="OPEN-FILE-FROM-INPUT",
+        title="File opened using request or argv data",
+        severity=Severity.MEDIUM,
+        category="Injection",
+        detail="A path that comes from outside lets the caller choose which file "
+               "is opened, which can expose configuration or keys.",
+        fix="Allow only known names, or confine the path to one directory with a "
+            "realpath check.",
+        pattern=r"\bopen\s*\(\s*(?:request\.|input\s*\(|sys\.argv)",
+        languages=PY,
+        cwe="CWE-22",
+        owasp=OWASP_ACCESS,
+        hint="open(",
+    ),
+    _r(
+        id="DESERIALIZE-PICKLE",
+        title="pickle/marshal data is deserialised",
+        severity=Severity.CRITICAL,
+        category="Injection",
+        detail="Unpickling data runs code embedded in it. Anything an attacker "
+               "can write to that stream becomes remote code execution.",
+        fix="Use JSON for data you exchange. If you must pickle, sign it with "
+            "hmac and verify before loading, and never unpickle untrusted input.",
+        pattern=r"\b(?:pickle|cPickle|_pickle|dill|marshal)\.loads?\s*\(",
+        languages=PY,
+        cwe="CWE-502",
+        owasp=OWASP_INTEGRITY,
+        hint="load",
+    ),
+    _r(
+        id="DESERIALIZE-YAML",
+        title="yaml.load without a safe loader",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="yaml.load can construct Python objects from the document, so a "
+               "crafted YAML file can execute code.",
+        fix="Use yaml.safe_load(), or pass Loader=yaml.SafeLoader.",
+        pattern=r"\byaml\.load\s*\(",
+        languages=PY,
+        cwe="CWE-502",
+        owasp=OWASP_INTEGRITY,
+        negative=r"safe_load|Loader\s*=\s*(?:yaml\.)?(?:Safe|CSafe|Base)Loader",
+        hint="yaml.load",
+    ),
+    _r(
+        id="DESERIALIZE-PHP",
+        title="unserialize() on untrusted data",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="PHP unserialize can trigger magic methods and object injection, "
+               "which often ends in code execution or file writes.",
+        fix="Use json_decode for data exchange, and pass "
+            "['allowed_classes' => false] if you must unserialize.",
+        pattern=r"\bunserialize\s*\(",
+        languages=PHP,
+        cwe="CWE-502",
+        owasp=OWASP_INTEGRITY,
+        hint="unserialize",
+    ),
+    _r(
+        id="DESERIALIZE-JAVA",
+        title="ObjectInputStream reads serialised objects",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="Java deserialisation can build arbitrary object graphs and run "
+               "gadget chains, one of the most exploited server-side bugs.",
+        fix="Do not deserialise untrusted bytes. Use JSON with a fixed schema, or "
+            "set an ObjectInputFilter allow-list.",
+        pattern=r"new\s+ObjectInputStream\s*\(",
+        languages=JAVA,
+        cwe="CWE-502",
+        owasp=OWASP_INTEGRITY,
+        hint="ObjectInputStream",
+    ),
+    _r(
+        id="SSTI-RENDER-STRING",
+        title="Template rendered from a string",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="Rendering a template built at runtime lets a value in it become "
+               "template syntax, which can read server files and run code.",
+        fix="Render a template file from disk, and pass user values as variables "
+            "so they stay data.",
+        pattern=r"render_template_string\s*\(|Template\s*\([^)]{0,80}\)\s*\.render\s*\(",
+        languages=PY,
+        cwe="CWE-1336",
+        owasp=OWASP_INJECTION,
+        hint="render",
+    ),
+    _r(
+        id="XXE-PARSER",
+        title="XML parsed without disabling external entities",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="An XML parser that resolves external entities will fetch files or "
+               "URLs named in the document (XXE), which can leak data or reach "
+               "internal services.",
+        fix="Use defusedxml in Python. In Java, set "
+            "factory.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true).",
+        pattern=r"\b(?:etree|ElementTree|minidom|xml\.sax|pulldom)\.(?:parse|fromstring)\s*\(",
+        languages=PY,
+        cwe="CWE-611",
+        owasp=OWASP_INJECTION,
+        negative=r"defusedxml",
+        hint="parse",
+    ),
+    _r(
+        id="XXE-JAVA-FACTORY",
+        title="DocumentBuilderFactory without DOCTYPE protection",
+        severity=Severity.MEDIUM,
+        category="Injection",
+        detail="The default Java XML factory resolves external entities, which "
+               "allows XXE unless the DOCTYPE feature is turned off.",
+        fix="Disable the feature before parsing: "
+            "dbf.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true).",
+        pattern=r"DocumentBuilderFactory\.newInstance\s*\(\s*\)",
+        languages=JAVA,
+        scope="window",
+        cwe="CWE-611",
+        owasp=OWASP_INJECTION,
+        negative=r"disallow-doctype-decl|FEATURE_SECURE_PROCESSING",
+        hint="DocumentBuilderFactory",
+    ),
+    _r(
+        id="SSRF-REQUEST-FROM-INPUT",
+        title="Outbound request to a URL from the request",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="Fetching a URL supplied by the caller lets them reach internal "
+               "addresses (169.254.169.254, localhost, your VPC) and read the "
+               "response - the classic SSRF.",
+        fix="Allow only https and a fixed list of hosts, resolve the host and "
+            "reject private IP ranges before the request.",
+        pattern=r"\b(?:requests|httpx)\.(?:get|post|put|request)\(\s*(?:request\.|input\s*\(|\$_GET)",
+        languages=PY,
+        cwe="CWE-918",
+        owasp=OWASP_SSRF,
+        hint="request",
+    ),
+    _r(
+        id="OPEN-REDIRECT",
+        title="Redirect target taken from the request",
+        severity=Severity.MEDIUM,
+        category="Injection",
+        detail="Redirecting to a value from the query string lets an attacker use "
+               "your domain to send people to a phishing page.",
+        fix="Accept only relative paths, or compare the target against a fixed "
+            "list of allowed hosts.",
+        pattern=r"\bredirect\s*\(\s*(?:request\.(?:args|form|GET|POST|values)|params\[|\$_(?:GET|POST))",
+        languages=PY + PHP,
+        cwe="CWE-601",
+        owasp=OWASP_ACCESS,
+        hint="redirect",
+    ),
+    _r(
+        id="NOSQL-OPERATOR-INJECTION",
+        title="MongoDB operator passed through from input",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="$where and $regex are executable query operators. Passing a request "
+               "object straight into a query lets the caller add them.",
+        fix="Cast each field to its expected type (String(req.body.user)) and "
+            "build the filter from named fields only.",
+        pattern=r"\$where\s*:|\{\s*\$regex\s*:",
+        languages=JS,
+        cwe="CWE-943",
+        owasp=OWASP_INJECTION,
+        hint="$",
+    ),
+    _r(
+        id="HEADER-INJECTION",
+        title="Response header set from request data",
+        severity=Severity.MEDIUM,
+        category="Injection",
+        detail="A value with a newline in it can split the response and add "
+               "headers of the attacker's choosing.",
+        fix="Strip CR and LF from any value used in a header, and keep to a "
+            "known character set.",
+        pattern=r"\b(?:set_header|add_header|header)\s*\([^)]{0,80}request\.(?:args|form|GET)",
+        languages=PY,
+        cwe="CWE-113",
+        owasp=OWASP_INJECTION,
+        hint="header",
+    ),
+    _r(
+        id="ARCHIVE-EXTRACT-ALL",
+        title="Archive extracted without checking member paths",
+        severity=Severity.MEDIUM,
+        category="Injection",
+        detail="extractall() writes wherever the archive says, so an entry named "
+               "../../app.py overwrites your code (zip slip).",
+        fix="Check each member name resolves inside the target folder before "
+            "extracting.",
+        pattern=r"\.extractall\s*\(",
+        languages=PY,
+        cwe="CWE-22",
+        owasp=OWASP_ACCESS,
+        hint="extractall",
+    ),
+    # ── Cryptography ─────────────────────────────────────────────────────────
+    _r(
+        id="CRYPTO-WEAK-HASH",
+        title="MD5 or SHA-1 used",
+        severity=Severity.MEDIUM,
+        category="Cryptography",
+        detail="MD5 and SHA-1 are broken for security use: collisions can be "
+               "manufactured, so a signature or integrity check built on them "
+               "cannot be trusted.",
+        fix="Use SHA-256 or better for integrity (hashlib.sha256), and bcrypt, "
+            "scrypt or argon2 for passwords - never a plain hash.",
+        pattern=r"\b(?:md5|sha1)\s*\(|hashlib\.(?:md5|sha1)\b|getInstance\s*\(\s*[\"'](?:MD5|SHA-?1)[\"']|createHash\s*\(\s*[\"'](?:md5|sha1)[\"']",
+        cwe="CWE-327",
+        owasp=OWASP_CRYPTO,
+    ),
+    _r(
+        id="CRYPTO-PASSWORD-PLAIN-HASH",
+        title="Password hashed with a general-purpose hash",
+        severity=Severity.HIGH,
+        category="Cryptography",
+        detail="A fast hash like sha256 is brute-forced billions of times a second "
+               "on a GPU, so stolen password hashes fall quickly.",
+        fix="Use a password hash with a work factor: bcrypt (cost 12+), "
+            "argon2id, or scrypt. Django's make_password and PHP's "
+            "password_hash() already do this.",
+        pattern=r"(?:password|passwd|pwd)[^\n]{0,40}(?:sha256|sha512|md5|sha1)\s*\(|(?:sha256|sha512|md5|sha1)\s*\([^)]{0,40}(?:password|passwd)",
+        cwe="CWE-916",
+        owasp=OWASP_CRYPTO,
+        hint="password",
+    ),
+    _r(
+        id="CRYPTO-ECB-MODE",
+        title="AES in ECB mode",
+        severity=Severity.MEDIUM,
+        category="Cryptography",
+        detail="ECB encrypts each block independently, so identical plaintext "
+               "produces identical ciphertext and patterns survive encryption.",
+        fix="Use an authenticated mode: AES-GCM (or ChaCha20-Poly1305), which also "
+            "detects tampering.",
+        pattern=r"AES\.MODE_ECB|AES/ECB|aes-\d+-ecb|['\"]ECB['\"]",
+        cwe="CWE-327",
+        owasp=OWASP_CRYPTO,
+        hint="ecb",
+    ),
+    _r(
+        id="CRYPTO-LEGACY-CIPHER",
+        title="DES, 3DES or RC4 in use",
+        severity=Severity.HIGH,
+        category="Cryptography",
+        detail="These ciphers have key sizes and designs that are no longer safe.",
+        fix="Move to AES-256-GCM for data in transit at the application layer, "
+            "and let TLS handle transport.",
+        pattern=r"\bDES(?:ede)?\.new|\bARC4\.new|['\"]DES/|['\"]RC4",
+        cwe="CWE-327",
+        owasp=OWASP_CRYPTO,
+        hint="DES",
+    ),
+    _r(
+        id="CRYPTO-TLS-VERIFY-OFF",
+        title="TLS certificate verification disabled",
+        severity=Severity.HIGH,
+        category="Cryptography",
+        detail="Turning verification off makes the connection encrypt to whoever "
+               "answers, so a man in the middle can read and change the traffic.",
+        fix="Remove the flag. If a private CA is involved, point at its "
+            "certificate (verify='/path/ca.pem') instead of disabling checks.",
+        pattern=r"verify\s*=\s*False|InsecureSkipVerify\s*:\s*true|rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*[=:]\s*['\"]?0|CERT_NONE|check_hostname\s*=\s*False",
+        cwe="CWE-295",
+        owasp=OWASP_CRYPTO,
+        hint="verify",
+    ),
+    _r(
+        id="CRYPTO-INSECURE-RANDOM",
+        title="Predictable random used for a secret",
+        severity=Severity.MEDIUM,
+        category="Cryptography",
+        detail="random/Math.random produce a predictable sequence, so tokens made "
+               "from them can be guessed.",
+        fix="Use the cryptographic source: secrets.token_urlsafe(32) in Python, "
+            "crypto.randomBytes(32) in Node, random_bytes() in PHP.",
+        pattern=r"(?:token|secret|nonce|otp|salt|session|reset|invite|api[_-]?key)[^\n]{0,60}(?:Math\.random\s*\(\)|\brandom\.(?:random|randint|choice|randrange|getrandbits)\s*\()",
+        cwe="CWE-338",
+        owasp=OWASP_CRYPTO,
+        hint="random",
+    ),
+    _r(
+        id="CRYPTO-HARDCODED-IV",
+        title="Encryption IV or key written in the source",
+        severity=Severity.MEDIUM,
+        category="Cryptography",
+        detail="A key or IV in the code is in every copy of the repository and "
+               "every backup, and cannot be rotated without a release.",
+        fix="Load the key from the environment or a secret manager, and generate "
+            "a fresh random IV per message.",
+        pattern=r"\b(?:iv|key)\s*=\s*b?[\"'][0-9a-fA-F]{16,}[\"']",
+        cwe="CWE-321",
+        owasp=OWASP_CRYPTO,
+        hint="key",
+    ),
+    # ── Configuration ────────────────────────────────────────────────────────
+    _r(
+        id="CONFIG-DEBUG-TRUE",
+        title="Debug mode turned on",
+        severity=Severity.HIGH,
+        category="Configuration",
+        detail="Debug mode shows stack traces and source to visitors, and in some "
+               "frameworks opens an interactive console on the error page.",
+        fix="Drive it from the environment and default to off: "
+            "DEBUG = os.environ.get('DEBUG') == '1'. Set FLASK_DEBUG=0 and "
+            "APP_DEBUG=false in production.",
+        pattern=r"\bDEBUG\s*=\s*True|app\.debug\s*=\s*True|debug\s*=\s*True\s*\)|['\"]debug['\"]\s*=>\s*true|debug\s*:\s*true|APP_DEBUG\s*=\s*true",
+        cwe="CWE-489",
+        owasp=OWASP_CONFIG,
+        hint="debug",
+    ),
+    _r(
+        id="CONFIG-CORS-WILDCARD",
+        title="CORS allows every origin",
+        severity=Severity.HIGH,
+        category="Configuration",
+        detail="With a wildcard origin, any website can call your API from a "
+               "visitor's browser. With credentials allowed it becomes a way to "
+               "read their data.",
+        fix="List the exact origins you serve (allow_origins=['https://app.example.com']) "
+            "and never combine a wildcard with credentials.",
+        pattern=r"Access-Control-Allow-Origin['\"]?\s*[:,]\s*['\"]\*['\"]|origin\s*:\s*['\"]\*['\"]|allow_origins\s*=\s*\[\s*['\"]\*['\"]|CORS_ORIGIN_ALLOW_ALL\s*=\s*True",
+        cwe="CWE-942",
+        owasp=OWASP_CONFIG,
+        hint="origin",
+    ),
+    _r(
+        id="CONFIG-WEAK-SECRET-KEY",
+        title="Placeholder secret key",
+        severity=Severity.HIGH,
+        category="Configuration",
+        detail="A guessable SECRET_KEY lets an attacker forge session cookies and "
+               "signed tokens, which is full account takeover.",
+        fix="Generate a long random value once and load it from the environment: "
+            "python -c \"import secrets;print(secrets.token_urlsafe(50))\".",
+        pattern=r"(?:SECRET_KEY|APP_KEY|JWT_SECRET|SESSION_SECRET|API_SECRET)\s*[:=]\s*['\"](?:changeme|change-me|secret|dev|test|1234|password|django-insecure)",
+        cwe="CWE-798",
+        owasp=OWASP_CONFIG,
+        hint="secret",
+    ),
+    _r(
+        id="CONFIG-ALLOWED-HOSTS-WILDCARD",
+        title="Host header checking disabled",
+        severity=Severity.MEDIUM,
+        category="Configuration",
+        detail="ALLOWED_HOSTS = ['*'] accepts any Host header, which enables host "
+               "header injection and cache poisoning.",
+        fix="List your real hostnames: ALLOWED_HOSTS = ['app.example.com'].",
+        pattern=r"ALLOWED_HOSTS\s*=\s*\[\s*['\"]\*['\"]",
+        cwe="CWE-20",
+        owasp=OWASP_CONFIG,
+        hint="allowed_hosts",
+    ),
+    _r(
+        id="CONFIG-VERBOSE-ERRORS",
+        title="Errors printed to the client",
+        severity=Severity.MEDIUM,
+        category="Configuration",
+        detail="Verbose errors tell an attacker the framework, the file paths and "
+               "often the SQL that failed.",
+        fix="Log errors server-side and return one generic message with an id the "
+            "user can quote to support.",
+        pattern=r"display_errors\s*=\s*(?:On|1|true)|error_reporting\s*\(\s*E_ALL|debug\.Debugger|PROPAGATE_EXCEPTIONS'\]\s*=\s*True",
+        cwe="CWE-209",
+        owasp=OWASP_CONFIG,
+        hint="error",
+    ),
+    _r(
+        id="CONFIG-COOKIE-INSECURE",
+        title="Session cookie without protection",
+        severity=Severity.HIGH,
+        category="Configuration",
+        detail="A session cookie without Secure, HttpOnly and SameSite can be "
+               "stolen over plain HTTP or read by injected JavaScript.",
+        fix="Set SESSION_COOKIE_SECURE=True, SESSION_COOKIE_HTTPONLY=True, "
+            "SESSION_COOKIE_SAMESITE='Lax' (and the equivalents in your framework).",
+        pattern=r"SESSION_COOKIE_SECURE\s*=\s*False|SESSION_COOKIE_HTTPONLY\s*=\s*False|httpOnly\s*:\s*false|CSRF_COOKIE_SECURE\s*=\s*False",
+        cwe="CWE-614",
+        owasp=OWASP_CONFIG,
+        hint="cookie",
+    ),
+    _r(
+        id="CONFIG-CSRF-DISABLED",
+        title="CSRF protection switched off",
+        severity=Severity.HIGH,
+        category="Configuration",
+        detail="Without CSRF protection, another site can make a logged-in user's "
+               "browser submit your forms for them.",
+        fix="Keep CSRF protection on for cookie-based sessions. For an API with "
+            "bearer tokens only, disable it on those routes alone.",
+        pattern=r"csrf_exempt|WTF_CSRF_ENABLED\s*=\s*False|csrf\s*:\s*false",
+        cwe="CWE-352",
+        owasp=OWASP_CONFIG,
+        hint="csrf",
+    ),
+    _r(
+        id="CONFIG-SQL-ECHO",
+        title="SQL statements echoed to the log",
+        severity=Severity.LOW,
+        category="Configuration",
+        detail="Echoing queries writes parameter values, sometimes including "
+               "passwords, into log files that are read by more people than the "
+               "database is.",
+        fix="Leave SQLALCHEMY_ECHO off outside local development.",
+        pattern=r"SQLALCHEMY_ECHO\s*=\s*True|\.echo\s*=\s*True",
+        cwe="CWE-532",
+        owasp=OWASP_LOGGING,
+        hint="echo",
+    ),
+    _r(
+        id="CONFIG-BIND-ALL",
+        title="Service listens on every interface",
+        severity=Severity.INFO,
+        category="Configuration",
+        detail="Binding 0.0.0.0 exposes the port on every network the host is "
+               "attached to, including ones you did not mean to share.",
+        fix="Bind 127.0.0.1 when a reverse proxy is in front, and use the "
+            "firewall to limit who reaches the port.",
+        pattern=r"0\.0\.0\.0",
+        cwe="CWE-1327",
+        owasp=OWASP_CONFIG,
+        hint="0.0.0.0",
+    ),
+    _r(
+        id="CONFIG-WORLD-WRITABLE",
+        title="Permissions set to 777",
+        severity=Severity.MEDIUM,
+        category="Configuration",
+        detail="World-writable permissions let any user on the host change the "
+               "file, including replacing it with their own code.",
+        fix="Use the narrowest mode that works: 644 for files, 755 for "
+            "directories, and an owner the service controls.",
+        pattern=r"chmod\s*\(?[^)\n]{0,20}0?777|chmod\s+777",
+        cwe="CWE-732",
+        owasp=OWASP_CONFIG,
+        hint="777",
+    ),
+    _r(
+        id="CONFIG-TEMP-MKTEMP",
+        title="tempfile.mktemp is racy",
+        severity=Severity.MEDIUM,
+        category="Configuration",
+        detail="mktemp returns a name that is not yet created, so another process "
+               "can create the file first and take over its contents.",
+        fix="Use tempfile.NamedTemporaryFile or tempfile.mkstemp, which create the "
+            "file atomically.",
+        pattern=r"tempfile\.mktemp\s*\(",
+        languages=PY,
+        cwe="CWE-377",
+        owasp=OWASP_CONFIG,
+        hint="mktemp",
+    ),
+    _r(
+        id="CONFIG-DOCUMENT-COOKIE",
+        title="Cookie set from JavaScript",
+        severity=Severity.LOW,
+        category="Configuration",
+        detail="A cookie written in JavaScript is readable by any script on the "
+               "page, so one XSS steals it.",
+        fix="Set session cookies from the server with HttpOnly, and keep secrets "
+            "out of document.cookie.",
+        pattern=r"document\.cookie\s*=",
+        languages=JS,
+        cwe="CWE-1004",
+        owasp=OWASP_CONFIG,
+        hint="document.cookie",
+    ),
+    _r(
+        id="TRANSPORT-HTTP-URL",
+        title="Plain HTTP URL in the code",
+        severity=Severity.INFO,
+        category="Configuration",
+        detail="An http:// URL sends its request, headers and response in clear "
+               "text and can be redirected by anyone on the path.",
+        fix="Use https:// for every external call, and add HSTS on your own site.",
+        pattern=r"['\"]http://",
+        cwe="CWE-319",
+        owasp=OWASP_CRYPTO,
+        negative=r"localhost|127\.0\.0\.1|0\.0\.0\.0|example\.(?:com|org)|w3\.org|xmlns|schemas\.|purl\.org|creativecommons|apache\.org/licenses|gnu\.org",
+        hint="http://",
+    ),
+    # ── Authentication ───────────────────────────────────────────────────────
+    _r(
+        id="AUTH-JWT-NO-VERIFY",
+        title="JWT signature not verified",
+        severity=Severity.CRITICAL,
+        category="Authentication",
+        detail="With verification off, anyone can mint a token with any claims, "
+               "including an admin role, and the server will believe it.",
+        fix="Always verify: jwt.decode(token, key, algorithms=['RS256']). Never "
+            "accept the algorithm named in the token header.",
+        pattern=r"verify_signature['\"]?\s*:\s*False|jwt\.decode\([^)]{0,120}verify\s*=\s*False|verify\s*=\s*False[^\n]{0,30}jwt",
+        cwe="CWE-347",
+        owasp=OWASP_AUTH,
+        hint="verify",
+    ),
+    _r(
+        id="AUTH-JWT-ALG-NONE",
+        title="JWT 'none' algorithm accepted",
+        severity=Severity.CRITICAL,
+        category="Authentication",
+        detail="Accepting alg=none means an unsigned token is treated as valid, so "
+               "tokens can be forged.",
+        fix="Pin one algorithm in the verify call and reject anything else.",
+        pattern=r"algorithms\s*=\s*\[\s*['\"]none['\"]|algorithm\s*=\s*['\"]none['\"]",
+        cwe="CWE-347",
+        owasp=OWASP_AUTH,
+        hint="none",
+    ),
+    _r(
+        id="AUTH-HARDCODED-CREDENTIALS",
+        title="Default or hardcoded login",
+        severity=Severity.CRITICAL,
+        category="Authentication",
+        detail="A login and password written in the code ship to every environment "
+               "and every copy of the repository.",
+        fix="Store users in your database with a password hash, and load any "
+            "bootstrap credential from the environment or a secret manager.",
+        pattern=r"(?:admin|root|test|demo)\s*[:=]\s*['\"](?:admin|root|password|123456|test|demo|letmein)['\"]",
+        cwe="CWE-798",
+        owasp=OWASP_AUTH,
+        hint="admin",
+    ),
+    _r(
+        id="AUTH-PASSWORD-IN-URL",
+        title="Credential in the URL",
+        severity=Severity.MEDIUM,
+        category="Authentication",
+        detail="Query strings land in browser history, proxy logs and referrer "
+               "headers, so a password there is effectively published.",
+        fix="Send credentials in the request body over HTTPS, or use a token in an "
+            "Authorization header.",
+        pattern=r"[?&](?:password|passwd|pwd|api[_-]?key|access_token)=",
+        cwe="CWE-598",
+        owasp=OWASP_AUTH,
+    ),
+    _r(
+        id="AUTH-WEAK-PASSWORD-RULE",
+        title="Password length check allows very short passwords",
+        severity=Severity.MEDIUM,
+        category="Authentication",
+        detail="A minimum under 8 characters, or a maximum that is too low, makes "
+               "passwords easy to guess or forces people to reuse short ones.",
+        fix="Require at least 12 characters (NIST SP 800-63B), allow up to 64 or "
+            "more, and check against a breached-password list instead of "
+            "complexity rules.",
+        pattern=r"len\s*\(\s*(?:password|passwd|pwd)\s*\)\s*[<>]=?\s*[1-7]\b",
+        cwe="CWE-521",
+        owasp=OWASP_AUTH,
+        hint="len(",
+    ),
+    # ── Exposure ─────────────────────────────────────────────────────────────
+    _r(
+        id="LOG-SENSITIVE-VALUE",
+        title="Secret written to a log",
+        severity=Severity.MEDIUM,
+        category="Exposure",
+        detail="Logs are copied to aggregators, kept for months and read by people "
+               "who should not see credentials.",
+        fix="Log an identifier, not the value: log.info('login for user_id=%s', user.id).",
+        pattern=r"(?:log|logger|console\.log|print|printf|println|puts)\b[^\n]{0,60}(?:password|passwd|secret|token|api[_-]?key|credit_?card)",
+        cwe="CWE-532",
+        owasp=OWASP_LOGGING,
+        hint="log",
+    ),
+    _r(
+        id="EXPOSE-ENV-DUMP",
+        title="Whole environment printed",
+        severity=Severity.MEDIUM,
+        category="Exposure",
+        detail="The environment holds API keys and database passwords; dumping it "
+               "to a page or a log exposes all of them.",
+        fix="Print the one variable you need, and never render environment data in "
+            "a response.",
+        pattern=r"print\s*\(\s*os\.environ|console\.log\s*\(\s*process\.env|var_dump\s*\(\s*\$_(?:ENV|SERVER)",
+        cwe="CWE-526",
+        owasp=OWASP_LOGGING,
+        hint="environ",
+    ),
+    _r(
+        id="EXPOSE-SECRET-IN-COMMENT",
+        title="Credential-looking value in a comment",
+        severity=Severity.MEDIUM,
+        category="Exposure",
+        detail="Commented-out credentials stay in the file, the history and every "
+               "clone of the repository.",
+        fix="Delete the line, rotate the credential, and load the new one from the "
+            "environment.",
+        pattern=r"(?:#|//|/\*)[^\n]{0,40}(?:password|passwd|api[_-]?key|secret|token)\s*[:=]\s*\S{6,}",
+        in_comments=True,
+        cwe="CWE-615",
+        owasp=OWASP_LOGGING,
+        hint="password",
+    ),
+)
+
+RULES_BY_ID = dict((rule.id, rule) for rule in RULES)  # type: Dict[str, Rule]
+
+CATEGORIES = tuple(sorted(set(rule.category for rule in RULES)))
+
+SEVERITY_ORDER = (Severity.CRITICAL, Severity.HIGH, Severity.MEDIUM, Severity.LOW, Severity.INFO)
+
+
+def rules_for(language, categories=None):
+    # type: (str, object) -> list
+    """Rules that apply to ``language`` (and to the chosen categories)."""
+    chosen = []
+    for rule in RULES:
+        if categories and rule.category not in categories:
+            continue
+        if language == "text":
+            if rule.languages != CONF:
+                continue
+        elif rule.languages and language not in rule.languages:
+            continue
+        chosen.append(rule)
+    return chosen

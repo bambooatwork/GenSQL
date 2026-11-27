@@ -1,12 +1,17 @@
 """Command line interface for the GenSQL defense checks.
 
-    python -m defense audit  <path>            static audit of source code
-    python -m defense web    <url>             passive checks on a live site
-    python -m defense harden <outdir>          hardening pack (checklist + rules)
-    python -m defense all    --path P --url U  all of the above
+    python -m defense audit   <path>     source code: SQL injection, secrets, patterns
+    python -m defense secrets <path>     credentials only
+    python -m defense deps    <path>     dependency versions and known CVEs
+    python -m defense web     <url>      passive check of a live site
+    python -m defense harden  <dir>      checklist, WAF and server rules
+    python -m defense all     --path P --url U
+    python -m defense rules   [--explain ID]
+    python -m defense init    [dir]      config, baseline and CI workflow
+    python -m defense version
 
-Exit codes: 0 nothing to report, 1 findings at or above the threshold,
-2 the check could not run.
+Exit codes: 0 nothing at or above the fail-on level, 1 findings to fix,
+2 the check could not run.  That is what makes it usable in CI.
 """
 
 import argparse
@@ -15,13 +20,57 @@ import os
 import sys
 from typing import List, Optional
 
-from defense import hardening
+from defense import config as config_module
+from defense import deps as deps_module
+from defense import hardening, outputs, rules as rules_module, scoring
 from defense.models import Finding, Report, Severity
-from defense.report import render_text, write_html, write_json
+from defense.report import render_text
 from defense.scanner import DEFAULT_EXCLUDES, LANGUAGE_BY_EXT, audit_path
+from defense.textutil import iter_files, language_for, read_text
 from defense.webcheck import check_url
 
 PROG = "python -m defense"
+__version__ = "1.1.0"
+
+REPORT_FORMATS = outputs.FORMATS
+
+
+# ── helpers ─────────────────────────────────────────────────────────────────
+
+def _defaults(**overrides):
+    # type: (**object) -> argparse.Namespace
+    base = {
+        "config": None,
+        "format": None,
+        "output": None,
+        "out": None,
+        "json": None,
+        "html": None,
+        "sarif": None,
+        "markdown": None,
+        "junit": None,
+        "csv": None,
+        "min_severity": None,
+        "fail_on": None,
+        "baseline": None,
+        "write_baseline": None,
+        "quiet": False,
+        "no_color": False,
+        "progress": False,
+        "exclude": None,
+        "ext": None,
+        "category": None,
+        "timeout": 10.0,
+        "insecure": False,
+        "online": False,
+        "path": None,
+        "url": None,
+        "explain": None,
+        "directory": None,
+        "no_workflow": False,
+    }
+    base.update(overrides)
+    return argparse.Namespace(**base)
 
 
 def _stamp():
@@ -40,177 +89,23 @@ def _want_color(args):
     return True
 
 
-def _emit(report, args, default_prefix):
-    # type: (Report, argparse.Namespace, str) -> None
-    if not getattr(args, "quiet", False):
-        print(render_text(report, color=_want_color(args)))
-    else:
-        print(report.summary_line())
-
-    json_path = getattr(args, "json", None)
-    html_path = getattr(args, "html", None)
-    outdir = getattr(args, "out", None)
-    if outdir:
-        json_path = json_path or os.path.join(outdir, default_prefix + ".json")
-        html_path = html_path or os.path.join(outdir, default_prefix + ".html")
-    if json_path:
-        write_json(report, json_path)
-        print("JSON report: %s" % json_path)
-    if html_path:
-        write_html(report, html_path)
-        print("HTML report: %s" % html_path)
-
-
-def run_audit(path, args=None):
-    # type: (str, Optional[argparse.Namespace]) -> int
-    """Audit source code and print the report.  Returns the exit code."""
-    args = args or argparse.Namespace()
-    min_severity = getattr(args, "min_severity", None)
+def _load_config(args, start="."):
+    # type: (argparse.Namespace, str) -> dict
     try:
-        findings, stats = audit_path(
-            path,
-            excludes=_excludes(args),
-            include_ext=_extensions(args),
-            min_severity=min_severity,
-        )
-    except IOError as error:
+        return config_module.load(getattr(args, "config", None), start)
+    except config_module.ConfigError as error:
         print("error: %s" % error, file=sys.stderr)
-        return 2
-
-    scope = "%d file(s) scanned" % stats["files_scanned"]
-    if stats["languages"]:
-        scope += " (" + ", ".join(
-            "%s %d" % (name, count) for name, count in sorted(stats["languages"].items())
-        ) + ")"
-    if stats["files_skipped"]:
-        scope += ", %d skipped" % stats["files_skipped"]
-
-    report = Report(
-        title="GenSQL Defense - source code audit",
-        findings=findings,
-        meta={
-            "target": os.path.abspath(path),
-            "scope": scope,
-            "generated": _stamp(),
-        },
-    )
-    _emit(report, args, "audit-report")
-    if getattr(args, "quiet", False) and not findings:
-        return 0
-    return 1 if findings else 0
+        raise SystemExit(2)
 
 
-def run_web(url, args=None):
-    # type: (str, Optional[argparse.Namespace]) -> int
-    """Run the passive web checks.  Returns the exit code."""
-    args = args or argparse.Namespace()
-    try:
-        findings, info = check_url(
-            url,
-            timeout=float(getattr(args, "timeout", 10.0) or 10.0),
-            insecure=bool(getattr(args, "insecure", False)),
-        )
-    except ValueError as error:
-        print("error: %s" % error, file=sys.stderr)
-        return 2
-    except Exception as error:  # noqa: BLE001 - network failures are reported, not raised
-        print(
-            "error: could not reach %s (%s: %s)" % (url, type(error).__name__, error),
-            file=sys.stderr,
-        )
-        print(
-            "hint: check the URL, that the site is up, and whether it needs "
-            "--insecure for a self-signed certificate.",
-            file=sys.stderr,
-        )
-        return 2
-
-    min_severity = getattr(args, "min_severity", None)
-    if min_severity:
-        findings = [f for f in findings if Severity.at_least(f.severity, min_severity)]
-
-    meta = {
-        "target": info["url"],
-        "final url": info.get("final_url"),
-        "http status": info.get("status"),
-        "server": info.get("server") or "(not advertised)",
-        "generated": _stamp(),
-    }
-    if info.get("allow"):
-        meta["methods"] = info["allow"]
-    if info.get("redirects"):
-        meta["redirects"] = " -> ".join(str(code) for code, _ in info["redirects"])
-
-    report = Report(
-        title="GenSQL Defense - passive website check",
-        findings=findings,
-        meta=meta,
-    )
-    _emit(report, args, "web-report")
-    print(
-        "Note: this check sent one GET and one OPTIONS request and no injection "
-        "payloads. It reports configuration, not whether the app is injectable - "
-        "run the code audit and review the queries for that."
-    )
-    return 1 if findings else 0
-
-
-def run_harden(outdir, args=None):
-    # type: (str, Optional[argparse.Namespace]) -> int
-    """Write the hardening pack.  Returns the exit code."""
-    args = args or argparse.Namespace()
-    try:
-        written = hardening.write_bundle(outdir)
-    except OSError as error:
-        print("error: %s" % error, file=sys.stderr)
-        return 2
-    print("Hardening pack written to %s:" % os.path.abspath(outdir))
-    for path in written:
-        print("  %s" % os.path.basename(path))
-    print("")
-    print("Start with hardening_checklist.md, then adapt the server and WAF files")
-    print("to your own paths and domain names before deploying them.")
-    return 0
-
-
-def run_all(args):
-    # type: (argparse.Namespace) -> int
-    """Audit code, check a site and write the pack.  Returns the worst code."""
-    outdir = getattr(args, "out", None) or "defense-report"
-    if not os.path.isdir(outdir):
-        os.makedirs(outdir)
-    worst = 0
-    if getattr(args, "path", None):
-        print("")
-        print("### 1/3  Source code audit")
-        worst = max(worst, run_audit(args.path, _with_out(args, outdir)))
-    if getattr(args, "url", None):
-        print("")
-        print("### 2/3  Passive website check")
-        worst = max(worst, run_web(args.url, _with_out(args, outdir)))
-    print("")
-    print("### 3/3  Hardening pack")
-    pack_dir = os.path.join(outdir, "hardening")
-    worst = max(worst, run_harden(pack_dir, args))
-    print("")
-    print("All output is in %s" % os.path.abspath(outdir))
-    return worst
-
-
-def _with_out(args, outdir):
-    # type: (argparse.Namespace, str) -> argparse.Namespace
-    clone = argparse.Namespace(**vars(args))
-    clone.out = outdir
-    return clone
-
-
-def _excludes(args):
-    # type: (argparse.Namespace) -> tuple
+def _excludes(args, config):
+    # type: (argparse.Namespace, dict) -> tuple
+    names = list(DEFAULT_EXCLUDES)
+    names.extend(str(item) for item in (config.get("exclude") or []))
     extra = getattr(args, "exclude", None)
-    if not extra:
-        return DEFAULT_EXCLUDES
-    names = [name.strip() for name in extra.replace(",", " ").split() if name.strip()]
-    return tuple(DEFAULT_EXCLUDES) + tuple(names)
+    if extra:
+        names.extend(part.strip() for part in extra.replace(",", " ").split() if part.strip())
+    return tuple(dict.fromkeys(names))
 
 
 def _extensions(args):
@@ -235,41 +130,486 @@ def _extensions(args):
     return tuple(wanted)
 
 
+def _categories(args, config):
+    # type: (argparse.Namespace, dict) -> Optional[List[str]]
+    chosen = list(getattr(args, "category", None) or [])
+    if not chosen:
+        chosen = list(config.get("categories") or [])
+    return chosen or None
+
+
+def _fail_on(args, config):
+    # type: (argparse.Namespace, dict) -> str
+    value = getattr(args, "fail_on", None) or config.get("fail_on") or Severity.HIGH
+    try:
+        return Severity.normalize(value)
+    except ValueError:
+        print("warning: unknown fail-on level %r, using HIGH" % value, file=sys.stderr)
+        return Severity.HIGH
+
+
+def _exit_code(findings, args, config):
+    # type: (List[Finding], argparse.Namespace, dict) -> int
+    threshold = _fail_on(args, config)
+    return 1 if any(Severity.at_least(f.severity, threshold) for f in findings) else 0
+
+
+def _write_outputs(report, args, config, prefix):
+    # type: (Report, argparse.Namespace, dict, str) -> List[str]
+    written = []  # type: List[str]
+    outdir = getattr(args, "out", None)
+    if outdir and not os.path.isdir(outdir):
+        os.makedirs(outdir)
+
+    def emit(fmt, path):
+        content = outputs.render(report, fmt, text_renderer=lambda r: render_text(r, color=False))
+        written.append(outputs.write(path, content))
+
+    fmt = getattr(args, "format", None)
+    if fmt:
+        target = getattr(args, "output", None)
+        if not target:
+            name = "%s%s" % (prefix, outputs.EXTENSIONS.get(fmt, ".txt"))
+            target = os.path.join(outdir, name) if outdir else name
+        emit(fmt, target)
+
+    for name in ("json", "html", "sarif", "markdown", "junit", "csv"):
+        path = getattr(args, name, None)
+        if path:
+            emit(name, path)
+
+    if outdir:
+        for name in ("html", "json", "sarif", "markdown"):
+            emit(name, os.path.join(outdir, "%s%s" % (prefix, outputs.EXTENSIONS[name])))
+
+    for name, path in (config.get("outputs") or {}).items():
+        if name in REPORT_FORMATS and path:
+            emit(name, str(path))
+
+    return written
+
+
+def _finish(report, args, config, prefix):
+    # type: (Report, argparse.Namespace, dict, str) -> int
+    findings = report.findings
+    if not getattr(args, "quiet", False):
+        print(render_text(report, color=_want_color(args)))
+    else:
+        summary = scoring.summarise(findings)
+        print(
+            "%s - grade %s (%d/100) - %s"
+            % (report.title, summary["grade"], summary["score"], report.summary_line())
+        )
+
+    try:
+        written = _write_outputs(report, args, config, prefix)
+    except OSError as error:
+        print("error: could not write the report (%s)" % error, file=sys.stderr)
+        return 2
+    for path in written:
+        print("report: %s" % path)
+
+    return _exit_code(findings, args, config)
+
+
+def _apply_filters(findings, args, config, write_baseline=None):
+    # type: (List[Finding], argparse.Namespace, dict, Optional[str]) -> tuple
+    """Ignore rules, baseline and severity floor, in that order."""
+    findings, ignored = config_module.filter_findings(config, findings)
+
+    baseline_path = write_baseline or getattr(args, "baseline", None) or config.get("baseline")
+    known = 0
+    if write_baseline:
+        count = config_module.write_baseline(write_baseline, findings)
+        print("baseline: %d finding(s) recorded in %s" % (count, write_baseline))
+    elif baseline_path:
+        baseline = config_module.load_baseline(str(baseline_path))
+        findings, known = config_module.apply_baseline(findings, baseline)
+
+    min_severity = getattr(args, "min_severity", None) or config.get("min_severity")
+    if min_severity:
+        try:
+            floor = Severity.normalize(min_severity)
+        except ValueError:
+            floor = None
+            print("warning: unknown min-severity %r, ignored" % min_severity, file=sys.stderr)
+        if floor:
+            findings = [f for f in findings if Severity.at_least(f.severity, floor)]
+
+    if ignored:
+        print("note: %d finding(s) ignored by the config" % ignored, file=sys.stderr)
+    if known:
+        print("note: %d finding(s) already in the baseline" % known, file=sys.stderr)
+    return findings, ignored, known
+
+
+# ── commands ────────────────────────────────────────────────────────────────
+
+def run_audit(path, args=None, categories=None, rules_only=False):
+    # type: (str, Optional[argparse.Namespace], Optional[List[str]], bool) -> int
+    """Audit source code and print the report.  Returns the exit code."""
+    args = args or _defaults()
+    start = path if os.path.isdir(path) else (os.path.dirname(path) or ".")
+    config = _load_config(args, start)
+    chosen = categories or _categories(args, config)
+
+    try:
+        findings, stats = audit_path(
+            path,
+            excludes=_excludes(args, config),
+            include_ext=_extensions(args),
+            categories=chosen,
+            rules_only=rules_only,
+        )
+    except IOError as error:
+        print("error: %s" % error, file=sys.stderr)
+        return 2
+
+    findings, ignored, known = _apply_filters(
+        findings, args, config, write_baseline=getattr(args, "write_baseline", None)
+    )
+
+    scope = "%d file(s) scanned" % stats["files_scanned"]
+    if stats["languages"]:
+        scope += " (" + ", ".join(
+            "%s %d" % (name, count) for name, count in sorted(stats["languages"].items())
+        ) + ")"
+    if stats["files_skipped"]:
+        scope += ", %d skipped" % stats["files_skipped"]
+
+    title = "GenSQL Defense - source code audit"
+    if categories == ["Secrets"]:
+        title = "GenSQL Defense - secret scan"
+
+    report = Report(
+        title=title,
+        findings=findings,
+        meta={
+            "target": os.path.abspath(path),
+            "scope": scope,
+            "generated": _stamp(),
+            "config": config.get("_path") or "(defaults)",
+            "baseline": ("%d known" % known) if known else "",
+        },
+    )
+    return _finish(report, args, config, "defense-secrets" if categories == ["Secrets"] else "audit-report")
+
+
+def run_secrets(path, args=None):
+    # type: (str, Optional[argparse.Namespace]) -> int
+    return run_audit(path, args, categories=["Secrets"], rules_only=True)
+
+
+def run_deps(path, args=None):
+    # type: (str, Optional[argparse.Namespace]) -> int
+    """Check dependency manifests for known-vulnerable and unpinned versions."""
+    args = args or _defaults()
+    config = _load_config(args, path if os.path.isdir(path) else (os.path.dirname(path) or "."))
+    try:
+        findings, stats = deps_module.audit(
+            path,
+            excludes=_excludes(args, config),
+            online=bool(getattr(args, "online", False)),
+            timeout=float(getattr(args, "timeout", 8.0) or 8.0),
+        )
+    except IOError as error:
+        print("error: %s" % error, file=sys.stderr)
+        return 2
+
+    findings, ignored, known = _apply_filters(findings, args, config)
+
+    scope = "%d manifest(s), %d dependency entr(ies)" % (
+        stats["manifests"], stats["dependencies"]
+    )
+    if stats["online"]:
+        scope += "; versions checked against %s" % (stats["online_source"] or "the registry")
+    else:
+        scope += "; offline - curated vulnerability list only"
+
+    report = Report(
+        title="GenSQL Defense - dependency audit",
+        findings=findings,
+        meta={"target": os.path.abspath(path), "scope": scope, "generated": _stamp()},
+    )
+    return _finish(report, args, config, "deps-report")
+
+
+def run_web(url, args=None):
+    # type: (str, Optional[argparse.Namespace]) -> int
+    """Run the passive web checks.  Returns the exit code."""
+    args = args or _defaults()
+    config = _load_config(args, ".")
+    web_config = config.get("web") or {}
+    timeout = float(
+        getattr(args, "timeout", None) or web_config.get("timeout") or 10.0
+    )
+    insecure = bool(getattr(args, "insecure", False) or web_config.get("insecure"))
+
+    try:
+        findings, info = check_url(url, timeout=timeout, insecure=insecure)
+    except ValueError as error:
+        print("error: %s" % error, file=sys.stderr)
+        return 2
+    except Exception as error:  # noqa: BLE001 - network failures are reported, not raised
+        print(
+            "error: could not reach %s (%s: %s)" % (url, type(error).__name__, error),
+            file=sys.stderr,
+        )
+        print(
+            "hint: check the URL, that the site is up, and whether it needs "
+            "--insecure for a self-signed certificate.",
+            file=sys.stderr,
+        )
+        return 2
+
+    findings, ignored, known = _apply_filters(findings, args, config)
+
+    meta = {
+        "target": info["url"],
+        "final url": info.get("final_url"),
+        "http status": info.get("status"),
+        "server": info.get("server") or "(not advertised)",
+        "generated": _stamp(),
+    }
+    tls = info.get("tls") or {}
+    if tls.get("version"):
+        meta["tls"] = "%s, %s" % (tls.get("version"), tls.get("cipher") or "")
+    if isinstance(tls.get("expires_in_days"), int):
+        meta["certificate"] = "expires in %d day(s)" % tls["expires_in_days"]
+    if info.get("allow"):
+        meta["methods"] = info["allow"]
+    if info.get("redirects"):
+        meta["redirects"] = " -> ".join(str(code) for code, _ in info["redirects"])
+
+    report = Report(
+        title="GenSQL Defense - passive website check",
+        findings=findings,
+        meta=meta,
+    )
+    code = _finish(report, args, config, "web-report")
+    print(
+        "Note: this check sent three ordinary requests (page, OPTIONS, security.txt) "
+        "and one TLS handshake, with no injection payloads. It reports configuration, "
+        "not whether the app is injectable - run the code audit for that."
+    )
+    return code
+
+
+def run_harden(outdir, args=None):
+    # type: (str, Optional[argparse.Namespace]) -> int
+    """Write the hardening pack.  Returns the exit code."""
+    try:
+        written = hardening.write_bundle(outdir)
+    except OSError as error:
+        print("error: %s" % error, file=sys.stderr)
+        return 2
+    print("Hardening pack written to %s:" % os.path.abspath(outdir))
+    for path in written:
+        print("  %s" % os.path.basename(path))
+    print("")
+    print("Start with hardening_checklist.md, then adapt the server and WAF files")
+    print("to your own paths and domain names before deploying them.")
+    return 0
+
+
+def run_all(args):
+    # type: (argparse.Namespace) -> int
+    """Audit code, check dependencies and a site, and write the pack."""
+    outdir = getattr(args, "out", None) or "defense-report"
+    if not os.path.isdir(outdir):
+        os.makedirs(outdir)
+
+    worst = 0
+    if getattr(args, "path", None):
+        print("")
+        print("### 1/4  Source code audit")
+        worst = max(worst, run_audit(args.path, _clone(args, out=outdir)))
+
+        print("")
+        print("### 2/4  Dependencies")
+        worst = max(worst, run_deps(args.path, _clone(args, out=outdir)))
+    if getattr(args, "url", None):
+        print("")
+        print("### 3/4  Passive website check")
+        worst = max(worst, run_web(args.url, _clone(args, out=outdir)))
+    print("")
+    print("### 4/4  Hardening pack")
+    worst = max(worst, run_harden(os.path.join(outdir, "hardening"), args))
+    print("")
+    print("All output is in %s" % os.path.abspath(outdir))
+    return worst
+
+
+def _clone(args, **overrides):
+    # type: (argparse.Namespace, **object) -> argparse.Namespace
+    clone = argparse.Namespace(**vars(args))
+    for key, value in overrides.items():
+        setattr(clone, key, value)
+    return clone
+
+
+def run_rules(args):
+    # type: (argparse.Namespace) -> int
+    """List the catalogue, or explain one rule."""
+    explain = getattr(args, "explain", None)
+    if explain:
+        rule = rules_module.RULES_BY_ID.get(explain.upper())
+        if not rule:
+            print("error: no rule called %r" % explain, file=sys.stderr)
+            print("hint: run '%s rules' to see the list" % PROG, file=sys.stderr)
+            return 2
+        print("")
+        print("%s  [%s]" % (rule.id, rule.severity))
+        print(rule.title)
+        print("")
+        print("Category : %s" % rule.category)
+        print("Languages: %s" % (", ".join(rule.languages) if rule.languages else "any"))
+        if rule.cwe:
+            print("CWE      : %s" % rule.cwe)
+        if rule.owasp:
+            print("OWASP    : %s" % rule.owasp)
+        print("")
+        print("What it means")
+        for line in rule.detail.split("\n"):
+            print("  " + line)
+        print("")
+        print("How to fix it")
+        for line in rule.fix.split("\n"):
+            print("  " + line)
+        print("")
+        print("Pattern  : %s" % rule.pattern)
+        if rule.negative:
+            print("Excluded : %s" % rule.negative)
+        return 0
+
+    print("")
+    print("%-30s %-9s %-15s %s" % ("RULE", "SEVERITY", "CATEGORY", "TITLE"))
+    print("-" * 100)
+    for rule in sorted(rules_module.RULES, key=lambda r: (Severity.rank(r.severity), r.category, r.id)):
+        print("%-30s %-9s %-15s %s" % (rule.id, rule.severity, rule.category, rule.title))
+    print("")
+    print("%d rules. Explain one with: %s rules --explain RULE-ID" % (len(rules_module.RULES), PROG))
+    return 0
+
+
+def run_init(args):
+    # type: (argparse.Namespace) -> int
+    """Write a config, an empty baseline and a CI workflow."""
+    target = getattr(args, "directory", None) or "."
+    if not os.path.isdir(target):
+        os.makedirs(target)
+
+    config_path = os.path.join(target, config_module.CONFIG_NAME)
+    if os.path.exists(config_path):
+        print("kept existing %s" % config_path)
+    else:
+        config_module.write_default(config_path)
+        print("wrote %s" % config_path)
+
+    baseline_path = os.path.join(target, ".gensql-defense-baseline.json")
+    if not os.path.exists(baseline_path):
+        config_module.write_baseline(baseline_path, [])
+        print("wrote %s (empty - fill it with --write-baseline once you accept "
+              "the current findings)" % baseline_path)
+
+    if not getattr(args, "no_workflow", False):
+        workflow = os.path.join(target, ".github", "workflows", "gensql-defense.yml")
+        if not os.path.exists(workflow):
+            directory = os.path.dirname(workflow)
+            if not os.path.isdir(directory):
+                os.makedirs(directory)
+            with open(workflow, "w", encoding="utf-8") as handle:
+                handle.write(hardening.GITHUB_ACTION)
+            print("wrote %s" % workflow)
+
+    print("")
+    print("Next:")
+    print("  %s audit %s --html defense-report.html" % (PROG, target))
+    print("  %s web https://your-site.example" % PROG)
+    print("  %s audit %s --write-baseline %s   # accept today's findings"
+          % (PROG, target, baseline_path))
+    return 0
+
+
+def run_version(args=None):
+    # type: (Optional[argparse.Namespace]) -> int
+    print("GenSQL Defense %s - %d rules, %d categories"
+          % (__version__, len(rules_module.RULES), len(rules_module.CATEGORIES)))
+    print("Python %s on %s" % (sys.version.split()[0], sys.platform))
+    print("Reports: %s" % ", ".join(REPORT_FORMATS))
+    return 0
+
+
+# ── argument parsing ────────────────────────────────────────────────────────
+
 def build_parser():
     # type: () -> argparse.ArgumentParser
     parser = argparse.ArgumentParser(
         prog=PROG,
         description="Defense checks for your own code and your own website: "
-                    "static SQL injection audit, passive configuration review, "
-                    "and a hardening pack.",
+                    "a source audit (SQL injection, secrets, risky patterns), a "
+                    "dependency audit, passive configuration checks and a "
+                    "hardening pack.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="Examples:\n"
                "  %s audit .\n"
-               "  %s audit ./src --min-severity HIGH --html audit.html\n"
-               "  %s web https://example.com\n"
+               "  %s audit ./src --format sarif --output defense.sarif\n"
+               "  %s secrets .\n"
+               "  %s deps . --online\n"
+               "  %s web https://example.com --html web.html\n"
                "  %s harden ./hardening\n"
                "  %s all --path . --url https://example.com --out ./report\n"
-               % ((PROG,) * 5),
+               "  %s init .\n"
+               % ((PROG,) * 8),
     )
+    parser.add_argument("--version", action="version", version="GenSQL Defense " + __version__)
     sub = parser.add_subparsers(dest="command")
 
-    def common(p):
-        p.add_argument("--json", metavar="PATH", help="write a JSON report here")
+    def common(p, extra=None):
+        p.add_argument("--config", metavar="PATH", help="path to .gensql-defense.json")
+        p.add_argument("--format", choices=list(REPORT_FORMATS), help="write a report in this format")
+        p.add_argument("--output", metavar="PATH", help="where to write --format")
+        p.add_argument("--out", metavar="DIR", help="write html, json, sarif and markdown here")
         p.add_argument("--html", metavar="PATH", help="write an HTML report here")
-        p.add_argument("--out", metavar="DIR", help="write both reports into DIR")
-        p.add_argument("--min-severity", metavar="LEVEL",
-                       choices=list(Severity.ALL),
+        p.add_argument("--json", metavar="PATH", help="write a JSON report here")
+        p.add_argument("--sarif", metavar="PATH", help="write a SARIF report here (GitHub code scanning)")
+        p.add_argument("--markdown", metavar="PATH", help="write a Markdown report here")
+        p.add_argument("--junit", metavar="PATH", help="write a JUnit XML report here (CI)")
+        p.add_argument("--csv", metavar="PATH", help="write a CSV report here")
+        p.add_argument("--min-severity", metavar="LEVEL", choices=list(Severity.ALL),
                        help="only report findings at or above this level")
+        p.add_argument("--fail-on", metavar="LEVEL", choices=list(Severity.ALL),
+                       help="exit 1 when a finding at or above this level exists (default HIGH)")
+        p.add_argument("--baseline", metavar="PATH", help="ignore findings recorded in this baseline")
+        p.add_argument("--write-baseline", metavar="PATH", help="record current findings as accepted")
         p.add_argument("--quiet", action="store_true", help="print only the summary")
         p.add_argument("--no-color", action="store_true", help="plain text output")
+        p.add_argument("--progress", action="store_true", help="show each file as it is scanned")
 
-    audit = sub.add_parser("audit", help="static audit of source code for SQL injection")
-    audit.add_argument("path", help="file or directory to audit")
-    audit.add_argument("--exclude", metavar="NAMES",
+    def scan_options(p):
+        p.add_argument("--exclude", metavar="NAMES",
                        help="extra directory names to skip (space or comma separated)")
-    audit.add_argument("--ext", metavar="EXTS",
-                       help="only these extensions, e.g. .py,.php")
+        p.add_argument("--ext", metavar="EXTS", help="only these extensions, e.g. .py,.php")
+        p.add_argument("--category", action="append", metavar="NAME",
+                       help="only this rule category (repeatable)")
+
+    audit = sub.add_parser("audit", help="source audit: SQL injection, secrets, risky patterns")
+    audit.add_argument("path", help="file or directory to audit")
+    scan_options(audit)
     common(audit)
+
+    secrets_cmd = sub.add_parser("secrets", help="look for committed credentials")
+    secrets_cmd.add_argument("path", help="file or directory to scan")
+    scan_options(secrets_cmd)
+    common(secrets_cmd)
+
+    deps = sub.add_parser("deps", help="dependency versions and known vulnerabilities")
+    deps.add_argument("path", help="project directory")
+    deps.add_argument("--online", action="store_true",
+                      help="also compare against the newest release on PyPI/npm")
+    deps.add_argument("--timeout", type=float, default=8.0)
+    scan_options(deps)
+    common(deps)
 
     web = sub.add_parser("web", help="passive checks against a live website")
     web.add_argument("url", help="site to check, e.g. https://example.com")
@@ -282,17 +622,34 @@ def build_parser():
     harden.add_argument("outdir", help="directory to write the pack into")
     harden.add_argument("--quiet", action="store_true")
 
-    everything = sub.add_parser("all", help="audit, web check and hardening pack")
+    everything = sub.add_parser("all", help="audit, dependencies, web check and pack")
     everything.add_argument("--path", help="source tree to audit")
     everything.add_argument("--url", help="site to check")
     everything.add_argument("--out", default="defense-report", help="output directory")
-    everything.add_argument("--exclude", metavar="NAMES")
-    everything.add_argument("--ext", metavar="EXTS")
+    everything.add_argument("--online", action="store_true")
     everything.add_argument("--timeout", type=float, default=10.0)
     everything.add_argument("--insecure", action="store_true")
+    everything.add_argument("--category", action="append", metavar="NAME")
+    everything.add_argument("--exclude", metavar="NAMES")
+    everything.add_argument("--ext", metavar="EXTS")
     everything.add_argument("--min-severity", metavar="LEVEL", choices=list(Severity.ALL))
+    everything.add_argument("--fail-on", metavar="LEVEL", choices=list(Severity.ALL))
+    everything.add_argument("--baseline", metavar="PATH")
+    everything.add_argument("--write-baseline", metavar="PATH")
+    everything.add_argument("--config", metavar="PATH")
+    everything.add_argument("--quiet", action="store_true")
     everything.add_argument("--no-color", action="store_true")
+    everything.add_argument("--progress", action="store_true")
 
+    rules_cmd = sub.add_parser("rules", help="list the rule catalogue, or explain one rule")
+    rules_cmd.add_argument("--explain", metavar="RULE-ID", help="explain one rule in plain language")
+
+    init_cmd = sub.add_parser("init", help="write a config, baseline and CI workflow")
+    init_cmd.add_argument("directory", nargs="?", default=".", help="project directory")
+    init_cmd.add_argument("--no-workflow", action="store_true",
+                          help="do not write .github/workflows/gensql-defense.yml")
+
+    sub.add_parser("version", help="show the version and rule count")
     return parser
 
 
@@ -305,6 +662,10 @@ def main(argv=None):
         return 0
     if args.command == "audit":
         return run_audit(args.path, args)
+    if args.command == "secrets":
+        return run_secrets(args.path, args)
+    if args.command == "deps":
+        return run_deps(args.path, args)
     if args.command == "web":
         return run_web(args.url, args)
     if args.command == "harden":
@@ -313,6 +674,12 @@ def main(argv=None):
         if not args.path and not args.url:
             parser.error("give at least one of --path or --url")
         return run_all(args)
+    if args.command == "rules":
+        return run_rules(args)
+    if args.command == "init":
+        return run_init(args)
+    if args.command == "version":
+        return run_version(args)
     parser.print_help()
     return 0
 

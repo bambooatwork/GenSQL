@@ -345,9 +345,11 @@ class HardeningTests(unittest.TestCase):
                 "README.md",
                 "apache-security-headers.conf",
                 "db-least-privilege.sql",
+                "github-action.yml",
                 "hardening_checklist.md",
                 "modsecurity-sqli.conf",
                 "nginx-security-headers.conf",
+                "pre-commit-config.yaml",
             ],
         )
         self.assertIn("SecRuleEngine DetectionOnly", files["modsecurity-sqli.conf"])
@@ -357,7 +359,7 @@ class HardeningTests(unittest.TestCase):
     def test_write_bundle(self):
         outdir = os.path.join(self.tmp, "pack")
         written = hardening.write_bundle(outdir)
-        self.assertEqual(len(written), 6)
+        self.assertEqual(len(written), 8)
         for path in written:
             self.assertTrue(os.path.isfile(path))
             self.assertGreater(os.path.getsize(path), 100)

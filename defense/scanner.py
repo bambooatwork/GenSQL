@@ -1,50 +1,42 @@
-"""Static audit: find SQL statements assembled with interpolation or concatenation.
+"""The SQL injection audit plus the wider rule catalogue, over a source tree.
 
-This is a read-only check of source files on disk.  It sends no traffic and
-touches no database: it looks for the shape of the bug (a query string that is
-built from pieces) rather than trying to exploit anything.
+``scan_text`` keeps the SQL-only behaviour it always had (the rule ids
+``SQLI-STRING-BUILD`` and ``SQLI-RAW-*``); ``audit_path`` runs that together
+with the general rule engine and the secret scanner, so one pass reports
+everything.
 """
 
 import os
 import re
 from typing import Dict, List, Optional, Sequence
 
+from defense import engine
+from defense import secrets as secret_rules
 from defense.models import Finding, Severity
-
-MAX_FILE_BYTES = 2 * 1024 * 1024
-MAX_LINE_CHARS = 4000
-CONTEXT_LINES = 3
-EVIDENCE_CHARS = 220
-
-DEFAULT_EXCLUDES = (
-    ".git", ".hg", ".svn", "node_modules", "bower_components", "vendor",
-    "venv", ".venv", "env", "ENV", "__pycache__", ".mypy_cache",
-    ".pytest_cache", ".tox", "dist", "build", "target", "out",
-    "site-packages", ".idea", ".vscode", "thirdparty", "extra",
+from defense.textutil import (
+    COMMENT_PREFIXES,
+    CONTEXT_LINES,
+    DEFAULT_EXCLUDES,
+    EVIDENCE_CHARS,
+    LANGUAGE_BY_EXT,
+    MAX_LINE_CHARS,
+    SENSITIVE_FILENAMES,
+    continues,
+    is_comment,
+    iter_files,
+    language_for,
+    read_text,
 )
 
-LANGUAGE_BY_EXT = {
-    ".py": "python", ".pyw": "python",
-    ".php": "php", ".phtml": "php", ".inc": "php",
-    ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript",
-    ".cjs": "javascript", ".ts": "javascript", ".tsx": "javascript",
-    ".java": "java", ".kt": "java", ".scala": "java", ".groovy": "java",
-    ".cs": "csharp",
-    ".rb": "ruby",
-    ".go": "go",
-    ".pl": "perl", ".pm": "perl",
-}
-
-COMMENT_PREFIXES = {
-    "python": ("#",),
-    "php": ("#", "//", "/*", "*"),
-    "javascript": ("//", "/*", "*"),
-    "java": ("//", "/*", "*"),
-    "csharp": ("//", "/*", "*"),
-    "ruby": ("#",),
-    "go": ("//", "/*", "*"),
-    "perl": ("#",),
-}
+__all__ = [
+    "DEFAULT_EXCLUDES",
+    "LANGUAGE_BY_EXT",
+    "SQL_STATEMENT",
+    "audit_path",
+    "iter_files",
+    "is_comment",
+    "scan_text",
+]
 
 # A SQL statement, tolerant of line breaks inside the string it is written in.
 SQL_STATEMENT = re.compile(
@@ -216,70 +208,9 @@ GENERIC_FIX = (
 )
 
 
-def is_comment(stripped, prefixes):
-    # type: (str, Sequence[str]) -> bool
-    return any(stripped.startswith(prefix) for prefix in prefixes)
-
-
-def _continues(line):
-    # type: (str) -> bool
-    """True when a statement carries on past this line.
-
-    Only then may the next line be joined to it, so a complete, safe statement
-    never borrows the interpolation used on the line after it.
-    """
-    text = line.rstrip()
-    if not text:
-        return False
-    if text.count("'") % 2 or text.count('"') % 2:
-        return True  # string literal left open
-    if text.endswith(("+", ".", ",", "(", "\\", "&&", "||", "%", "=")):
-        return True
-    if text.count("(") > text.count(")"):
-        return True
-    return False
-
-
-def iter_files(root, excludes=DEFAULT_EXCLUDES, include_ext=None):
-    # type: (str, Sequence[str], Optional[Sequence[str]]) -> List[str]
-    """Yield source files under ``root`` that this audit knows how to read."""
-    exclude_set = set(name.lower() for name in excludes)
-    found = []
-
-    if os.path.isfile(root):
-        if os.path.splitext(root)[1].lower() in LANGUAGE_BY_EXT:
-            found.append(root)
-        return found
-
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d.lower() not in exclude_set)
-        for name in sorted(filenames):
-            ext = os.path.splitext(name)[1].lower()
-            if ext not in LANGUAGE_BY_EXT:
-                continue
-            if include_ext and ext not in include_ext:
-                continue
-            found.append(os.path.join(dirpath, name))
-    return found
-
-
-def _read_text(path):
-    # type: (str) -> Optional[str]
-    try:
-        if os.path.getsize(path) > MAX_FILE_BYTES:
-            return None
-        with open(path, "rb") as handle:
-            raw = handle.read()
-    except OSError:
-        return None
-    if b"\x00" in raw:
-        return None
-    return raw.decode("utf-8", "replace")
-
-
 def scan_text(text, language, display_path):
     # type: (str, str, str) -> List[Finding]
-    """Audit one file's contents.  Split out so tests can feed text directly."""
+    """Audit one file's contents for SQL injection."""
     lines = text.splitlines()
     prefixes = COMMENT_PREFIXES.get(language, ())
     patterns = DYNAMIC_PATTERNS.get(language, GENERIC_PATTERNS)
@@ -314,6 +245,7 @@ def scan_text(text, language, display_path):
                     line=index + 1,
                     evidence=stripped[:EVIDENCE_CHARS],
                     cwe="CWE-89",
+                    extra={"category": "Injection", "owasp": "A03:2021 Injection"},
                 )
             )
 
@@ -325,7 +257,7 @@ def scan_text(text, language, display_path):
         while (
             len(window) < CONTEXT_LINES
             and cursor < len(lines)
-            and _continues(window[-1])
+            and continues(window[-1])
         ):
             candidate = lines[cursor].strip()[:MAX_LINE_CHARS]
             if candidate and not is_comment(candidate, prefixes):
@@ -383,7 +315,12 @@ def scan_text(text, language, display_path):
                 line=hit_line,
                 evidence=lines[hit_line - 1].strip()[:EVIDENCE_CHARS],
                 cwe="CWE-89",
-                extra={"tainted_input": tainted, "write_statement": writes},
+                extra={
+                    "category": "Injection",
+                    "owasp": "A03:2021 Injection",
+                    "tainted_input": tainted,
+                    "write_statement": writes,
+                },
             )
         )
 
@@ -396,29 +333,54 @@ def audit_path(
     include_ext=None,
     min_severity=None,
     progress=None,
+    categories=None,
+    rules_only=False,
 ):
-    # type: (str, Sequence[str], Optional[Sequence[str]], Optional[str], object) -> tuple
-    """Audit ``root`` (file or directory) and return ``(findings, stats)``."""
+    # type: (str, Sequence[str], Optional[Sequence[str]], Optional[str], object, object, bool) -> tuple
+    """Audit ``root`` (file or directory) and return ``(findings, stats)``.
+
+    ``rules_only`` skips the SQL pass, for callers that only want the general
+    catalogue (for example the secrets command).
+    """
     if not os.path.exists(root):
         raise IOError("path does not exist: %s" % root)
 
     base = root if os.path.isdir(root) else os.path.dirname(os.path.abspath(root))
-    findings = []
+    findings = []  # type: List[Finding]
     stats = {"files_scanned": 0, "files_skipped": 0, "languages": {}}
 
     for path in iter_files(root, excludes=excludes, include_ext=include_ext):
-        language = LANGUAGE_BY_EXT[os.path.splitext(path)[1].lower()]
-        text = _read_text(path)
+        text = read_text(path)
         if text is None:
             stats["files_skipped"] += 1
             continue
         stats["files_scanned"] += 1
+        language = language_for(path)
         stats["languages"][language] = stats["languages"].get(language, 0) + 1
-        display = os.path.relpath(path, base) if os.path.isdir(base) else os.path.basename(path)
-        findings.extend(scan_text(text, language, display))
+        display = (
+            os.path.relpath(path, base)
+            if os.path.isdir(base)
+            else os.path.basename(path)
+        )
+
+        if not rules_only:
+            findings.extend(scan_text(text, language, display))
+        findings.extend(
+            engine.scan_text(text, language, display, categories=categories)
+        )
+        sensitive = secret_rules.sensitive_file_finding(path, display)
+        if sensitive:
+            findings.append(sensitive)
+
         if callable(progress):
             progress(display)
 
+    if categories:
+        findings = [
+            f
+            for f in findings
+            if f.extra.get("category") in categories or f.rule.startswith("SQLI-")
+        ]
     if min_severity:
         findings = [f for f in findings if Severity.at_least(f.severity, min_severity)]
 
