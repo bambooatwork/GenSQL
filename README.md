@@ -151,6 +151,35 @@ python gensql.py --wizard
 ```
 The wizard asks you 5 questions and launches the perfect scan.
 
+### Menu: Attack or Defense
+```bash
+python menu.py
+```
+`1) Attack` runs the engine in this repository with the arguments you type, unchanged.
+`2) Defense` audits your own code and your own website, then gives you the rules to fix them.
+
+### Defense Mode
+```bash
+python -m defense audit  .                       # injectable SQL in your source code
+python -m defense web    https://example.com     # passive check of your own site
+python -m defense harden ./hardening-pack        # checklist + WAF, server and DB rules
+python -m defense all --path . --url https://example.com --out ./defense-report
+```
+
+| Command | What it does | Sends traffic? |
+|---------|--------------|----------------|
+| `audit <path>` | Static scan for SQL statements built with f-strings, `%`, `.format()`, `+`, template literals or `$var` interpolation, in Python, PHP, JavaScript/TypeScript, Java, C#, Ruby, Go and Perl. Reports `file:line`, severity and the parameterised rewrite. | No |
+| `web <url>` | Reads one response and reports missing security headers, HSTS, cookie flags, version banners, verbose DB/framework errors, directory listing, CORS misconfiguration and TRACE. | One GET + one OPTIONS, no payloads |
+| `harden <dir>` | Writes a 12-point hardening checklist, ModSecurity SQLi rules, nginx and Apache header snippets, and least-privilege DB grants. | No |
+
+Add `--html report.html`, `--json report.json` or `--out ./dir` for reports, and
+`--min-severity HIGH` to filter. Exit code is `0` when clean, `1` when there are
+findings, `2` when the check could not run — so it drops straight into CI:
+
+```bash
+python -m defense audit . --min-severity HIGH --quiet || echo "fix the findings above"
+```
+
 ### Basic SQL Injection Scan
 ```bash
 python gensql.py -u "https://target.com/page?id=1"
