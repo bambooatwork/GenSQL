@@ -142,7 +142,6 @@ def to_junit(report):
     # type: (Report) -> str
     """JUnit XML: one failing testcase per finding, so CI shows them as failures."""
     findings = report.sorted_findings()
-    summary = scoring.summarise(findings)
     failures = len([f for f in findings if f.severity in (Severity.CRITICAL, Severity.HIGH)])
     cases = []
     for finding in findings:

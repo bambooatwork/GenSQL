@@ -27,7 +27,6 @@ from defense import hardening, outputs, rules as rules_module, scoring
 from defense.models import Finding, Report, Severity
 from defense.report import render_text
 from defense.scanner import DEFAULT_EXCLUDES, LANGUAGE_BY_EXT, audit_path
-from defense.textutil import iter_files, language_for, read_text
 from defense.webcheck import check_url
 
 def _program_name():

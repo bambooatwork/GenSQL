@@ -16,7 +16,6 @@ from defense.models import Finding, Severity
 from defense.rules import RULES, RULES_BY_ID, rules_for
 from defense.textutil import (
     COMMENT_PREFIXES,
-    EVIDENCE_CHARS,
     MAX_LINE_CHARS,
     is_comment,
     snippet,

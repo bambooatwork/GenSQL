@@ -11,7 +11,7 @@ import re
 from typing import List, Optional
 
 from defense.models import Finding, Severity
-from defense.textutil import EVIDENCE_CHARS, SENSITIVE_FILENAMES, snippet
+from defense.textutil import EVIDENCE_CHARS, snippet
 
 PLACEHOLDER = re.compile(
     r"(?:example|sample|dummy|placeholder|your[_-]|changeme|change[_-]?me|xxx+"

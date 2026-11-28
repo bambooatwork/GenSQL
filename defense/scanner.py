@@ -21,7 +21,6 @@ from defense.textutil import (
     EVIDENCE_CHARS,
     LANGUAGE_BY_EXT,
     MAX_LINE_CHARS,
-    SENSITIVE_FILENAMES,
     continues,
     is_comment,
     iter_files,

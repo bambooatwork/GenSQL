@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from defense import cli, config, deps, engine, outputs, rules, scanner, scoring, secrets  # noqa: E402
+from defense import cli, config, deps, engine, outputs, rules, scoring, secrets  # noqa: E402
 from defense.models import Finding, Report, Severity  # noqa: E402
 
 
@@ -622,7 +622,7 @@ class NewOptionTests(unittest.TestCase):
         self.assertIn("Grade", text)
 
     def test_jobs_gives_the_same_answer_as_sequential(self):
-        from defense import scanner
+        from defense import scanner  # noqa: F401 - used below
 
         for index in range(6):
             path = os.path.join(self.tmp, "m%d.py" % index)
