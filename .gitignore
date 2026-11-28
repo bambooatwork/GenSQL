@@ -45,3 +45,10 @@ gensql_report.md
 # Temp
 *.bak
 *.tmp
+
+# GenSQL Defense generated reports
+*-report.html
+*-report.json
+*-report.md
+*-report.sarif
+defense.sarif
