@@ -153,11 +153,16 @@ The wizard asks you 5 questions and launches the perfect scan.
 
 ### Menu: Attack or Defense
 ```bash
-python menu.py
+python gensql.py            # no arguments: the Attack / Defense menu
+python gensql.py -u URL     # or go straight to a scan, exactly as before
 ```
 `1) Attack` runs the engine in this repository with the arguments you type, unchanged.
 `2) Defense` walks you through checking your own code and your own site.
 `3) Learn` explains, in plain words, what each check looks for.
+
+Nothing about the attack engine changed: `python gensql.py` with any argument still
+behaves exactly as it always has, and only the no-argument case (and `--menu`) opens
+the menu. `python menu.py` opens the same menu.
 
 ---
 

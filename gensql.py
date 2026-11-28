@@ -1227,6 +1227,17 @@ def main():
 
 
 if __name__ == "__main__":
+    # No arguments (or --menu): show the Attack / Defense menu. Every argument
+    # path below is untouched, so "python gensql.py -u URL ..." behaves exactly
+    # as it always has.
+    if len(sys.argv) == 1 or sys.argv[1] in ("--menu", "menu"):
+        try:
+            from menu import main as _menu_main
+        except ImportError:
+            _menu_main = None
+        if _menu_main is not None:
+            sys.exit(_menu_main([]))
+
     try:
         main()
     except KeyboardInterrupt:
