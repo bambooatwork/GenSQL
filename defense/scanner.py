@@ -348,11 +348,12 @@ def audit_path(
     if not os.path.exists(root):
         raise IOError("path does not exist: %s" % root)
 
-    base = root if os.path.isdir(root) else os.path.dirname(os.path.abspath(root))
     if files is None:
+        base = root if os.path.isdir(root) else os.path.dirname(os.path.abspath(root))
         targets = iter_files(root, excludes=excludes, include_ext=include_ext)
     else:
-        targets = [path for path in files if os.path.isfile(path)]
+        base = os.path.realpath(root) if os.path.isdir(root) else os.path.dirname(os.path.realpath(root))
+        targets = [os.path.realpath(path) for path in files if os.path.isfile(path)]
 
     def scan_one(path):
         text = read_text(path)
@@ -394,10 +395,11 @@ def audit_path(
         findings.extend(found)
 
     if categories:
+        wanted = set(str(c).strip().lower() for c in categories if str(c).strip())
         findings = [
             f
             for f in findings
-            if f.extra.get("category") in categories or f.rule.startswith("SQLI-")
+            if str(f.extra.get("category", "")).strip().lower() in wanted
         ]
     if min_severity:
         findings = [f for f in findings if Severity.at_least(f.severity, min_severity)]

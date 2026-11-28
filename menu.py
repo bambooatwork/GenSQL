@@ -172,6 +172,13 @@ def _project_path(prompt="Path to your project (blank = current directory): "):
     return _ask(prompt, os.getcwd())
 
 
+def _ask_preset():
+    # type: () -> object
+    ans = _ask("Preset [1=Beginner (top 10 + fixes), 2=Pro (all + parallel + strict), 3=Standard]: ", "1")
+    return {"1": "beginner", "b": "beginner", "beginner": "beginner",
+            "2": "pro", "p": "pro", "pro": "pro"}.get(ans.lower(), None)
+
+
 def defense_menu():
     # type: () -> int
     while True:
@@ -180,40 +187,50 @@ def defense_menu():
         print("  1) Quick scan          - code + secrets + dependencies (recommended)")
         print("  2) Source code only    - SQL injection, secrets, risky patterns")
         print("  3) Secrets only        - keys, tokens, passwords in the repo")
-        print("  4) Dependencies        - versions with known CVEs")
+        print("  4) Dependencies        - versions with known CVEs (local or OSV online)")
         print("  5) My website          - passive check, no payloads sent")
         print("  6) Hardening pack      - checklist, WAF, server and DB rules")
-        print("  7) Everything          - all of the above, with an HTML report")
+        print("  7) Everything          - all of the above, with full reports")
         print("  8) Set up CI           - config, baseline and GitHub workflow")
-        print("  9) Learn               - what the checks mean")
+        print("  9) Look up a rule      - explain or search any finding/rule ID")
+        print(" 10) Learn               - what the checks mean")
         print("  0) Back to the main menu")
-        choice = _ask("Select [0-9]: ")
+        choice = _ask("Select [0-10]: ")
 
         if choice == "1":
             path = _project_path()
+            preset = _ask_preset()
             outdir = _ask("Report folder (blank = none): ")
-            online = _ask("Check dependency versions online too? [y/N]: ").lower().startswith("y")
+            online = _ask("Check CVEs & versions online too? [y/N]: ").lower().startswith("y")
             code = _call(
                 defense_cli.run_quick,
                 path,
-                _namespace(out=outdir or None, online=online),
+                _namespace(out=outdir or None, online=online, preset=preset),
             )
             _pause(code)
         elif choice == "2":
             path = _project_path()
+            preset = _ask_preset()
+            cat = _ask("Filter category (blank = all, e.g. Injection, Cryptography, Secrets): ")
             outdir = _ask("Report folder (blank = none): ")
-            html = os.path.join(outdir, "audit-report.html") if outdir else None
             code = _call(
-                defense_cli.run_audit, path, _namespace(out=outdir or None, html=html)
+                defense_cli.run_audit,
+                path,
+                _namespace(
+                    out=outdir or None,
+                    preset=preset,
+                    category=[cat] if cat else None,
+                ),
             )
             _pause(code)
         elif choice == "3":
             path = _project_path()
-            code = _call(defense_cli.run_secrets, path, _namespace())
+            outdir = _ask("Report folder (blank = none): ")
+            code = _call(defense_cli.run_secrets, path, _namespace(out=outdir or None))
             _pause(code)
         elif choice == "4":
             path = _project_path()
-            online = _ask("Also check the newest release online? [y/N]: ").lower().startswith("y")
+            online = _ask("Query OSV CVEs & newest releases online? [y/N]: ").lower().startswith("y")
             code = _call(defense_cli.run_deps, path, _namespace(online=online))
             _pause(code)
         elif choice == "5":
@@ -221,8 +238,13 @@ def defense_menu():
             if not url:
                 print("No URL given, nothing to check.")
                 continue
+            insecure = _ask("Allow self-signed TLS certs for local/dev site? [y/N]: ").lower().startswith("y")
             html = _ask("Write an HTML report to (blank = none): ")
-            code = _call(defense_cli.run_web, url, _namespace(html=html or None))
+            code = _call(
+                defense_cli.run_web,
+                url,
+                _namespace(html=html or None, insecure=insecure),
+            )
             _pause(code)
         elif choice == "6":
             outdir = _ask("Folder for the pack (blank = hardening-pack): ", "hardening-pack")
@@ -231,10 +253,12 @@ def defense_menu():
         elif choice == "7":
             path = _project_path()
             url = _ask("Site URL (blank = skip the website check): ")
+            preset = _ask_preset()
             outdir = _ask("Report folder (blank = defense-report): ", "defense-report")
+            online = _ask("Check CVEs & versions online too? [y/N]: ").lower().startswith("y")
             code = _call(
                 defense_cli.run_all,
-                _namespace(path=path, url=url or None, out=outdir),
+                _namespace(path=path, url=url or None, out=outdir, preset=preset, online=online),
             )
             _pause(code)
         elif choice == "8":
@@ -242,6 +266,15 @@ def defense_menu():
             code = _call(defense_cli.run_init, _namespace(directory=path))
             _pause(code)
         elif choice == "9":
+            query = _ask("Rule ID to explain (e.g. SQLI-STRING-BUILD), keyword to search, or blank to list all: ")
+            if query and ("-" in query or query.upper() in rule_catalogue.RULES_BY_ID or query.upper() in rule_catalogue.EXTRA_EXPLANATIONS):
+                code = _call(defense_cli.run_rules, _namespace(explain=query))
+                if code != 0:
+                    code = _call(defense_cli.run_rules, _namespace(search=query))
+            else:
+                code = _call(defense_cli.run_rules, _namespace(search=query or None))
+            _ask("Press Enter to continue...")
+        elif choice == "10":
             print("")
             print(LEARN)
             print("%d rules in the catalogue:" % len(rule_catalogue.RULES))

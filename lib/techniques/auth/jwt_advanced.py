@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# -*- coding: utf-8 -*-
 """
 GenSQL Technique: Advanced JWT Attacks
 Author: Jeevraj
@@ -175,3 +176,6 @@ class JWTAttacker:
                 "alg": "RS256", "n": n_b64, "e": e_b64,
             }]
         }, indent=2)
+
+# Backward-compatible alias
+JWTExploiter = JWTAttacker

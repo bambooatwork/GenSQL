@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# -*- coding: utf-8 -*-
 """GenSQL Technique: gRPC-Web Injection. Author: Jeevraj"""
 import struct
 import json

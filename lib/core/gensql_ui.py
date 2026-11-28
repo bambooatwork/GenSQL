@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# -*- coding: utf-8 -*-
 """
 GenSQL UI Engine
 Author  : Jeevraj
@@ -376,7 +377,7 @@ def install(verbose=False):
         import lib.core.common as _common
         _orig_dataToStdout = _common.dataToStdout
 
-        def _patched_dataToStdout(data, forceOutput=False, bold=False, level=logging.INFO, **kw):
+        def _patched_dataToStdout(data, forceOutput=False, bold=False, **kw):
             # Rewrite sqlmap references
             if isinstance(data, str):
                 data = _rewrite(data)
@@ -388,11 +389,12 @@ def install(verbose=False):
                 )
             # Call original — it does NOT accept 'level', so drop it
             # Also drop any other unknown kwargs to avoid breaking on future changes
+            kw.pop("level", None)
             try:
-                return _orig_dataToStdout(data, forceOutput=forceOutput, bold=bold)
+                return _orig_dataToStdout(data, forceOutput=forceOutput, bold=bold, **kw)
             except TypeError:
                 try:
-                    return _orig_dataToStdout(data, forceOutput=forceOutput)
+                    return _orig_dataToStdout(data, forceOutput=forceOutput, bold=bold)
                 except TypeError:
                     return _orig_dataToStdout(data)
 

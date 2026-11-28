@@ -29,6 +29,13 @@ _GENSQL_BOOL_FLAGS = {
     "--dump-time", "--dump-error", "--dump-parallel", "--dump-creds",
     "--dump-all-tables", "--dump-resume", "--force-dump",
     "--no-banner",
+    # Current GenSQL CLI bool flags
+    "--evade", "--ai-evade", "--all-params",
+    "--creds", "--blind", "--bitwise", "--parallel", "--resume",
+    "--grpc", "--idor", "--cloud", "--ssrf-meta",
+    "--recon", "--wayback", "--js", "--subdomains", "--mine",
+    "--exploit", "--harvest", "--privesc", "--oob",
+    "--cvss", "--live",
 }
 _GENSQL_VALUE_FLAGS = {
     "--nosql-type", "--cloud-provider", "--encoder-chain", "--swagger-url",
@@ -41,6 +48,13 @@ _GENSQL_VALUE_FLAGS = {
     "--bypass-url", "--bypass-payload",
     "--target",   # GenSQL alias for -u
     "--mode",     # bypass mode
+    # Current GenSQL CLI value flags
+    "-t", "-f", "--form-data", "--speed", "--param",
+    "--bypass-code", "--rotate-id", "--encode",
+    "--table", "--columns", "--chunk", "--out",
+    "--provider", "--shodan", "--api",
+    "--oob-host", "--oob-port",
+    "--report", "--live-port",
 }
 
 
@@ -538,9 +552,9 @@ def _subcommand_translate(argv):
 
     SUBCMDS = {
         "scan":   [],
-        "dump":   ["--adv-dump", "--dump-creds"],
+        "dump":   ["--dump", "--creds"],
         "bypass": ["--auto-bypass"],
-        "recon":  ["--deep-recon", "--wayback", "--js-analysis", "--param-mine"],
+        "recon":  ["--recon", "--wayback", "--js", "--mine"],
         "wizard": ["--wizard"],
         "help":   ["-h"],
     }
@@ -652,6 +666,14 @@ def _map_to_core_flags(o):
     # Technique
     if getattr(o, "technique", None):
         extras += ["--technique", o.technique]
+
+    # Dump, table, columns
+    if getattr(o, "dump", False):
+        extras += ["--dump"]
+    if getattr(o, "table", None):
+        extras += ["-T", o.table]
+    if getattr(o, "columns", None):
+        extras += ["-C", o.columns]
 
     # Tamper — translate 'hex,space,rand' → actual script names
     tamper_aliases = {
@@ -1044,12 +1066,26 @@ def main():
 
     # 5. Translate GenSQL flags → core engine argv
     extra_core = _map_to_core_flags(o)
-    for flag in extra_core:
-        if flag not in sys.argv:
-            sys.argv.append(flag)
 
     # 6. Strip GenSQL flags from argv before core parser runs
-    sys.argv = _strip_gensql_args(sys.argv)
+    clean_argv = _strip_gensql_args(sys.argv)
+    i = 0
+    while i < len(extra_core):
+        flag = extra_core[i]
+        if flag.startswith("-"):
+            if flag not in clean_argv:
+                clean_argv.append(flag)
+                if i + 1 < len(extra_core) and not extra_core[i + 1].startswith("-"):
+                    clean_argv.append(extra_core[i + 1])
+                    i += 1
+            else:
+                if i + 1 < len(extra_core) and not extra_core[i + 1].startswith("-"):
+                    i += 1
+        else:
+            if flag not in clean_argv:
+                clean_argv.append(flag)
+        i += 1
+    sys.argv = clean_argv
 
     try:
         dirtyPatches()

@@ -728,3 +728,181 @@ class NewOptionTests(unittest.TestCase):
         code, text = self._run(cli.run_harden, outdir, cli._defaults(quiet=True))
         self.assertEqual(code, 0)
         self.assertEqual(len(text.strip().splitlines()), 1)
+
+
+class AuditAndUsabilityTests(unittest.TestCase):
+    """Tests for fixed rule hints, category filtering, OSV/PEP508 deps, and beginner/pro options."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="gensql-fixes-")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _run(self, fn, *args, **kwargs):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer), redirect_stderr(io.StringIO()):
+            code = fn(*args, **kwargs)
+        return code, buffer.getvalue()
+
+    def test_previously_missed_rule_branches_now_fire(self):
+        py_sample = (
+            "from jinja2 import Markup\n"
+            "html = Markup(user_input)\n"
+            "xml = ElementTree.fromstring(blob)\n"
+            "r = httpx.get(input())\n"
+            "h = hashlib.sha256(pwd.encode()).hexdigest()\n"
+            "c = ARC4.new(b'k')\n"
+            "ctx.verify_mode = ssl.CERT_NONE\n"
+            "iv = '0123456789abcdef'\n"
+            "APP_KEY = 'dev'\n"
+            "root = '123456'\n"
+            "print(password)\n"
+            "# token = supersecret123\n"
+        )
+        py_ids = set(f.rule for f in engine.scan_text(py_sample, "python", "app.py"))
+        for expected in (
+            "XSS-TEMPLATE-SAFE",
+            "XXE-PARSER",
+            "SSRF-REQUEST-FROM-INPUT",
+            "CRYPTO-PASSWORD-PLAIN-HASH",
+            "CRYPTO-LEGACY-CIPHER",
+            "CRYPTO-TLS-VERIFY-OFF",
+            "CRYPTO-HARDCODED-IV",
+            "CONFIG-WEAK-SECRET-KEY",
+            "AUTH-HARDCODED-CREDENTIALS",
+            "LOG-SENSITIVE-VALUE",
+            "EXPOSE-SECRET-IN-COMMENT",
+        ):
+            self.assertIn(expected, py_ids, expected)
+
+        js_sample = (
+            "https.request({ rejectUnauthorized: false });\n"
+            "res.cookie('sid', '1', { httpOnly: false });\n"
+            "console.log(process.env);\n"
+        )
+        js_ids = set(f.rule for f in engine.scan_text(js_sample, "javascript", "app.js"))
+        self.assertIn("CRYPTO-TLS-VERIFY-OFF", js_ids)
+        self.assertIn("CONFIG-COOKIE-INSECURE", js_ids)
+        self.assertIn("EXPOSE-ENV-DUMP", js_ids)
+
+        php_sample = "<?php\nrequire $_GET['page'];\nini_set('display_errors = On');\n"
+        php_ids = set(f.rule for f in engine.scan_text(php_sample, "php", "app.php"))
+        self.assertIn("PHP-INCLUDE-INPUT", php_ids)
+        self.assertIn("CONFIG-VERBOSE-ERRORS", php_ids)
+
+    def test_category_filter_is_case_insensitive_and_does_not_leak_sqli(self):
+        from defense import scanner
+
+        with open(os.path.join(self.tmp, "app.py"), "w", encoding="utf-8") as handle:
+            handle.write(
+                'cur.execute(f"SELECT * FROM u WHERE id = {x}")\n'
+                "requests.get(url, verify=False)\n"
+            )
+        findings, _ = scanner.audit_path(self.tmp, categories=["cryptography"])
+        found_rules = set(f.rule for f in findings)
+        self.assertIn("CRYPTO-TLS-VERIFY-OFF", found_rules)
+        self.assertNotIn("SQLI-STRING-BUILD", found_rules)
+
+    def test_pep508_requirements_and_online_osv_integration(self):
+        from unittest import mock
+
+        with open(os.path.join(self.tmp, "requirements.txt"), "w", encoding="utf-8") as handle:
+            handle.write('urllib3==1.26.0 ; python_version >= "3.8"\n')
+        with open(os.path.join(self.tmp, "pyproject.toml"), "w", encoding="utf-8") as handle:
+            handle.write('dependencies = ["requests[security]==2.25.0"]\n')
+
+        fake_osv = {
+            ("pypi", "urllib3", "1.26.0"): [
+                {
+                    "id": "GHSA-test-0001",
+                    "aliases": ["CVE-2099-0001"],
+                    "summary": "Mocked OSV advisory for urllib3",
+                    "affected": [{"ranges": [{"events": [{"fixed": "1.26.18"}]}]}],
+                }
+            ]
+        }
+
+        def _mock_osv(eco, name, ver, timeout=8.0):
+            return fake_osv.get((eco, name.lower(), ver), [])
+
+        with mock.patch("defense.deps.osv_lookup", side_effect=_mock_osv), \
+             mock.patch("defense.deps._latest_version", return_value=None):
+            findings, stats = deps.audit(self.tmp, online=True)
+
+        rules_hit = set(f.rule for f in findings)
+        self.assertNotIn("DEP-UNPINNED", rules_hit)
+        self.assertIn("DEP-KNOWN-VULNERABLE", rules_hit)
+        self.assertTrue(any("CVE-2099-0001" in f.title for f in findings))
+        self.assertTrue(any("requests" in f.title for f in findings))
+        self.assertTrue(stats["online"])
+
+    def test_changed_works_from_subdirectory(self):
+        import subprocess
+
+        repo = os.path.join(self.tmp, "repo")
+        sub = os.path.join(repo, "sub")
+        os.makedirs(sub)
+
+        def git(*arguments):
+            subprocess.run(
+                ["git", "-c", "init.defaultBranch=main", "-C", repo] + list(arguments),
+                check=True, capture_output=True,
+            )
+
+        git("init", "-q")
+        git("config", "user.email", "t@example.com")
+        git("config", "user.name", "t")
+        with open(os.path.join(repo, "root_only.py"), "w", encoding="utf-8") as handle:
+            handle.write("eval(a)\n")
+        git("add", ".")
+        git("commit", "-qm", "init")
+        with open(os.path.join(sub, "changed_sub.py"), "w", encoding="utf-8") as handle:
+            handle.write("eval(b)\n")
+        with open(os.path.join(repo, "root_changed.py"), "w", encoding="utf-8") as handle:
+            handle.write("eval(c)\n")
+
+        code, text = self._run(cli.run_audit, sub, cli._defaults(changed="HEAD"))
+        self.assertEqual(code, 1)
+        self.assertIn("changed_sub.py", text)
+        self.assertNotIn("root_changed.py", text)
+
+    def test_presets_no_fix_lowercase_severity_and_explain_all(self):
+        with open(os.path.join(self.tmp, "app.py"), "w", encoding="utf-8") as handle:
+            lines = ['cur.execute(f"SELECT * FROM u WHERE id = {x}")']
+            lines += ['print("http://internal-service.corp/%d" % i)' for i in range(12)]
+            handle.write("\n".join(lines) + "\n")
+
+        # Beginner preset caps to 10 findings, skips INFO, prints tip
+        args_beg = cli.build_parser().parse_args(["audit", self.tmp, "--preset", "beginner", "--fail-on", "high"])
+        code_beg, text_beg = self._run(cli.run_audit, self.tmp, args_beg)
+        self.assertEqual(code_beg, 1)
+        self.assertIn("Tip: start with", text_beg)
+        self.assertNotIn("[INFO]", text_beg)
+
+        # Pro preset includes INFO, applies --no-fix
+        args_pro = cli.build_parser().parse_args(["audit", self.tmp, "--preset", "pro", "--no-fix"])
+        code_pro, text_pro = self._run(cli.run_audit, self.tmp, args_pro)
+        self.assertEqual(code_pro, 1)
+        self.assertIn("[INFO]", text_pro)
+        self.assertNotIn("  fix:", text_pro)
+
+        # all subparser accepts --jobs and --top
+        args_all = cli.build_parser().parse_args(["all", "--path", self.tmp, "--out", os.path.join(self.tmp, "rep"), "--jobs", "2", "--top", "3", "--quiet"])
+        code_all, _ = self._run(cli.run_all, args_all)
+        self.assertEqual(code_all, 1)
+
+        # rules --explain works for specialized rules + --category + --search
+        for rid in ("SQLI-STRING-BUILD", "SECRET-AWS-KEY", "DEP-KNOWN-VULNERABLE", "TLS-EXPIRING"):
+            rc, txt = self._run(cli.run_rules, cli._defaults(explain=rid))
+            self.assertEqual(rc, 0, rid)
+            self.assertIn("How to fix it", txt, rid)
+
+        rc_cat, txt_cat = self._run(cli.run_rules, cli._defaults(category=["cryptography"]))
+        self.assertEqual(rc_cat, 0)
+        self.assertIn("CRYPTO-WEAK-HASH", txt_cat)
+        self.assertNotIn("XSS-INNERHTML", txt_cat)
+
+        rc_search, txt_search = self._run(cli.run_rules, cli._defaults(search="pickle"))
+        self.assertEqual(rc_search, 0)
+        self.assertIn("DESERIALIZE-PICKLE", txt_search)

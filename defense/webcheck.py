@@ -152,6 +152,32 @@ def _header(headers, name):
     return value.strip() if isinstance(value, str) else value
 
 
+def _decode_der_cert(der_bytes):
+    # type: (bytes) -> Dict[str, object]
+    """Decode raw DER certificate bytes using stdlib's internal decoder."""
+    if not der_bytes:
+        return {}
+    decoder = getattr(getattr(ssl, "_ssl", None), "_test_decode_cert", None)
+    if decoder is None:
+        return {}
+    path = None
+    try:
+        pem = ssl.DER_cert_to_PEM_cert(der_bytes)
+        handle = tempfile.NamedTemporaryFile("w", suffix=".pem", delete=False)
+        handle.write(pem)
+        handle.close()
+        path = handle.name
+        return decoder(path) or {}
+    except Exception:  # noqa: BLE001 - details are a bonus, never fatal
+        return {}
+    finally:
+        if path and os.path.exists(path):
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
+
 def _tls_probe(host, port, timeout):
     # type: (str, int, float) -> Dict[str, object]
     """One TLS handshake: certificate dates, issuer, protocol and cipher.
@@ -165,10 +191,12 @@ def _tls_probe(host, port, timeout):
     def handshake(ctx):
         with socket.create_connection((host, port), timeout=timeout) as raw:
             with ctx.wrap_socket(raw, server_hostname=host) as tls:
-                return tls.version(), tls.cipher(), tls.getpeercert() or {}
+                cert = tls.getpeercert() or {}
+                der = None if cert else tls.getpeercert(binary_form=True)
+                return tls.version(), tls.cipher(), cert, der
 
     try:
-        version, cipher, cert = handshake(context)
+        version, cipher, cert, der = handshake(context)
     except ssl.SSLCertVerificationError as error:
         info["verify_error"] = str(error)
         # Retry without verification so we can still describe the certificate.
@@ -176,11 +204,14 @@ def _tls_probe(host, port, timeout):
         fallback.check_hostname = False
         fallback.verify_mode = ssl.CERT_NONE
         try:
-            version, cipher, cert = handshake(fallback)
+            version, cipher, cert, der = handshake(fallback)
             info["unverified"] = True
+            if not cert and der:
+                # getpeercert() is empty when verification is off; decode the
+                # binary certificate from the same handshake so dates and
+                # subject still appear on Python 3.8+.
+                cert = _decode_der_cert(der)
             if not cert:
-                # getpeercert() is empty when verification is off; read the
-                # certificate again so the dates and subject are still reported.
                 cert = _decode_server_cert(host, port, timeout)
         except Exception as second:  # noqa: BLE001
             info["error"] = "%s (%s)" % (error, second)
@@ -212,25 +243,15 @@ def _decode_server_cert(host, port, timeout):
     Best effort: if the stdlib decoder is unavailable or the fetch fails, an
     empty dict is returned and the report simply carries fewer details.
     """
-    decoder = getattr(getattr(ssl, "_ssl", None), "_test_decode_cert", None)
-    if decoder is None:
-        return {}
-    path = None
+    fallback = ssl.create_default_context()
+    fallback.check_hostname = False
+    fallback.verify_mode = ssl.CERT_NONE
     try:
-        pem = ssl.get_server_certificate((host, port), timeout=timeout)
-        handle = tempfile.NamedTemporaryFile("w", suffix=".pem", delete=False)
-        handle.write(pem)
-        handle.close()
-        path = handle.name
-        return decoder(path) or {}
+        with socket.create_connection((host, port), timeout=timeout) as raw:
+            with fallback.wrap_socket(raw, server_hostname=host) as tls:
+                return _decode_der_cert(tls.getpeercert(binary_form=True))
     except Exception:  # noqa: BLE001 - details are a bonus, never fatal
         return {}
-    finally:
-        if path and os.path.exists(path):
-            try:
-                os.unlink(path)
-            except OSError:
-                pass
 
 
 def _csp_directives(csp):

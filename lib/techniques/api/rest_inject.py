@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# -*- coding: utf-8 -*-
 """GenSQL Technique: REST API Injection (HPP, JSON, IDOR, BOLA, mass assignment).
 Author: Jeevraj"""
 import re
@@ -194,3 +195,6 @@ class RESTAPIInjector:
                 return {"status": r.status, "body": r.read().decode("utf-8", "replace")}
         except Exception as ex:
             return {"error": str(ex)}
+
+# Backward-compatible alias
+RESTInjector = RESTAPIInjector

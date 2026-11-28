@@ -65,6 +65,7 @@ def _defaults(**overrides):
         "write_baseline": None,
         "quiet": False,
         "no_color": False,
+        "no_fix": False,
         "progress": False,
         "exclude": None,
         "ext": None,
@@ -75,11 +76,13 @@ def _defaults(**overrides):
         "path": None,
         "url": None,
         "explain": None,
+        "search": None,
         "directory": None,
         "no_workflow": False,
         "changed": None,
         "jobs": 1,
         "top": None,
+        "preset": None,
     }
     base.update(overrides)
     return argparse.Namespace(**base)
@@ -117,10 +120,22 @@ def _progress_printer(args):
 def _changed_files(root, ref):
     # type: (str, str) -> Optional[List[str]]
     """Files changed since ``ref`` (plus untracked ones), or None if not a repo."""
-    directory = root if os.path.isdir(root) else os.path.dirname(os.path.abspath(root))
+    abs_root = os.path.realpath(root)
+    directory = abs_root if os.path.isdir(abs_root) else os.path.dirname(abs_root)
+    try:
+        top_res = subprocess.run(
+            ["git", "-C", directory, "rev-parse", "--show-toplevel"],
+            capture_output=True, text=True, timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if top_res.returncode != 0 or not top_res.stdout.strip():
+        return None
+    repo_root = os.path.realpath(top_res.stdout.strip())
+
     commands = (
-        ["git", "-C", directory, "diff", "--name-only", "--diff-filter=ACMRTUXB", ref],
-        ["git", "-C", directory, "ls-files", "--others", "--exclude-standard"],
+        ["git", "-C", repo_root, "diff", "--name-only", "--diff-filter=ACMRTUXB", ref],
+        ["git", "-C", repo_root, "ls-files", "--others", "--exclude-standard"],
     )
     found = []
     for command in commands:
@@ -133,8 +148,44 @@ def _changed_files(root, ref):
         for line in result.stdout.splitlines():
             line = line.strip()
             if line:
-                found.append(os.path.join(directory, line))
+                candidate = os.path.realpath(os.path.join(repo_root, line))
+                if os.path.isdir(abs_root):
+                    if candidate == abs_root or candidate.startswith(abs_root + os.sep):
+                        found.append(candidate)
+                elif candidate == abs_root:
+                    found.append(candidate)
     return sorted(set(found))
+
+
+def _apply_preset(args):
+    # type: (argparse.Namespace) -> None
+    """Resolve optional --preset ('beginner', 'pro', 'ci') without overriding explicit flags."""
+    preset = (getattr(args, "preset", None) or "").strip().lower()
+    workers = max(2, min(8, os.cpu_count() or 4))
+
+    if preset == "beginner":
+        if getattr(args, "top", None) is None:
+            args.top = 10
+        if getattr(args, "min_severity", None) is None:
+            args.min_severity = Severity.LOW
+    elif preset == "pro":
+        if getattr(args, "min_severity", None) is None:
+            args.min_severity = Severity.INFO
+        if getattr(args, "fail_on", None) is None:
+            args.fail_on = Severity.MEDIUM
+        if getattr(args, "jobs", None) is None:
+            args.jobs = workers
+        if getattr(args, "top", None) is None:
+            args.top = 0
+    elif preset == "ci":
+        if getattr(args, "fail_on", None) is None:
+            args.fail_on = Severity.HIGH
+        if getattr(args, "jobs", None) is None:
+            args.jobs = workers
+        args.no_color = True
+
+    if getattr(args, "jobs", None) is None:
+        args.jobs = 1
 
 
 def _load_config(args, start="."):
@@ -247,9 +298,15 @@ def _finish(report, args, config, prefix):
             render_text(
                 report,
                 color=_want_color(args),
+                show_fix=not getattr(args, "no_fix", False),
                 limit=getattr(args, "top", None),
             )
         )
+        if getattr(args, "preset", None) == "beginner" and findings:
+            print(
+                "Tip: start with 'Fix these first' above, or run '%s rules --explain RULE-ID' for details."
+                % PROG
+            )
     else:
         summary = scoring.summarise(findings)
         print(
@@ -304,7 +361,8 @@ def _apply_filters(findings, args, config, write_baseline=None):
 def run_audit(path, args=None, categories=None, rules_only=False):
     # type: (str, Optional[argparse.Namespace], Optional[List[str]], bool) -> int
     """Audit source code and print the report.  Returns the exit code."""
-    args = args or _defaults()
+    args = _clone(args) if args else _defaults()
+    _apply_preset(args)
     start = path if os.path.isdir(path) else (os.path.dirname(path) or ".")
     config = _load_config(args, start)
     chosen = categories or _categories(args, config)
@@ -380,7 +438,8 @@ def run_secrets(path, args=None):
 def run_deps(path, args=None):
     # type: (str, Optional[argparse.Namespace]) -> int
     """Check dependency manifests for known-vulnerable and unpinned versions."""
-    args = args or _defaults()
+    args = _clone(args) if args else _defaults()
+    _apply_preset(args)
     config = _load_config(args, path if os.path.isdir(path) else (os.path.dirname(path) or "."))
     try:
         findings, stats = deps_module.audit(
@@ -414,7 +473,8 @@ def run_deps(path, args=None):
 def run_web(url, args=None):
     # type: (str, Optional[argparse.Namespace]) -> int
     """Run the passive web checks.  Returns the exit code."""
-    args = args or _defaults()
+    args = _clone(args) if args else _defaults()
+    _apply_preset(args)
     config = _load_config(args, ".")
     web_config = config.get("web") or {}
     timeout = float(
@@ -497,7 +557,8 @@ def run_harden(outdir, args=None):
 def run_quick(path, args=None):
     # type: (str, Optional[argparse.Namespace]) -> int
     """One command for a first look: code, secrets and dependencies together."""
-    args = args or _defaults()
+    args = _clone(args) if args else _defaults()
+    _apply_preset(args)
     start = path if os.path.isdir(path) else (os.path.dirname(path) or ".")
     config = _load_config(args, start)
 
@@ -594,10 +655,10 @@ def _clone(args, **overrides):
 
 def run_rules(args):
     # type: (argparse.Namespace) -> int
-    """List the catalogue, or explain one rule."""
+    """List the catalogue, filter/search it, or explain one rule."""
     explain = getattr(args, "explain", None)
     if explain:
-        rule = rules_module.RULES_BY_ID.get(explain.upper())
+        rule = rules_module.explain_rule(explain)
         if not rule:
             print("error: no rule called %r" % explain, file=sys.stderr)
             print("hint: run '%s rules' to see the list" % PROG, file=sys.stderr)
@@ -626,13 +687,30 @@ def run_rules(args):
             print("Excluded : %s" % rule.negative)
         return 0
 
+    cat_filter = set(
+        str(c).strip().lower()
+        for c in (getattr(args, "category", None) or [])
+        if str(c).strip()
+    )
+    search_term = (getattr(args, "search", None) or "").strip().lower()
+
+    matched = []
+    for rule in sorted(rules_module.RULES, key=lambda r: (Severity.rank(r.severity), r.category, r.id)):
+        if cat_filter and rule.category.lower() not in cat_filter:
+            continue
+        if search_term:
+            haystack = " ".join((rule.id, rule.title, rule.detail, rule.category, rule.cwe)).lower()
+            if search_term not in haystack:
+                continue
+        matched.append(rule)
+
     print("")
     print("%-30s %-9s %-15s %s" % ("RULE", "SEVERITY", "CATEGORY", "TITLE"))
     print("-" * 100)
-    for rule in sorted(rules_module.RULES, key=lambda r: (Severity.rank(r.severity), r.category, r.id)):
+    for rule in matched:
         print("%-30s %-9s %-15s %s" % (rule.id, rule.severity, rule.category, rule.title))
     print("")
-    print("%d rules. Explain one with: %s rules --explain RULE-ID" % (len(rules_module.RULES), PROG))
+    print("%d rule(s) shown. Explain one with: %s rules --explain RULE-ID" % (len(matched), PROG))
     return 0
 
 
@@ -697,6 +775,8 @@ def build_parser():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="Examples:\n"
                "  %s quick .                       # first look: code + secrets + deps\n"
+               "  %s quick . --preset beginner     # top 10 urgent fixes with guidance\n"
+               "  %s audit . --preset pro          # all severities, multi-core, fail on MEDIUM\n"
                "  %s audit . --changed             # only files changed since HEAD\n"
                "  %s audit .\n"
                "  %s audit ./src --format sarif --output defense.sarif\n"
@@ -705,45 +785,50 @@ def build_parser():
                "  %s web https://example.com --html web.html\n"
                "  %s harden ./hardening\n"
                "  %s all --path . --url https://example.com --out ./report\n"
+               "  %s rules --explain SQLI-STRING-BUILD\n"
                "  %s init .\n"
-               % ((PROG,) * 10),
+               % ((PROG,) * 13),
     )
     parser.add_argument("--version", action="version", version="GenSQL Defense " + __version__)
     sub = parser.add_subparsers(dest="command")
 
-    def common(p, extra=None):
+    def common(p, include_out=True):
+        p.add_argument("--preset", type=str.lower, choices=["beginner", "pro", "ci"],
+                       help="preset mode: beginner (top 10 + fixes), pro (all + parallel + strict), ci (no-color + parallel)")
         p.add_argument("--config", metavar="PATH", help="path to .gensql-defense.json")
         p.add_argument("--format", choices=list(REPORT_FORMATS), help="write a report in this format")
         p.add_argument("--output", metavar="PATH", help="where to write --format")
-        p.add_argument("--out", metavar="DIR", help="write html, json, sarif and markdown here")
+        if include_out:
+            p.add_argument("--out", metavar="DIR", help="write html, json, sarif and markdown here")
         p.add_argument("--html", metavar="PATH", help="write an HTML report here")
         p.add_argument("--json", metavar="PATH", help="write a JSON report here")
         p.add_argument("--sarif", metavar="PATH", help="write a SARIF report here (GitHub code scanning)")
         p.add_argument("--markdown", metavar="PATH", help="write a Markdown report here")
         p.add_argument("--junit", metavar="PATH", help="write a JUnit XML report here (CI)")
         p.add_argument("--csv", metavar="PATH", help="write a CSV report here")
-        p.add_argument("--min-severity", metavar="LEVEL", choices=list(Severity.ALL),
+        p.add_argument("--min-severity", type=str.upper, metavar="LEVEL", choices=list(Severity.ALL),
                        help="only report findings at or above this level")
-        p.add_argument("--fail-on", metavar="LEVEL", choices=list(Severity.ALL),
+        p.add_argument("--fail-on", type=str.upper, metavar="LEVEL", choices=list(Severity.ALL),
                        help="exit 1 when a finding at or above this level exists (default HIGH)")
         p.add_argument("--baseline", metavar="PATH", help="ignore findings recorded in this baseline")
         p.add_argument("--write-baseline", metavar="PATH", help="record current findings as accepted")
         p.add_argument("--quiet", action="store_true", help="print only the summary")
         p.add_argument("--no-color", action="store_true", help="plain text output")
+        p.add_argument("--no-fix", action="store_true", help="omit fix paragraphs in text output (compact)")
         p.add_argument("--progress", action="store_true", help="show each file as it is scanned")
         p.add_argument("--top", type=int, metavar="N",
-                       help="show only the N most urgent findings in the text report")
+                       help="show only the N most urgent findings in the text report (0 = all)")
 
     def scan_options(p):
         p.add_argument("--exclude", metavar="NAMES",
                        help="extra directory names to skip (space or comma separated)")
         p.add_argument("--ext", metavar="EXTS", help="only these extensions, e.g. .py,.php")
         p.add_argument("--category", action="append", metavar="NAME",
-                       help="only this rule category (repeatable)")
+                       help="only this rule category (repeatable, case-insensitive)")
         p.add_argument("--changed", nargs="?", const="HEAD", metavar="REF",
                        help="only files changed since REF (default HEAD) - fast in CI")
-        p.add_argument("--jobs", type=int, default=1, metavar="N",
-                       help="scan N files at once (default 1)")
+        p.add_argument("--jobs", type=int, default=None, metavar="N",
+                       help="scan N files at once (default 1, or auto with --preset pro/ci)")
 
     audit = sub.add_parser("audit", help="source audit: SQL injection, secrets, risky patterns")
     audit.add_argument("path", help="file or directory to audit")
@@ -758,7 +843,7 @@ def build_parser():
     deps = sub.add_parser("deps", help="dependency versions and known vulnerabilities")
     deps.add_argument("path", help="project directory")
     deps.add_argument("--online", action="store_true",
-                      help="also compare against the newest release on PyPI/npm")
+                      help="query OSV vulnerability API and compare against newest release on PyPI/npm")
     deps.add_argument("--timeout", type=float, default=8.0)
     deps.add_argument("--exclude", metavar="NAMES",
                       help="extra directory names to skip")
@@ -782,28 +867,23 @@ def build_parser():
     everything.add_argument("--online", action="store_true")
     everything.add_argument("--timeout", type=float, default=10.0)
     everything.add_argument("--insecure", action="store_true")
-    everything.add_argument("--category", action="append", metavar="NAME")
-    everything.add_argument("--exclude", metavar="NAMES")
-    everything.add_argument("--ext", metavar="EXTS")
-    everything.add_argument("--min-severity", metavar="LEVEL", choices=list(Severity.ALL))
-    everything.add_argument("--fail-on", metavar="LEVEL", choices=list(Severity.ALL))
-    everything.add_argument("--baseline", metavar="PATH")
-    everything.add_argument("--write-baseline", metavar="PATH")
-    everything.add_argument("--config", metavar="PATH")
-    everything.add_argument("--quiet", action="store_true")
-    everything.add_argument("--no-color", action="store_true")
-    everything.add_argument("--progress", action="store_true")
+    scan_options(everything)
+    common(everything, include_out=False)
 
     quick = sub.add_parser("quick", help="one command: code, secrets and dependencies")
     quick.add_argument("path", help="project directory")
     quick.add_argument("--online", action="store_true",
-                       help="also compare dependency versions with the registry")
+                       help="query OSV vulnerability API and compare dependency versions with the registry")
     quick.add_argument("--timeout", type=float, default=8.0)
     scan_options(quick)
     common(quick)
 
-    rules_cmd = sub.add_parser("rules", help="list the rule catalogue, or explain one rule")
+    rules_cmd = sub.add_parser("rules", help="list the rule catalogue, search it, or explain one rule")
     rules_cmd.add_argument("--explain", metavar="RULE-ID", help="explain one rule in plain language")
+    rules_cmd.add_argument("--category", action="append", metavar="NAME",
+                           help="filter rules by category (case-insensitive)")
+    rules_cmd.add_argument("--search", metavar="TEXT",
+                           help="search rules by keyword, ID, or CWE")
 
     init_cmd = sub.add_parser("init", help="write a config, baseline and CI workflow")
     init_cmd.add_argument("directory", nargs="?", default=".", help="project directory")

@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# -*- coding: utf-8 -*-
 """
 GenSQL - Smart Tamper Engine
 Author  : Jeevraj
@@ -376,9 +377,10 @@ class SmartTamper:
     Auto-selects optimal tamper chains per WAF type and DBMS.
     """
 
-    def __init__(self, waf_type=None, dbms=None):
+    def __init__(self, waf_type=None, dbms=None, verbose=False, **kwargs):
         self.waf_type = waf_type or 'unknown'
         self.dbms = dbms or 'mysql'
+        self.verbose = verbose
         self._applied_history = []
 
     def apply(self, payload, techniques=None):

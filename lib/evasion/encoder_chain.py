@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# -*- coding: utf-8 -*-
 """GenSQL Evasion: EncoderChain - multi-layer payload encoding. Author: Jeevraj"""
 import base64, binascii, re, html, urllib.parse, codecs, random
 

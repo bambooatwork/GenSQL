@@ -41,6 +41,7 @@ def _compiled():
                 re.compile(rule.pattern, re.IGNORECASE),
                 re.compile(rule.negative, re.IGNORECASE) if rule.negative else None,
                 rule.hint.lower(),
+                tuple(h.lower() for h in getattr(rule, "hints", ()) or () if h),
             )
             for rule in RULES
         ]
@@ -118,7 +119,7 @@ def scan_text(text, language, path, categories=None, min_severity=None):
         window_lower = None
         line_lower = line.lower()
 
-        for rule, pattern, negative, hint in compiled:
+        for rule, pattern, negative, hint, hints in compiled:
             # Code rules skip comments (a commented-out example is not a bug);
             # the rules that look *for* comments opt in with in_comments.
             if commented and not rule.in_comments:
@@ -134,6 +135,8 @@ def scan_text(text, language, path, categories=None, min_severity=None):
                 haystack_lower = line_lower
 
             if hint and hint not in haystack_lower:
+                continue
+            if hints and not any(h in haystack_lower for h in hints):
                 continue
             match = pattern.search(haystack)
             if not match:
@@ -171,7 +174,11 @@ def scan_text(text, language, path, categories=None, min_severity=None):
     findings.extend(secret_rules.scan_text(text, path, min_severity=None))
 
     if categories:
-        findings = [f for f in findings if f.extra.get("category") in categories]
+        wanted = set(str(c).strip().lower() for c in categories if str(c).strip())
+        findings = [
+            f for f in findings
+            if str(f.extra.get("category", "")).strip().lower() in wanted
+        ]
     if min_severity:
         findings = [f for f in findings if Severity.at_least(f.severity, min_severity)]
 

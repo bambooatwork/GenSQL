@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# -*- coding: utf-8 -*-
 """
 GenSQL Recon: Deep OSINT Reconnaissance Engine
 Author: Jeevraj

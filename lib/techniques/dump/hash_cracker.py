@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# -*- coding: utf-8 -*-
 """
 GenSQL - Hash Identification Module
 Author  : Jeevraj
@@ -235,6 +236,10 @@ class HashIdentifier:
 
     def __init__(self):
         self._cracker = HashCracker()
+
+    def identify(self, hash_str):
+        """Identify a single hash string. Delegates to HashCracker.identify()."""
+        return self._cracker.identify(hash_str)
 
     def identify_all(self, text):
         """

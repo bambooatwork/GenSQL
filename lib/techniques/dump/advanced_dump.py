@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# -*- coding: utf-8 -*-
 """
 GenSQL - Advanced Database Dump Engine
 Author  : Jeevraj
@@ -877,3 +878,6 @@ def create_dump_engine(dbms, requester, **kwargs):
     """Create and return a configured AdvancedDumpEngine."""
     engine = AdvancedDumpEngine(dbms=dbms, requester=requester, **kwargs)
     return engine
+
+# Backward-compatible alias
+AdvancedDumper = AdvancedDumpEngine

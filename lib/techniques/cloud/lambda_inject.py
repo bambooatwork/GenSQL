@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# -*- coding: utf-8 -*-
 """
 GenSQL Technique: Cloud / Serverless Injection Engine
 Author: Jeevraj
@@ -233,3 +234,6 @@ class CloudInjector:
                 return {"status": r.status, "body": r.read().decode("utf-8", "replace")}
         except Exception as ex:
             return {"error": str(ex)}
+
+# Backward-compatible alias
+LambdaInjector = CloudInjector

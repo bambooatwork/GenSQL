@@ -52,6 +52,7 @@ class Rule:
     refs: Tuple[str, ...] = ()
     negative: str = ""           # if this also matches, the line is fine
     hint: str = ""               # cheap substring test before the regex
+    hints: Tuple[str, ...] = ()  # any-of substring test for multi-branch rules
     in_comments: bool = False    # rule looks for problems inside comments
     tags: Tuple[str, ...] = field(default_factory=tuple)
 
@@ -183,7 +184,7 @@ RULES = (
         languages=JS,
         cwe="CWE-95",
         owasp=OWASP_INJECTION,
-        hint="Function(",
+        hint="function",
     ),
     _r(
         id="XSS-INNERHTML",
@@ -241,7 +242,7 @@ RULES = (
         languages=PY,
         cwe="CWE-79",
         owasp=OWASP_INJECTION,
-        hint="safe",
+        hints=("safe", "markup("),
     ),
     _r(
         id="XSS-ECHO-INPUT",
@@ -270,7 +271,7 @@ RULES = (
         languages=PHP,
         cwe="CWE-98",
         owasp=OWASP_INJECTION,
-        hint="include",
+        hints=("include", "require"),
     ),
     _r(
         id="PHP-FILE-READ-INPUT",
@@ -407,7 +408,7 @@ RULES = (
         cwe="CWE-611",
         owasp=OWASP_INJECTION,
         negative=r"defusedxml",
-        hint="parse",
+        hints=("parse", "fromstring"),
     ),
     _r(
         id="XXE-JAVA-FACTORY",
@@ -440,7 +441,7 @@ RULES = (
         languages=PY,
         cwe="CWE-918",
         owasp=OWASP_SSRF,
-        hint="request",
+        hints=("requests.", "httpx."),
     ),
     _r(
         id="OPEN-REDIRECT",
@@ -527,10 +528,10 @@ RULES = (
         fix="Use a password hash with a work factor: bcrypt (cost 12+), "
             "argon2id, or scrypt. Django's make_password and PHP's "
             "password_hash() already do this.",
-        pattern=r"(?:password|passwd|pwd)[^\n]{0,40}(?:sha256|sha512|md5|sha1)\s*\(|(?:sha256|sha512|md5|sha1)\s*\([^)]{0,40}(?:password|passwd)",
+        pattern=r"(?:password|passwd|pwd)[^\n]{0,40}(?:sha256|sha512|md5|sha1)\s*\(|(?:sha256|sha512|md5|sha1)\s*\([^)]{0,40}(?:password|passwd|pwd)",
         cwe="CWE-916",
         owasp=OWASP_CRYPTO,
-        hint="password",
+        hints=("password", "passwd", "pwd"),
     ),
     _r(
         id="CRYPTO-ECB-MODE",
@@ -557,7 +558,7 @@ RULES = (
         pattern=r"\bDES(?:ede)?\.new|\bARC4\.new|['\"]DES/|['\"]RC4",
         cwe="CWE-327",
         owasp=OWASP_CRYPTO,
-        hint="DES",
+        hints=("des", "arc4", "rc4"),
     ),
     _r(
         id="CRYPTO-TLS-VERIFY-OFF",
@@ -571,7 +572,7 @@ RULES = (
         pattern=r"verify\s*=\s*False|InsecureSkipVerify\s*:\s*true|rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*[=:]\s*['\"]?0|CERT_NONE|check_hostname\s*=\s*False",
         cwe="CWE-295",
         owasp=OWASP_CRYPTO,
-        hint="verify",
+        hints=("verify", "rejectunauthorized", "node_tls_reject_unauthorized", "cert_none", "check_hostname"),
     ),
     _r(
         id="CRYPTO-INSECURE-RANDOM",
@@ -599,7 +600,7 @@ RULES = (
         pattern=r"\b(?:iv|key)\s*=\s*b?[\"'][0-9a-fA-F]{16,}[\"']",
         cwe="CWE-321",
         owasp=OWASP_CRYPTO,
-        hint="key",
+        hints=("iv", "key"),
     ),
     # ── Configuration ────────────────────────────────────────────────────────
     _r(
@@ -644,7 +645,7 @@ RULES = (
         pattern=r"(?:SECRET_KEY|APP_KEY|JWT_SECRET|SESSION_SECRET|API_SECRET)\s*[:=]\s*['\"](?:changeme|change-me|secret|dev|test|1234|password|django-insecure)",
         cwe="CWE-798",
         owasp=OWASP_CONFIG,
-        hint="secret",
+        hints=("secret", "app_key"),
     ),
     _r(
         id="CONFIG-ALLOWED-HOSTS-WILDCARD",
@@ -671,7 +672,7 @@ RULES = (
         pattern=r"display_errors\s*=\s*(?:On|1|true)|error_reporting\s*\(\s*E_ALL|debug\.Debugger|PROPAGATE_EXCEPTIONS'\]\s*=\s*True",
         cwe="CWE-209",
         owasp=OWASP_CONFIG,
-        hint="error",
+        hints=("display_errors", "error_reporting", "debugger", "propagate_exceptions"),
     ),
     _r(
         id="CONFIG-COOKIE-INSECURE",
@@ -685,7 +686,7 @@ RULES = (
         pattern=r"SESSION_COOKIE_SECURE\s*=\s*False|SESSION_COOKIE_HTTPONLY\s*=\s*False|httpOnly\s*:\s*false|CSRF_COOKIE_SECURE\s*=\s*False",
         cwe="CWE-614",
         owasp=OWASP_CONFIG,
-        hint="cookie",
+        hints=("cookie", "httponly"),
     ),
     _r(
         id="CONFIG-CSRF-DISABLED",
@@ -827,7 +828,7 @@ RULES = (
         pattern=r"(?:admin|root|test|demo)\s*[:=]\s*['\"](?:admin|root|password|123456|test|demo|letmein)['\"]",
         cwe="CWE-798",
         owasp=OWASP_AUTH,
-        hint="admin",
+        hints=("admin", "root", "test", "demo"),
     ),
     _r(
         id="AUTH-PASSWORD-IN-URL",
@@ -855,7 +856,7 @@ RULES = (
         pattern=r"len\s*\(\s*(?:password|passwd|pwd)\s*\)\s*[<>]=?\s*[1-7]\b",
         cwe="CWE-521",
         owasp=OWASP_AUTH,
-        hint="len(",
+        hint="len",
     ),
     # ── Exposure ─────────────────────────────────────────────────────────────
     _r(
@@ -869,7 +870,7 @@ RULES = (
         pattern=r"(?:log|logger|console\.log|print|printf|println|puts)\b[^\n]{0,60}(?:password|passwd|secret|token|api[_-]?key|credit_?card)",
         cwe="CWE-532",
         owasp=OWASP_LOGGING,
-        hint="log",
+        hints=("log", "print", "puts"),
     ),
     _r(
         id="EXPOSE-ENV-DUMP",
@@ -883,7 +884,7 @@ RULES = (
         pattern=r"print\s*\(\s*os\.environ|console\.log\s*\(\s*process\.env|var_dump\s*\(\s*\$_(?:ENV|SERVER)",
         cwe="CWE-526",
         owasp=OWASP_LOGGING,
-        hint="environ",
+        hints=("environ", "process.env", "$_env", "$_server"),
     ),
     _r(
         id="EXPOSE-SECRET-IN-COMMENT",
@@ -898,7 +899,7 @@ RULES = (
         in_comments=True,
         cwe="CWE-615",
         owasp=OWASP_LOGGING,
-        hint="password",
+        hints=("password", "passwd", "api_key", "api-key", "apikey", "secret", "token"),
     ),
 )
 
@@ -908,13 +909,218 @@ CATEGORIES = tuple(sorted(set(rule.category for rule in RULES)))
 
 SEVERITY_ORDER = (Severity.CRITICAL, Severity.HIGH, Severity.MEDIUM, Severity.LOW, Severity.INFO)
 
+# Supplemental rule guidance for specialized scanners (SQLi, Secrets, Dependencies, Web)
+EXTRA_EXPLANATIONS = {
+    "SQLI-STRING-BUILD": {
+        "title": "SQL query built by string interpolation or concatenation",
+        "severity": Severity.HIGH,
+        "category": "Injection",
+        "cwe": "CWE-89",
+        "owasp": OWASP_INJECTION,
+        "detail": "A SQL statement is constructed by formatting or concatenating values directly into the query string. User-supplied quotes or keywords can alter the query logic.",
+        "fix": "Use parameterised queries (prepared statements) with ? / %s / $1 placeholders and pass values separately. Use an explicit allow-list for dynamic table or column names.",
+    },
+    "SQLI-RAW-STATEMENT": {
+        "title": "Raw JDBC Statement object used",
+        "severity": Severity.MEDIUM,
+        "category": "Injection",
+        "cwe": "CWE-89",
+        "owasp": OWASP_INJECTION,
+        "detail": "java.sql.Statement executes raw SQL strings without parameter binding.",
+        "fix": "Switch to Connection.prepareStatement(...) with ? placeholders and typed setters (setString, setInt).",
+    },
+    "SQLI-LEGACY-MYSQL": {
+        "title": "Removed PHP mysql_* API used",
+        "severity": Severity.HIGH,
+        "category": "Injection",
+        "cwe": "CWE-89",
+        "owasp": OWASP_INJECTION,
+        "detail": "mysql_query() was removed in PHP 7 and lacks native parameterised queries.",
+        "fix": "Migrate to PDO or mysqli with prepare() and bound parameters.",
+    },
+    "SQLI-DJANGO-RAW": {
+        "title": "Django raw() / extra() query bypasses ORM escaping",
+        "severity": Severity.MEDIUM,
+        "category": "Injection",
+        "cwe": "CWE-89",
+        "owasp": OWASP_INJECTION,
+        "detail": "Using raw() or extra() exposes raw SQL formatting risks if inputs are interpolated.",
+        "fix": "Prefer standard ORM methods, or pass parameters as a separate list: Model.objects.raw('... WHERE id = %s', [pk]).",
+    },
+    "SQLI-RAW-QUERY": {
+        "title": "Raw SQL helper used in Node.js",
+        "severity": Severity.MEDIUM,
+        "category": "Injection",
+        "cwe": "CWE-89",
+        "owasp": OWASP_INJECTION,
+        "detail": "sequelize.raw / knex.raw / pg.raw executes raw query strings.",
+        "fix": "Pass bind parameters separately instead of interpolating variables.",
+    },
+    "SECRET-HARDCODED": {
+        "title": "Hardcoded high-entropy secret in source",
+        "severity": Severity.HIGH,
+        "category": "Secrets",
+        "cwe": "CWE-798",
+        "owasp": OWASP_AUTH,
+        "detail": "A credential-like variable is assigned a high-entropy literal directly in source code.",
+        "fix": "Load secrets from environment variables or a secret manager and rotate any pushed values.",
+    },
+    "SECRET-FILE-IN-PROJECT": {
+        "title": "Credential-bearing file committed in project tree",
+        "severity": Severity.HIGH,
+        "category": "Secrets",
+        "cwe": "CWE-538",
+        "owasp": OWASP_AUTH,
+        "detail": "Files such as .env, id_rsa, credentials.json, or wp-config.php normally store private keys or database passwords.",
+        "fix": "Remove sensitive files from git tracking, add them to .gitignore, and rotate exposed credentials.",
+    },
+    "DEP-KNOWN-VULNERABLE": {
+        "title": "Dependency version has a known vulnerability",
+        "severity": Severity.HIGH,
+        "category": "Dependencies",
+        "cwe": "CWE-1104",
+        "owasp": OWASP_COMPONENTS,
+        "detail": "The pinned version of a dependency is older than a patched release addressing a published CVE.",
+        "fix": "Upgrade the package to the fixed version or newer and regenerate lock files.",
+    },
+    "DEP-UNPINNED": {
+        "title": "Dependency version is unpinned or uses a wide range",
+        "severity": Severity.LOW,
+        "category": "Dependencies",
+        "cwe": "CWE-1104",
+        "owasp": OWASP_COMPONENTS,
+        "detail": "Unpinned dependencies (^, ~, >=, *) can pull unreviewed or compromised releases during fresh builds.",
+        "fix": "Pin exact dependency versions in production manifests and commit a lock file.",
+    },
+    "DEP-OUTDATED": {
+        "title": "Dependency is behind latest upstream release",
+        "severity": Severity.INFO,
+        "category": "Dependencies",
+        "cwe": "CWE-1104",
+        "owasp": OWASP_COMPONENTS,
+        "detail": "Running significantly behind upstream releases delays security fixes and widens future upgrade effort.",
+        "fix": "Review the changelog and update regularly.",
+    },
+    "NO-HTTPS": {
+        "title": "Site served over unencrypted HTTP",
+        "severity": Severity.HIGH,
+        "category": "Cryptography",
+        "cwe": "CWE-319",
+        "owasp": OWASP_CRYPTO,
+        "detail": "Traffic over plain HTTP can be intercepted or modified in transit.",
+        "fix": "Redirect all http:// requests to https:// (301) and enable Strict-Transport-Security.",
+    },
+    "HSTS-MISSING": {
+        "title": "Missing Strict-Transport-Security header",
+        "severity": Severity.MEDIUM,
+        "category": "Configuration",
+        "cwe": "CWE-319",
+        "owasp": OWASP_CONFIG,
+        "detail": "Without HSTS, initial plain HTTP connections remain vulnerable to SSL-stripping downgrades.",
+        "fix": "Send Strict-Transport-Security: max-age=31536000; includeSubDomains over HTTPS.",
+    },
+    "TLS-INVALID-CERTIFICATE": {
+        "title": "TLS certificate failed chain/hostname verification",
+        "severity": Severity.HIGH,
+        "category": "Cryptography",
+        "cwe": "CWE-295",
+        "owasp": OWASP_CRYPTO,
+        "detail": "Clients cannot verify the server identity against a trusted certificate authority.",
+        "fix": "Install a valid CA-signed certificate matching the domain name with the full intermediate chain.",
+    },
+    "TLS-EXPIRED": {
+        "title": "TLS certificate has expired",
+        "severity": Severity.CRITICAL,
+        "category": "Cryptography",
+        "cwe": "CWE-298",
+        "owasp": OWASP_CRYPTO,
+        "detail": "An expired certificate causes browser security warnings and breaks automated clients.",
+        "fix": "Renew the certificate immediately and automate renewals.",
+    },
+    "TLS-EXPIRING": {
+        "title": "TLS certificate expires within 21 days",
+        "severity": Severity.MEDIUM,
+        "category": "Cryptography",
+        "cwe": "CWE-298",
+        "owasp": OWASP_CRYPTO,
+        "detail": "The certificate is nearing expiration, risking an unexpected outage.",
+        "fix": "Renew the certificate and configure automated renewal monitoring.",
+    },
+    "CSP-MISSING": {
+        "title": "Missing Content-Security-Policy header",
+        "severity": Severity.MEDIUM,
+        "category": "Configuration",
+        "cwe": "CWE-693",
+        "owasp": OWASP_CONFIG,
+        "detail": "Without a CSP, browsers allow inline scripts and arbitrary external resource loads if XSS occurs.",
+        "fix": "Add a restrictive Content-Security-Policy starting with default-src 'self'; object-src 'none'; frame-ancestors 'none'.",
+    },
+    "COOKIE-NO-HTTPONLY": {
+        "title": "Session cookie readable by JavaScript",
+        "severity": Severity.MEDIUM,
+        "category": "Configuration",
+        "cwe": "CWE-1004",
+        "owasp": OWASP_CONFIG,
+        "detail": "Cookies missing HttpOnly can be accessed via document.cookie if an XSS vulnerability exists.",
+        "fix": "Set the HttpOnly attribute on session and authentication cookies.",
+    },
+    "ERROR-DISCLOSURE": {
+        "title": "Detailed server/database error exposed in response",
+        "severity": Severity.HIGH,
+        "category": "Configuration",
+        "cwe": "CWE-209",
+        "owasp": OWASP_CONFIG,
+        "detail": "Stack traces or database error strings leak internal technology, queries, and file paths.",
+        "fix": "Disable debug mode in production and render generic error responses while logging details server-side.",
+    },
+}
+
+
+def explain_rule(rule_id):
+    # type: (str) -> object
+    """Return a Rule (or Rule-compatible object) for any catalogue or scanner rule ID."""
+    key = (rule_id or "").strip().upper()
+    if key in RULES_BY_ID:
+        return RULES_BY_ID[key]
+    if key in EXTRA_EXPLANATIONS:
+        info = EXTRA_EXPLANATIONS[key]
+        return Rule(
+            id=key,
+            title=info["title"],
+            severity=info["severity"],
+            category=info["category"],
+            detail=info["detail"],
+            fix=info["fix"],
+            pattern="(specialized scanner rule)",
+            cwe=info.get("cwe", ""),
+            owasp=info.get("owasp", ""),
+        )
+    if key.startswith("SECRET-"):
+        return Rule(
+            id=key,
+            title="Hardcoded credential pattern detected (%s)" % key,
+            severity=Severity.HIGH,
+            category="Secrets",
+            detail="A known token or private-key format was detected in source code.",
+            fix="Revoke/rotate the credential, remove it from git history if committed, and load from an environment variable or secret manager.",
+            pattern="(secret scanner pattern)",
+            cwe="CWE-798",
+            owasp=OWASP_AUTH,
+        )
+    return None
+
 
 def rules_for(language, categories=None):
     # type: (str, object) -> list
     """Rules that apply to ``language`` (and to the chosen categories)."""
+    wanted = (
+        set(str(c).strip().lower() for c in categories if str(c).strip())
+        if categories
+        else None
+    )
     chosen = []
     for rule in RULES:
-        if categories and rule.category not in categories:
+        if wanted and rule.category.lower() not in wanted:
             continue
         if language == "text":
             if rule.languages != CONF:

@@ -215,7 +215,7 @@ class TestWriteReportJson(_CollectorCase):
             self.assertEqual(loaded["data"][0]["type_name"], "CURRENT_USER")
             self.assertEqual(loaded["meta"]["url"], "http://target/?id=1")
             self.assertEqual(loaded["meta"]["api_version"], 2)   # MAJOR-only integer, for compatibility checks
-            self.assertIn("sqlmap_version", loaded["meta"])
+            self.assertIn("gensql_version", loaded["meta"])
             self.assertIn("timestamp", loaded["meta"])
         finally:
             conf.url = saved_url

@@ -45,7 +45,7 @@ def render_text(report, color=True, show_fix=True, limit=None):
     # type: (Report, bool, bool, Optional[int]) -> str
     findings = report.sorted_findings()
     summary = scoring.summarise(findings)
-    shown = findings[: int(limit)] if limit else findings
+    shown = findings[: int(limit)] if (limit and int(limit) > 0) else findings
 
     out = []
     out.append(_paint("=" * 74, _DIM, color))

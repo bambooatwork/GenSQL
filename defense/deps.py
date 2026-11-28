@@ -114,7 +114,7 @@ def parse_requirements(text, ecosystem="pypi"):
     """Return ``(name, version spec, line number)``."""
     found = []
     for index, raw in enumerate(text.splitlines(), 1):
-        line = raw.split("#", 1)[0].strip()
+        line = raw.split("#", 1)[0].split(";", 1)[0].strip()
         if not line or line.startswith("-"):
             continue
         match = re.match(r"^([A-Za-z0-9_.\-]+)\s*(?:\[[^\]]*\])?\s*([=<>!~^].*)?$", line)
@@ -150,19 +150,30 @@ def parse_pyproject(text):
     # type: (str) -> List[Tuple[str, str, int]]
     """Project metadata, PEP 621 dependencies and poetry-style pins."""
     found = []
+    seen = set()
     for match in re.finditer(
         r'^\s*([A-Za-z0-9_.\-]+)\s*=\s*["\']([^"\']+)["\']', text, re.MULTILINE
     ):
-        name, spec = match.group(1), match.group(2)
+        name, spec = match.group(1), match.group(2).split(";", 1)[0].strip()
         if name.lower() in PYPROJECT_METADATA:
             continue
         if not re.match(r"^[\^~=<>!\d]", spec):
             continue  # a description, a path, a backend name
-        found.append((name, spec, 0))
-    for match in re.finditer(r'["\']([A-Za-z0-9_.\-]+)\s*([=<>!~^][^"\']*)["\']', text):
-        if match.group(1).lower() in PYPROJECT_METADATA:
+        key = (name.lower(), spec)
+        if key not in seen:
+            seen.add(key)
+            found.append((name, spec, 0))
+    for match in re.finditer(
+        r'["\']([A-Za-z0-9_.\-]+)\s*(?:\[[^\]]*\])?\s*([=<>!~^][^"\']*)["\']', text
+    ):
+        name = match.group(1)
+        spec = match.group(2).split(";", 1)[0].strip()
+        if name.lower() in PYPROJECT_METADATA:
             continue
-        found.append((match.group(1), match.group(2), 0))
+        key = (name.lower(), spec)
+        if key not in seen:
+            seen.add(key)
+            found.append((name, spec, 0))
     return found
 
 
@@ -286,11 +297,13 @@ def audit(root, excludes=(), online=False, timeout=8.0):
                     )
                 )
 
+            reported_cves = set()
             for vuln_ecosystem, package, fixed, severity, cve, note in KNOWN_VULNERABLE:
                 if vuln_ecosystem != ecosystem or package.lower() != dep_name.lower():
                     continue
                 if not version or not _below(version, fixed):
                     continue
+                reported_cves.add(cve.upper())
                 findings.append(
                     Finding(
                         rule="DEP-KNOWN-VULNERABLE",
@@ -316,10 +329,44 @@ def audit(root, excludes=(), online=False, timeout=8.0):
 
             if online and lookups < MAX_ONLINE_LOOKUPS:
                 lookups += 1
+                if version:
+                    for vuln in osv_lookup(ecosystem, dep_name, version, timeout=timeout):
+                        aliases = [str(a).upper() for a in (vuln.get("aliases") or [])]
+                        vid = str(vuln.get("id") or "")
+                        cve = next((a for a in aliases if a.startswith("CVE-")), vid)
+                        if cve.upper() in reported_cves or any(a in reported_cves for a in aliases):
+                            continue
+                        reported_cves.add(cve.upper())
+                        stats["online"] = True
+                        stats["online_source"] = "OSV + " + ECOSYSTEM_LABEL.get(ecosystem, ecosystem)
+                        summary_txt = str(vuln.get("summary") or "Known vulnerability reported by OSV.")
+                        fixed_ver = _osv_fixed_version(vuln)
+                        findings.append(
+                            Finding(
+                                rule="DEP-KNOWN-VULNERABLE",
+                                title="%s %s has a known vulnerability (%s)" % (dep_name, version, cve or vid),
+                                severity=Severity.HIGH,
+                                detail=summary_txt + (" Fixed in %s." % fixed_ver if fixed_ver else ""),
+                                fix=("Upgrade %s to %s or later." % (dep_name, fixed_ver))
+                                if fixed_ver
+                                else ("Upgrade %s to a non-vulnerable version." % dep_name),
+                                file=display,
+                                line=line or None,
+                                evidence="%s%s" % (dep_name, spec),
+                                cwe="CWE-1104",
+                                extra={
+                                    "category": "Dependencies",
+                                    "owasp": "A06:2021 Vulnerable and Outdated Components",
+                                    "cve": cve or vid,
+                                    "fixed_in": fixed_ver or "",
+                                },
+                            )
+                        )
                 latest = _latest_version(ecosystem, dep_name, timeout)
                 if latest:
                     stats["online"] = True
-                    stats["online_source"] = ECOSYSTEM_LABEL.get(ecosystem, ecosystem)
+                    if not stats["online_source"]:
+                        stats["online_source"] = ECOSYSTEM_LABEL.get(ecosystem, ecosystem)
                     if version and _below(version, latest):
                         findings.append(
                             Finding(
@@ -389,10 +436,27 @@ def _latest_version(ecosystem, name, timeout):
     return version
 
 
+_OSV_CACHE = {}  # type: Dict[Tuple[str, str, str], List[Dict[str, object]]]
+
+
+def _osv_fixed_version(vuln):
+    # type: (Dict[str, object]) -> Optional[str]
+    for affected in vuln.get("affected") or []:
+        for rng in affected.get("ranges") or []:
+            for ev in rng.get("events") or []:
+                if ev.get("fixed"):
+                    return str(ev["fixed"])
+    return None
+
+
 def osv_lookup(ecosystem, name, version, timeout=8.0):
     # type: (str, str, str, float) -> List[Dict[str, object]]
     """Ask OSV for known vulnerabilities.  Empty when the API is unreachable."""
     import urllib.request
+
+    cache_key = (ecosystem, name.lower(), version)
+    if cache_key in _OSV_CACHE:
+        return _OSV_CACHE[cache_key]
 
     ecosystems = {"pypi": "PyPI", "npm": "npm", "maven": "Maven", "go": "Go",
                   "packagist": "Packagist", "rubygems": "RubyGems"}
@@ -409,5 +473,8 @@ def osv_lookup(ecosystem, name, version, timeout=8.0):
         with urllib.request.urlopen(request, timeout=timeout) as response:
             data = json.loads(response.read().decode("utf-8", "replace"))
     except Exception:  # noqa: BLE001
+        _OSV_CACHE[cache_key] = []
         return []
-    return data.get("vulns") or []
+    vulns = data.get("vulns") or []
+    _OSV_CACHE[cache_key] = vulns
+    return vulns
