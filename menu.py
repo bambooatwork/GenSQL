@@ -277,9 +277,10 @@ def defense_menu():
         elif choice == "10":
             print("")
             print(LEARN)
-            print("%d rules in the catalogue:" % len(rule_catalogue.RULES))
+            catalogue = rule_catalogue.catalogue()
+            print("%d rules in the catalogue:" % len(catalogue))
             for category in rule_catalogue.CATEGORIES:
-                count = len([r for r in rule_catalogue.RULES if r.category == category])
+                count = len([r for r in catalogue if r.category == category])
                 print("  %-16s %d" % (category, count))
             print("")
             _ask("Press Enter to continue...")

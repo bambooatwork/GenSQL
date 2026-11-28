@@ -905,7 +905,11 @@ RULES = (
 
 RULES_BY_ID = dict((rule.id, rule) for rule in RULES)  # type: Dict[str, Rule]
 
-CATEGORIES = tuple(sorted(set(rule.category for rule in RULES)))
+SECRET_CATEGORY = "Secrets"
+
+CATEGORIES = tuple(
+    sorted(set(rule.category for rule in RULES) | {SECRET_CATEGORY})
+)
 
 SEVERITY_ORDER = (Severity.CRITICAL, Severity.HIGH, Severity.MEDIUM, Severity.LOW, Severity.INFO)
 
@@ -1076,12 +1080,140 @@ EXTRA_EXPLANATIONS = {
 }
 
 
+def sqli_rule_views():
+    # type: () -> list
+    """The SQL injection rules from :mod:`defense.scanner`, as catalogue entries.
+
+    They live in the scanner because they need statement-aware matching, but the
+    rule browser has to show them: they are the tool's headline check.
+    """
+    from defense import scanner
+
+    views = [
+        Rule(
+            id="SQLI-STRING-BUILD",
+            title="SQL query built by string interpolation",
+            severity=Severity.HIGH,
+            category="Injection",
+            detail="A SQL statement is assembled from pieces with an f-string, % "
+                   "formatting, .format(), + or a template literal. A quote in the "
+                   "value changes the statement. Reported as CRITICAL when the value "
+                   "comes straight from the request or argv.",
+            fix="Send the values separately with placeholders: "
+                "cursor.execute('SELECT * FROM users WHERE email = %s', (email,)). "
+                "Pick table and column names from a hard-coded allow-list.",
+            pattern="(SQL statement + dynamic construction)",
+            cwe="CWE-89",
+            owasp=OWASP_INJECTION,
+            tags=("sql", "injection"),
+        )
+    ]
+    for rule_id, language, pattern, severity, detail, fix in scanner.API_RULES:
+        views.append(
+            Rule(
+                id=rule_id,
+                title="Raw SQL API used in %s code" % language,
+                severity=severity,
+                category="Injection",
+                detail=detail,
+                fix=fix,
+                pattern=pattern,
+                languages=(language,),
+                cwe="CWE-89",
+                owasp=OWASP_INJECTION,
+                tags=("sql", "injection"),
+            )
+        )
+    return views
+
+
+def secret_rule_views():
+    # type: () -> list
+    """The secret scanner's patterns as catalogue entries, with their real severities.
+
+    Imported lazily: ``defense.secrets`` has no dependency on this module, but a
+    local import keeps the two from ever forming a cycle.
+    """
+    from defense import secrets as secret_scanner
+
+    views = []
+    for rule_id, title, severity, pattern, cwe, fix in secret_scanner.PATTERNS:
+        if not title.lower().endswith("in the source"):
+            title = title + " in the source"
+        views.append(
+            Rule(
+                id=rule_id,
+                title=title,
+                severity=severity,
+                category=SECRET_CATEGORY,
+                detail="A value with the shape of a live credential is written in "
+                       "the file. Anyone with the repository, a backup or a fork "
+                       "has it too.",
+                fix=fix,
+                pattern=pattern,
+                cwe=cwe,
+                owasp=OWASP_AUTH,
+                tags=("secrets",),
+            )
+        )
+    views.append(
+        Rule(
+            id="SECRET-HARDCODED",
+            title="Hardcoded secret in the source",
+            severity=Severity.HIGH,
+            category=SECRET_CATEGORY,
+            detail="A name such as password, token or api_key is assigned a "
+                   "literal value with high entropy, so it ships with every copy "
+                   "of the project.",
+            fix="Load it from the environment or a secret manager, and rotate it "
+                "if it was ever pushed.",
+            pattern="(name = \"value\", value entropy >= 3.2, length >= 10)",
+            cwe="CWE-798",
+            owasp=OWASP_AUTH,
+            tags=("secrets",),
+        )
+    )
+    views.append(
+        Rule(
+            id="SECRET-FILE-IN-PROJECT",
+            title="Credential-bearing file inside the project",
+            severity=Severity.HIGH,
+            category=SECRET_CATEGORY,
+            detail="A file whose name normally holds credentials (.env, id_rsa, "
+                   ".npmrc, wp-config.php ...) is part of the tree. Severity "
+                   "follows the file: CRITICAL for a private key, HIGH for .env.",
+            fix="Add it to .gitignore, move the values into environment variables "
+                "or a secret manager, and rotate anything already pushed.",
+            pattern="(file name matches the sensitive-file list)",
+            cwe="CWE-538",
+            owasp=OWASP_AUTH,
+            tags=("secrets",),
+        )
+    )
+    return views
+
+
+_CATALOGUE = None  # type: object
+
+
+def catalogue():
+    # type: () -> list
+    """Every rule the audit can report: the code rules plus the secret scanner."""
+    global _CATALOGUE
+    if _CATALOGUE is None:
+        _CATALOGUE = list(RULES) + sqli_rule_views() + secret_rule_views()
+    return list(_CATALOGUE)
+
+
 def explain_rule(rule_id):
     # type: (str) -> object
     """Return a Rule (or Rule-compatible object) for any catalogue or scanner rule ID."""
     key = (rule_id or "").strip().upper()
     if key in RULES_BY_ID:
         return RULES_BY_ID[key]
+    for rule in catalogue():
+        if rule.id == key:
+            return rule
     if key in EXTRA_EXPLANATIONS:
         info = EXTRA_EXPLANATIONS[key]
         return Rule(

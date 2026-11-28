@@ -906,3 +906,86 @@ class AuditAndUsabilityTests(unittest.TestCase):
         rc_search, txt_search = self._run(cli.run_rules, cli._defaults(search="pickle"))
         self.assertEqual(rc_search, 0)
         self.assertIn("DESERIALIZE-PICKLE", txt_search)
+
+
+class CatalogueTests(unittest.TestCase):
+    """The rule browser must cover everything the audit can report."""
+
+    def test_catalogue_includes_secret_patterns(self):
+        entries = rules.catalogue()
+        ids = set(rule.id for rule in entries)
+        self.assertIn("SECRET-AWS-KEY", ids)
+        self.assertIn("SECRET-PRIVATE-KEY", ids)
+        self.assertIn("SECRET-FILE-IN-PROJECT", ids)
+        self.assertGreater(len(entries), len(rules.RULES))
+
+    def test_secret_severity_matches_the_scanner(self):
+        from defense import secrets
+
+        for rule_id, _title, severity, _pattern, _cwe, _fix in secrets.PATTERNS:
+            explained = rules.explain_rule(rule_id)
+            self.assertIsNotNone(explained, rule_id)
+            self.assertEqual(explained.severity, severity, rule_id)
+            self.assertEqual(explained.category, "Secrets", rule_id)
+
+    def test_secrets_is_a_category(self):
+        self.assertIn("Secrets", rules.CATEGORIES)
+
+    def test_cli_lists_and_searches_secrets(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            cli.run_rules(cli._defaults(category=["Secrets"]))
+        text = buffer.getvalue()
+        self.assertIn("SECRET-AWS-KEY", text)
+        self.assertIn("17 of %d rule(s) shown" % len(rules.catalogue()), text)
+
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            cli.run_rules(cli._defaults(search="aws"))
+        self.assertIn("SECRET-AWS-KEY", buffer.getvalue())
+
+    def test_category_filter_is_case_insensitive(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            cli.run_rules(cli._defaults(category=["injection"]))
+        text = buffer.getvalue()
+        self.assertIn("SQLI-STRING-BUILD", text)
+        self.assertIn("CODE-EVAL-PY", text)
+
+
+class PresetTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="gensql-preset-")
+        for index in range(14):
+            path = os.path.join(self.tmp, "f%d.py" % index)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("eval(x)\n")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _run(self, **kwargs):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer), redirect_stderr(io.StringIO()):
+            code = cli.run_audit(self.tmp, cli._defaults(**kwargs))
+        return code, buffer.getvalue()
+
+    def test_beginner_limits_to_ten_and_keeps_fixes(self):
+        _code, text = self._run(preset="beginner", no_color=True)
+        self.assertIn("Showing the 10 most urgent of 14", text)
+        self.assertIn("fix:", text)
+
+    def test_pro_shows_everything(self):
+        _code, text = self._run(preset="pro", no_color=True)
+        self.assertNotIn("Showing the", text)
+        self.assertEqual(text.count("[HIGH]"), 14)
+
+    def test_no_fix_hides_the_fix_paragraphs(self):
+        _code, text = self._run(top=1, no_fix=True, no_color=True)
+        self.assertNotIn("fix:", text)
+        _code, text = self._run(top=1, no_color=True)
+        self.assertIn("fix:", text)
+
+    def test_preset_does_not_override_an_explicit_flag(self):
+        _code, text = self._run(preset="beginner", top=3, no_color=True)
+        self.assertIn("Showing the 3 most urgent of 14", text)

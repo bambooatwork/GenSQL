@@ -1,0 +1,80 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "GenSQL Defense",
+          "informationUri": "https://github.com/bambooatwork/GenSQL",
+          "rules": [
+            {
+              "id": "CODE-EVAL-PY",
+              "name": "CodeEvalPy",
+              "shortDescription": {
+                "text": "eval() turns text into running code"
+              },
+              "fullDescription": {
+                "text": "eval executes whatever string it is given. Any value that reaches it is effectively a way to run code on your server."
+              },
+              "help": {
+                "text": "Parse the data instead: int(), float(), json.loads(), or ast.literal_eval for simple literals. If you need a mapping, use a dict lookup.",
+                "markdown": "Parse the data instead: int(), float(), json.loads(), or ast.literal_eval for simple literals. If you need a mapping, use a dict lookup."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "injection"
+                ],
+                "precision": "medium"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "CODE-EVAL-PY",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "eval() turns text into running code: eval executes whatever string it is given. Any value that reaches it is effectively a way to run code on your server. Fix: Parse the data instead: int(), float(), json.loads(), or ast.literal_eval for simple literals. If you need a mapping, use a dict lookup."
+          },
+          "properties": {
+            "severity": "HIGH",
+            "cwe": "CWE-95",
+            "owasp": "A03:2021 Injection",
+            "category": "Injection"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "5c96766e7a63bdfe"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "a.py"
+                },
+                "region": {
+                  "startLine": 1,
+                  "snippet": {
+                    "text": "eval(x)"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "target": "/scratch/work/preset_demo",
+        "scope": "1 file(s) scanned, 0 manifest(s), 0 dependency entr(ies)",
+        "generated": "28/11/2026 19:19"
+      }
+    }
+  ]
+}

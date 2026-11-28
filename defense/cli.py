@@ -694,8 +694,9 @@ def run_rules(args):
     )
     search_term = (getattr(args, "search", None) or "").strip().lower()
 
+    catalogue = rules_module.catalogue()
     matched = []
-    for rule in sorted(rules_module.RULES, key=lambda r: (Severity.rank(r.severity), r.category, r.id)):
+    for rule in sorted(catalogue, key=lambda r: (Severity.rank(r.severity), r.category, r.id)):
         if cat_filter and rule.category.lower() not in cat_filter:
             continue
         if search_term:
@@ -710,7 +711,10 @@ def run_rules(args):
     for rule in matched:
         print("%-30s %-9s %-15s %s" % (rule.id, rule.severity, rule.category, rule.title))
     print("")
-    print("%d rule(s) shown. Explain one with: %s rules --explain RULE-ID" % (len(matched), PROG))
+    print(
+        "%d of %d rule(s) shown. Explain one with: %s rules --explain RULE-ID"
+        % (len(matched), len(catalogue), PROG)
+    )
     return 0
 
 
@@ -755,8 +759,15 @@ def run_init(args):
 
 def run_version(args=None):
     # type: (Optional[argparse.Namespace]) -> int
-    print("GenSQL Defense %s - %d rules, %d categories"
-          % (__version__, len(rules_module.RULES), len(rules_module.CATEGORIES)))
+    print(
+        "GenSQL Defense %s - %d code rules + %d secret patterns, %d categories"
+        % (
+            __version__,
+            len(rules_module.RULES),
+            len(rules_module.catalogue()) - len(rules_module.RULES),
+            len(rules_module.CATEGORIES),
+        )
+    )
     print("Python %s on %s" % (sys.version.split()[0], sys.platform))
     print("Reports: %s" % ", ".join(REPORT_FORMATS))
     return 0
