@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gensql-defense"
+version = "1.1.0"
+description = "Defense checks for your own code and website: SQL injection, secrets, dependency CVEs, headers and TLS"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "GPL-2.0" }
+authors = [{ name = "Jeevraj Medhi" }]
+keywords = ["security", "sast", "sql-injection", "secrets", "hardening", "headers", "tls"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: GNU General Public License v2 (GPLv2)",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+
+[project.scripts]
+gensql-defense = "defense.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/bambooatwork/GenSQL"
+
+[tool.setuptools]
+packages = ["defense"]

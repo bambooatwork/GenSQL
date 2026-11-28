@@ -173,6 +173,12 @@ disk and send nothing; the website check sends three ordinary requests and one T
 handshake, with no injection payloads. No dependencies, Python 3.8+.
 
 ```bash
+pip install -e .                # optional: gives you a `gensql-defense` command anywhere
+cd GenSQL                       # or stay here and use `python -m defense`
+```
+
+```bash
+python -m defense quick   .                        # first look: code + secrets + deps, one grade
 python -m defense audit   .                        # source code
 python -m defense secrets .                        # credentials only
 python -m defense deps    . --online               # dependency versions and CVEs
@@ -182,6 +188,20 @@ python -m defense all     --path . --url https://example.com --out ./report
 python -m defense rules   --explain CODE-EVAL-PY   # explain one rule
 python -m defense init    .                        # config, baseline, CI workflow
 ```
+
+Every command takes the same handful of options, so you learn them once:
+
+| Option | Use it when |
+|--------|-------------|
+| `--top 5` | you want the five most urgent findings, not the whole list |
+| `--html report.html` / `--out DIR` | you want something to read or send to a client |
+| `--format sarif --output x.sarif` | you want GitHub code scanning or a SIEM |
+| `--changed` | you want only the files you have touched (`--changed origin/main` in CI) |
+| `--jobs 4` | a large codebase, to scan several files at once |
+| `--progress` | a slow scan, to see it working |
+| `--baseline f.json` / `--write-baseline f.json` | the codebase already has findings you accept |
+| `--fail-on HIGH` | the CI step should fail only on the serious ones |
+| `--quiet` | scripts and cron: one summary line |
 
 ### What it checks
 

@@ -6,6 +6,7 @@ with the general rule engine and the secret scanner, so one pass reports
 everything.
 """
 
+import concurrent.futures
 import os
 import re
 from typing import Dict, List, Optional, Sequence
@@ -335,45 +336,63 @@ def audit_path(
     progress=None,
     categories=None,
     rules_only=False,
+    files=None,
+    jobs=1,
 ):
-    # type: (str, Sequence[str], Optional[Sequence[str]], Optional[str], object, object, bool) -> tuple
+    # type: (str, Sequence[str], Optional[Sequence[str]], Optional[str], object, object, bool, Optional[Sequence[str]], int) -> tuple
     """Audit ``root`` (file or directory) and return ``(findings, stats)``.
 
     ``rules_only`` skips the SQL pass, for callers that only want the general
-    catalogue (for example the secrets command).
+    catalogue.  ``files`` limits the scan to an explicit list (used by
+    ``--changed``), and ``jobs`` scans several files at once.
     """
     if not os.path.exists(root):
         raise IOError("path does not exist: %s" % root)
 
     base = root if os.path.isdir(root) else os.path.dirname(os.path.abspath(root))
-    findings = []  # type: List[Finding]
-    stats = {"files_scanned": 0, "files_skipped": 0, "languages": {}}
+    if files is None:
+        targets = iter_files(root, excludes=excludes, include_ext=include_ext)
+    else:
+        targets = [path for path in files if os.path.isfile(path)]
 
-    for path in iter_files(root, excludes=excludes, include_ext=include_ext):
+    def scan_one(path):
         text = read_text(path)
-        if text is None:
-            stats["files_skipped"] += 1
-            continue
-        stats["files_scanned"] += 1
-        language = language_for(path)
-        stats["languages"][language] = stats["languages"].get(language, 0) + 1
         display = (
             os.path.relpath(path, base)
             if os.path.isdir(base)
             else os.path.basename(path)
         )
-
+        if text is None:
+            return display, None, None, []
+        language = language_for(path)
+        found = []  # type: List[Finding]
         if not rules_only:
-            findings.extend(scan_text(text, language, display))
-        findings.extend(
+            found.extend(scan_text(text, language, display))
+        found.extend(
             engine.scan_text(text, language, display, categories=categories)
         )
         sensitive = secret_rules.sensitive_file_finding(path, display)
         if sensitive:
-            findings.append(sensitive)
-
+            found.append(sensitive)
         if callable(progress):
             progress(display)
+        return display, language, None, found
+
+    if jobs and int(jobs) > 1 and len(targets) > 1:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=int(jobs)) as pool:
+            results = list(pool.map(scan_one, targets))
+    else:
+        results = [scan_one(path) for path in targets]
+
+    findings = []  # type: List[Finding]
+    stats = {"files_scanned": 0, "files_skipped": 0, "languages": {}}
+    for _display, language, _unused, found in results:
+        if language is None:
+            stats["files_skipped"] += 1
+            continue
+        stats["files_scanned"] += 1
+        stats["languages"][language] = stats["languages"].get(language, 0) + 1
+        findings.extend(found)
 
     if categories:
         findings = [

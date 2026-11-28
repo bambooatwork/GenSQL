@@ -592,3 +592,139 @@ class TlsTests(unittest.TestCase):
         self.assertIn("TLS-EXPIRING", rules)
         self.assertNotIn("NO-HTTPS", rules)
         self.assertTrue(info.get("tls", {}).get("version"))
+
+
+class NewOptionTests(unittest.TestCase):
+    """quick, --changed, --jobs, --top, --progress and the pyproject fixes."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="gensql-new-")
+        with open(os.path.join(self.tmp, "app.py"), "w", encoding="utf-8") as handle:
+            handle.write("import os\nos.system(cmd)\n")
+        with open(os.path.join(self.tmp, "requirements.txt"), "w", encoding="utf-8") as handle:
+            handle.write("pyyaml==5.3\n")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _run(self, fn, *args, **kwargs):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer), redirect_stderr(io.StringIO()):
+            code = fn(*args, **kwargs)
+        return code, buffer.getvalue()
+
+    def test_quick_merges_code_and_dependencies(self):
+        code, text = self._run(cli.run_quick, self.tmp, cli._defaults())
+        self.assertEqual(code, 1)
+        self.assertIn("quick scan", text)
+        self.assertIn("CMD-OS-SYSTEM", text)
+        self.assertIn("pyyaml", text)
+        self.assertIn("Grade", text)
+
+    def test_jobs_gives_the_same_answer_as_sequential(self):
+        from defense import scanner
+
+        for index in range(6):
+            path = os.path.join(self.tmp, "m%d.py" % index)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("eval(x)\n")
+        one, stats_one = scanner.audit_path(self.tmp, jobs=1)
+        many, stats_many = scanner.audit_path(self.tmp, jobs=4)
+        self.assertEqual(
+            [(f.file, f.line, f.rule) for f in one],
+            [(f.file, f.line, f.rule) for f in many],
+        )
+        self.assertEqual(stats_one["files_scanned"], stats_many["files_scanned"])
+
+    def test_changed_only_scans_new_files(self):
+        import subprocess
+
+        repo = os.path.join(self.tmp, "repo")
+        os.makedirs(repo)
+
+        def git(*arguments):
+            subprocess.run(
+                ["git", "-c", "init.defaultBranch=main", "-C", repo] + list(arguments),
+                check=True,
+                capture_output=True,
+            )
+
+        git("init", "-q")
+        git("config", "user.email", "t@example.com")
+        git("config", "user.name", "t")
+        with open(os.path.join(repo, "old.py"), "w", encoding="utf-8") as handle:
+            handle.write("eval(a)\n")
+        git("add", ".")
+        git("commit", "-qm", "init")
+        with open(os.path.join(repo, "new.py"), "w", encoding="utf-8") as handle:
+            handle.write("import os\nos.system(cmd)\n")
+
+        code, text = self._run(
+            cli.run_audit, repo, cli._defaults(changed="HEAD")
+        )
+        self.assertEqual(code, 1)
+        self.assertIn("new.py", text)
+        self.assertNotIn("old.py", text)
+
+    def test_changed_outside_a_repo_is_an_error(self):
+        code, _ = self._run(cli.run_audit, self.tmp, cli._defaults(changed="HEAD"))
+        self.assertEqual(code, 2)
+
+    def test_top_limits_the_text_report(self):
+        from defense.models import Report
+        from defense.report import render_text
+
+        findings = [
+            Finding(rule="R%d" % i, title="t", severity=Severity.HIGH, detail="d", file="a.py", line=i + 1)
+            for i in range(5)
+        ]
+        text = render_text(Report(title="t", findings=findings), color=False, limit=2)
+        self.assertIn("Showing the 2 most urgent of 5 findings", text)
+        self.assertEqual(text.count("[HIGH]"), 2)
+
+    def test_progress_writes_to_stderr(self):
+        errors = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(errors):
+            cli.run_audit(self.tmp, cli._defaults(progress=True, quiet=True))
+        self.assertIn("scanning", errors.getvalue())
+
+    def test_pyproject_metadata_is_not_a_dependency(self):
+        project = os.path.join(self.tmp, "proj")
+        os.makedirs(project)
+        with open(os.path.join(project, "pyproject.toml"), "w", encoding="utf-8") as handle:
+            handle.write(
+                '[project]\nname = "demo"\nversion = "1.0"\n'
+                'requires-python = ">=3.9"\ndescription = "A demo"\n'
+                'dependencies = ["requests==2.25.0"]\n'
+            )
+        findings, _ = deps.audit(project)
+        names = " ".join(f.evidence for f in findings)
+        self.assertNotIn("requires-python", names)
+        self.assertNotIn("description", names)
+        self.assertIn("requests", names)
+
+    def test_ext_matches_a_dotfile(self):
+        with open(os.path.join(self.tmp, ".env"), "w", encoding="utf-8") as handle:
+            handle.write("DB_PASSWORD=hunter2secret\n")
+        code, text = self._run(
+            cli.run_audit, self.tmp, cli._defaults(ext=".env")
+        )
+        self.assertEqual(code, 1)
+        self.assertIn("SECRET-FILE-IN-PROJECT", text)
+
+    def test_menu_survives_a_failing_command(self):
+        import menu
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("kaboom")
+
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.assertEqual(menu._call(boom), 2)
+        self.assertIn("kaboom", buffer.getvalue())
+
+    def test_harden_quiet_prints_one_line(self):
+        outdir = os.path.join(self.tmp, "pack")
+        code, text = self._run(cli.run_harden, outdir, cli._defaults(quiet=True))
+        self.assertEqual(code, 0)
+        self.assertEqual(len(text.strip().splitlines()), 1)

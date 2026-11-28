@@ -155,6 +155,18 @@ def _pause(code):
     _ask("Press Enter to continue...")
 
 
+def _call(function, *args, **kwargs):
+    # type: (object, *object, **object) -> int
+    """Run a defense command; a bad option or config must not kill the menu."""
+    try:
+        return int(function(*args, **kwargs) or 0)
+    except SystemExit as exit_error:
+        return int(exit_error.code) if isinstance(exit_error.code, int) else 2
+    except Exception as error:  # noqa: BLE001 - show it, keep the menu alive
+        print("error: %s: %s" % (type(error).__name__, error))
+        return 2
+
+
 def _project_path(prompt="Path to your project (blank = current directory): "):
     # type: (str) -> str
     return _ask(prompt, os.getcwd())
@@ -180,26 +192,29 @@ def defense_menu():
         if choice == "1":
             path = _project_path()
             outdir = _ask("Report folder (blank = none): ")
-            args = _namespace(out=outdir or None)
-            code = max(
-                defense_cli.run_audit(path, args),
-                defense_cli.run_deps(path, args),
+            online = _ask("Check dependency versions online too? [y/N]: ").lower().startswith("y")
+            code = _call(
+                defense_cli.run_quick,
+                path,
+                _namespace(out=outdir or None, online=online),
             )
             _pause(code)
         elif choice == "2":
             path = _project_path()
             outdir = _ask("Report folder (blank = none): ")
             html = os.path.join(outdir, "audit-report.html") if outdir else None
-            code = defense_cli.run_audit(path, _namespace(out=outdir or None, html=html))
+            code = _call(
+                defense_cli.run_audit, path, _namespace(out=outdir or None, html=html)
+            )
             _pause(code)
         elif choice == "3":
             path = _project_path()
-            code = defense_cli.run_secrets(path, _namespace())
+            code = _call(defense_cli.run_secrets, path, _namespace())
             _pause(code)
         elif choice == "4":
             path = _project_path()
             online = _ask("Also check the newest release online? [y/N]: ").lower().startswith("y")
-            code = defense_cli.run_deps(path, _namespace(online=online))
+            code = _call(defense_cli.run_deps, path, _namespace(online=online))
             _pause(code)
         elif choice == "5":
             url = _ask("Site URL (e.g. https://example.com): ")
@@ -207,23 +222,24 @@ def defense_menu():
                 print("No URL given, nothing to check.")
                 continue
             html = _ask("Write an HTML report to (blank = none): ")
-            code = defense_cli.run_web(url, _namespace(html=html or None))
+            code = _call(defense_cli.run_web, url, _namespace(html=html or None))
             _pause(code)
         elif choice == "6":
             outdir = _ask("Folder for the pack (blank = hardening-pack): ", "hardening-pack")
-            code = defense_cli.run_harden(outdir, _namespace())
+            code = _call(defense_cli.run_harden, outdir, _namespace())
             _pause(code)
         elif choice == "7":
             path = _project_path()
             url = _ask("Site URL (blank = skip the website check): ")
             outdir = _ask("Report folder (blank = defense-report): ", "defense-report")
-            code = defense_cli.run_all(
-                _namespace(path=path, url=url or None, out=outdir)
+            code = _call(
+                defense_cli.run_all,
+                _namespace(path=path, url=url or None, out=outdir),
             )
             _pause(code)
         elif choice == "8":
             path = _project_path()
-            code = defense_cli.run_init(_namespace(directory=path))
+            code = _call(defense_cli.run_init, _namespace(directory=path))
             _pause(code)
         elif choice == "9":
             print("")

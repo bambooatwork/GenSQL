@@ -17,6 +17,7 @@ Exit codes: 0 nothing at or above the fail-on level, 1 findings to fix,
 import argparse
 import datetime
 import os
+import subprocess
 import sys
 from typing import List, Optional
 
@@ -29,7 +30,16 @@ from defense.scanner import DEFAULT_EXCLUDES, LANGUAGE_BY_EXT, audit_path
 from defense.textutil import iter_files, language_for, read_text
 from defense.webcheck import check_url
 
-PROG = "python -m defense"
+def _program_name():
+    # type: () -> str
+    """Show the command the user actually typed, not always ``python -m``."""
+    name = os.path.basename(sys.argv[0] or "")
+    if name in ("", "-c", "__main__.py", "python", "python3"):
+        return "python -m defense"
+    return name
+
+
+PROG = _program_name()
 __version__ = "1.1.0"
 
 REPORT_FORMATS = outputs.FORMATS
@@ -68,6 +78,9 @@ def _defaults(**overrides):
         "explain": None,
         "directory": None,
         "no_workflow": False,
+        "changed": None,
+        "jobs": 1,
+        "top": None,
     }
     base.update(overrides)
     return argparse.Namespace(**base)
@@ -87,6 +100,42 @@ def _want_color(args):
     if os.environ.get("NO_COLOR"):
         return False
     return True
+
+
+def _progress_printer(args):
+    # type: (argparse.Namespace) -> object
+    """A callback that shows each file as it is scanned, when asked for."""
+    if not getattr(args, "progress", False):
+        return None
+
+    def show(name):
+        sys.stderr.write("\r  scanning %-58s" % str(name)[:58])
+        sys.stderr.flush()
+
+    return show
+
+
+def _changed_files(root, ref):
+    # type: (str, str) -> Optional[List[str]]
+    """Files changed since ``ref`` (plus untracked ones), or None if not a repo."""
+    directory = root if os.path.isdir(root) else os.path.dirname(os.path.abspath(root))
+    commands = (
+        ["git", "-C", directory, "diff", "--name-only", "--diff-filter=ACMRTUXB", ref],
+        ["git", "-C", directory, "ls-files", "--others", "--exclude-standard"],
+    )
+    found = []
+    for command in commands:
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if result.returncode != 0:
+            return None
+        for line in result.stdout.splitlines():
+            line = line.strip()
+            if line:
+                found.append(os.path.join(directory, line))
+    return sorted(set(found))
 
 
 def _load_config(args, start="."):
@@ -162,6 +211,8 @@ def _write_outputs(report, args, config, prefix):
         os.makedirs(outdir)
 
     def emit(fmt, path):
+        if path in written:
+            return
         content = outputs.render(report, fmt, text_renderer=lambda r: render_text(r, color=False))
         written.append(outputs.write(path, content))
 
@@ -193,7 +244,13 @@ def _finish(report, args, config, prefix):
     # type: (Report, argparse.Namespace, dict, str) -> int
     findings = report.findings
     if not getattr(args, "quiet", False):
-        print(render_text(report, color=_want_color(args)))
+        print(
+            render_text(
+                report,
+                color=_want_color(args),
+                limit=getattr(args, "top", None),
+            )
+        )
     else:
         summary = scoring.summarise(findings)
         print(
@@ -253,6 +310,21 @@ def run_audit(path, args=None, categories=None, rules_only=False):
     config = _load_config(args, start)
     chosen = categories or _categories(args, config)
 
+    files = None
+    changed = getattr(args, "changed", None)
+    if changed is not None:
+        files = _changed_files(path, changed)
+        if files is None:
+            print(
+                "error: --changed needs a git working tree (and git on PATH): %s" % path,
+                file=sys.stderr,
+            )
+            return 2
+        if not files:
+            print("No changed files since %s - nothing to scan." % changed)
+            return 0
+
+    progress = _progress_printer(args)
     try:
         findings, stats = audit_path(
             path,
@@ -260,10 +332,16 @@ def run_audit(path, args=None, categories=None, rules_only=False):
             include_ext=_extensions(args),
             categories=chosen,
             rules_only=rules_only,
+            files=files,
+            jobs=int(getattr(args, "jobs", 1) or 1),
+            progress=progress,
         )
     except IOError as error:
         print("error: %s" % error, file=sys.stderr)
         return 2
+    finally:
+        if progress:
+            sys.stderr.write("\r" + " " * 70 + "\r")
 
     findings, ignored, known = _apply_filters(
         findings, args, config, write_baseline=getattr(args, "write_baseline", None)
@@ -387,11 +465,13 @@ def run_web(url, args=None):
         meta=meta,
     )
     code = _finish(report, args, config, "web-report")
-    print(
-        "Note: this check sent three ordinary requests (page, OPTIONS, security.txt) "
-        "and one TLS handshake, with no injection payloads. It reports configuration, "
-        "not whether the app is injectable - run the code audit for that."
-    )
+    if not getattr(args, "quiet", False):
+        print(
+            "Note: this check sent three ordinary requests (page, OPTIONS, "
+            "security.txt) and one TLS handshake, with no injection payloads. It "
+            "reports configuration, not whether the app is injectable - run the "
+            "code audit for that."
+        )
     return code
 
 
@@ -403,13 +483,78 @@ def run_harden(outdir, args=None):
     except OSError as error:
         print("error: %s" % error, file=sys.stderr)
         return 2
-    print("Hardening pack written to %s:" % os.path.abspath(outdir))
-    for path in written:
-        print("  %s" % os.path.basename(path))
-    print("")
-    print("Start with hardening_checklist.md, then adapt the server and WAF files")
-    print("to your own paths and domain names before deploying them.")
+    if not getattr(args, "quiet", False):
+        print("Hardening pack written to %s:" % os.path.abspath(outdir))
+        for path in written:
+            print("  %s" % os.path.basename(path))
+        print("")
+        print("Start with hardening_checklist.md, then adapt the server and WAF files")
+        print("to your own paths and domain names before deploying them.")
+    else:
+        print("hardening pack: %d file(s) in %s" % (len(written), os.path.abspath(outdir)))
     return 0
+
+
+def run_quick(path, args=None):
+    # type: (str, Optional[argparse.Namespace]) -> int
+    """One command for a first look: code, secrets and dependencies together."""
+    args = args or _defaults()
+    start = path if os.path.isdir(path) else (os.path.dirname(path) or ".")
+    config = _load_config(args, start)
+
+    files = None
+    changed = getattr(args, "changed", None)
+    if changed is not None:
+        files = _changed_files(path, changed)
+        if files is None:
+            print(
+                "error: --changed needs a git working tree (and git on PATH): %s" % path,
+                file=sys.stderr,
+            )
+            return 2
+        if not files:
+            print("No changed files since %s - nothing to scan." % changed)
+            return 0
+
+    progress = _progress_printer(args)
+    try:
+        findings, stats = audit_path(
+            path,
+            excludes=_excludes(args, config),
+            include_ext=_extensions(args),
+            categories=_categories(args, config),
+            jobs=int(getattr(args, "jobs", 1) or 1),
+            progress=progress,
+            files=files,
+        )
+        dep_findings, dep_stats = deps_module.audit(
+            path,
+            excludes=_excludes(args, config),
+            online=bool(getattr(args, "online", False)),
+            timeout=float(getattr(args, "timeout", 8.0) or 8.0),
+        )
+    except IOError as error:
+        print("error: %s" % error, file=sys.stderr)
+        return 2
+    finally:
+        if progress:
+            sys.stderr.write("\r" + " " * 70 + "\r")
+
+    findings = findings + dep_findings
+    findings, ignored, known = _apply_filters(findings, args, config)
+
+    scope = "%d file(s) scanned, %d manifest(s), %d dependency entr(ies)" % (
+        stats["files_scanned"], dep_stats["manifests"], dep_stats["dependencies"]
+    )
+    if dep_stats["online"]:
+        scope += "; dependency versions checked online"
+
+    report = Report(
+        title="GenSQL Defense - quick scan",
+        findings=findings,
+        meta={"target": os.path.abspath(path), "scope": scope, "generated": _stamp()},
+    )
+    return _finish(report, args, config, "quick-report")
 
 
 def run_all(args):
@@ -552,6 +697,8 @@ def build_parser():
                     "hardening pack.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="Examples:\n"
+               "  %s quick .                       # first look: code + secrets + deps\n"
+               "  %s audit . --changed             # only files changed since HEAD\n"
                "  %s audit .\n"
                "  %s audit ./src --format sarif --output defense.sarif\n"
                "  %s secrets .\n"
@@ -560,7 +707,7 @@ def build_parser():
                "  %s harden ./hardening\n"
                "  %s all --path . --url https://example.com --out ./report\n"
                "  %s init .\n"
-               % ((PROG,) * 8),
+               % ((PROG,) * 10),
     )
     parser.add_argument("--version", action="version", version="GenSQL Defense " + __version__)
     sub = parser.add_subparsers(dest="command")
@@ -585,6 +732,8 @@ def build_parser():
         p.add_argument("--quiet", action="store_true", help="print only the summary")
         p.add_argument("--no-color", action="store_true", help="plain text output")
         p.add_argument("--progress", action="store_true", help="show each file as it is scanned")
+        p.add_argument("--top", type=int, metavar="N",
+                       help="show only the N most urgent findings in the text report")
 
     def scan_options(p):
         p.add_argument("--exclude", metavar="NAMES",
@@ -592,6 +741,10 @@ def build_parser():
         p.add_argument("--ext", metavar="EXTS", help="only these extensions, e.g. .py,.php")
         p.add_argument("--category", action="append", metavar="NAME",
                        help="only this rule category (repeatable)")
+        p.add_argument("--changed", nargs="?", const="HEAD", metavar="REF",
+                       help="only files changed since REF (default HEAD) - fast in CI")
+        p.add_argument("--jobs", type=int, default=1, metavar="N",
+                       help="scan N files at once (default 1)")
 
     audit = sub.add_parser("audit", help="source audit: SQL injection, secrets, risky patterns")
     audit.add_argument("path", help="file or directory to audit")
@@ -608,7 +761,8 @@ def build_parser():
     deps.add_argument("--online", action="store_true",
                       help="also compare against the newest release on PyPI/npm")
     deps.add_argument("--timeout", type=float, default=8.0)
-    scan_options(deps)
+    deps.add_argument("--exclude", metavar="NAMES",
+                      help="extra directory names to skip")
     common(deps)
 
     web = sub.add_parser("web", help="passive checks against a live website")
@@ -641,6 +795,14 @@ def build_parser():
     everything.add_argument("--no-color", action="store_true")
     everything.add_argument("--progress", action="store_true")
 
+    quick = sub.add_parser("quick", help="one command: code, secrets and dependencies")
+    quick.add_argument("path", help="project directory")
+    quick.add_argument("--online", action="store_true",
+                       help="also compare dependency versions with the registry")
+    quick.add_argument("--timeout", type=float, default=8.0)
+    scan_options(quick)
+    common(quick)
+
     rules_cmd = sub.add_parser("rules", help="list the rule catalogue, or explain one rule")
     rules_cmd.add_argument("--explain", metavar="RULE-ID", help="explain one rule in plain language")
 
@@ -664,6 +826,8 @@ def main(argv=None):
         return run_audit(args.path, args)
     if args.command == "secrets":
         return run_secrets(args.path, args)
+    if args.command == "quick":
+        return run_quick(args.path, args)
     if args.command == "deps":
         return run_deps(args.path, args)
     if args.command == "web":

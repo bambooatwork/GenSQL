@@ -41,10 +41,11 @@ def _paint(text, color, enabled):
     return "%s%s%s" % (color, text, _RESET)
 
 
-def render_text(report, color=True, show_fix=True):
-    # type: (Report, bool, bool) -> str
+def render_text(report, color=True, show_fix=True, limit=None):
+    # type: (Report, bool, bool, Optional[int]) -> str
     findings = report.sorted_findings()
     summary = scoring.summarise(findings)
+    shown = findings[: int(limit)] if limit else findings
 
     out = []
     out.append(_paint("=" * 74, _DIM, color))
@@ -88,7 +89,7 @@ def render_text(report, color=True, show_fix=True):
     out.append("")
     out.append(_paint("-" * 74, _DIM, color))
 
-    for finding in findings:
+    for finding in shown:
         label = "[%s] %s" % (finding.severity, finding.rule)
         out.append("")
         out.append(_paint(label, _COLORS.get(finding.severity, ""), color))
@@ -112,6 +113,11 @@ def render_text(report, color=True, show_fix=True):
 
     out.append("")
     out.append(_paint("-" * 74, _DIM, color))
+    if limit and len(findings) > len(shown):
+        out.append(
+            "Showing the %d most urgent of %d findings (--top 0 shows all)."
+            % (len(shown), len(findings))
+        )
     out.append(report.summary_line())
     return "\n".join(out)
 

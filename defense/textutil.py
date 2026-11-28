@@ -108,7 +108,7 @@ def iter_files(root, excludes=DEFAULT_EXCLUDES, include_ext=None):
             wanted = ext in LANGUAGE_BY_EXT or name.lower() in SENSITIVE_FILENAMES
             if not wanted:
                 continue
-            if include_ext and ext not in include_ext:
+            if include_ext and ext not in include_ext and name.lower() not in include_ext:
                 continue
             found.append(os.path.join(dirpath, name))
     return found

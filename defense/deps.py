@@ -74,6 +74,9 @@ KNOWN_VULNERABLE = (
 
 UNPINNED = re.compile(r"^[\^~><*]|^\s*$|\bx\b|\*")
 
+MAX_ONLINE_LOOKUPS = 50
+_ONLINE_CACHE = {}  # type: Dict[Tuple[str, str], Optional[str]]
+
 ECOSYSTEM_LABEL = {"pypi": "PyPI", "npm": "npm", "maven": "Maven", "go": "Go", "packagist": "Packagist", "rubygems": "RubyGems"}
 
 
@@ -135,15 +138,30 @@ def parse_package_json(text):
     return found
 
 
+PYPROJECT_METADATA = frozenset((
+    "python", "name", "version", "description", "readme", "license", "authors",
+    "maintainers", "keywords", "classifiers", "homepage", "repository",
+    "documentation", "requires-python", "requires_python", "build-backend",
+    "requires", "package-dir", "include", "exclude", "dynamic", "type",
+))
+
+
 def parse_pyproject(text):
     # type: (str) -> List[Tuple[str, str, int]]
+    """Project metadata, PEP 621 dependencies and poetry-style pins."""
     found = []
-    for match in re.finditer(r'^\s*([A-Za-z0-9_.\-]+)\s*=\s*["\']([^"\']+)["\']', text, re.MULTILINE):
+    for match in re.finditer(
+        r'^\s*([A-Za-z0-9_.\-]+)\s*=\s*["\']([^"\']+)["\']', text, re.MULTILINE
+    ):
         name, spec = match.group(1), match.group(2)
-        if name in ("python", "name", "version", "description"):
+        if name.lower() in PYPROJECT_METADATA:
             continue
+        if not re.match(r"^[\^~=<>!\d]", spec):
+            continue  # a description, a path, a backend name
         found.append((name, spec, 0))
     for match in re.finditer(r'["\']([A-Za-z0-9_.\-]+)\s*([=<>!~^][^"\']*)["\']', text):
+        if match.group(1).lower() in PYPROJECT_METADATA:
+            continue
         found.append((match.group(1), match.group(2), 0))
     return found
 
@@ -217,7 +235,7 @@ def _manifest_paths(root, excludes=()):
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(d for d in dirnames if d.lower() not in skip)
         for name in sorted(filenames):
-            if name in PARSERS or name.startswith("requirements") and name.endswith(".txt"):
+            if name in PARSERS or (name.startswith("requirements") and name.endswith(".txt")):
                 found.append(os.path.join(dirpath, name))
     return found
 
@@ -230,7 +248,9 @@ def audit(root, excludes=(), online=False, timeout=8.0):
 
     base = root if os.path.isdir(root) else os.path.dirname(os.path.abspath(root))
     findings = []  # type: List[Finding]
-    stats = {"manifests": 0, "dependencies": 0, "online": False, "online_source": None, "unpinned": 0}
+    stats = {"manifests": 0, "dependencies": 0, "online": False, "online_source": None,
+             "unpinned": 0, "lookups": 0}
+    lookups = 0
 
     for path in _manifest_paths(root, excludes):
         name = os.path.basename(path)
@@ -294,7 +314,8 @@ def audit(root, excludes=(), online=False, timeout=8.0):
                     )
                 )
 
-            if online:
+            if online and lookups < MAX_ONLINE_LOOKUPS:
+                lookups += 1
                 latest = _latest_version(ecosystem, dep_name, timeout)
                 if latest:
                     stats["online"] = True
@@ -320,6 +341,7 @@ def audit(root, excludes=(), online=False, timeout=8.0):
                             )
                         )
 
+    stats["lookups"] = lookups
     findings.sort(key=lambda f: (f.file or "", f.line or 0, f.rule))
     return findings, stats
 
@@ -348,15 +370,23 @@ def _latest_version(ecosystem, name, timeout):
     url = urls.get(ecosystem)
     if not url:
         return None
+    key = (ecosystem, name)
+    if key in _ONLINE_CACHE:
+        return _ONLINE_CACHE[key]
     try:
         request = urllib.request.Request(url, headers={"User-Agent": "GenSQL-Defense/1.0"})
         with urllib.request.urlopen(request, timeout=timeout) as response:
             data = json.loads(response.read().decode("utf-8", "replace"))
     except Exception:  # noqa: BLE001 - offline or blocked is not an error here
+        _ONLINE_CACHE[key] = None
         return None
-    if ecosystem == "pypi":
-        return (data.get("info") or {}).get("version")
-    return data.get("version")
+    version = (
+        (data.get("info") or {}).get("version")
+        if ecosystem == "pypi"
+        else data.get("version")
+    )
+    _ONLINE_CACHE[key] = version
+    return version
 
 
 def osv_lookup(ecosystem, name, version, timeout=8.0):
