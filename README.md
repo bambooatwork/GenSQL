@@ -1,13 +1,13 @@
 # GenSQL
 
-A SQL injection engine built on gensql 2.0.0, with a defense toolkit on top of it.
+A SQL injection engine with a defense toolkit on top of it.
 The two halves do opposite jobs and are at different stages of maturity, so they are
 documented separately and honestly.
 
 | Part | Command | State |
 |------|---------|-------|
 | **Defense** — audit your own code and your own site | `python -m defense` | Complete and tested: 120 tests, every command and report format exercised |
-| **Attack** — run the engine against a system you are authorised to test | `python gensql.py` | gensql 2.0.0 core plus a GenSQL option layer; the optional modules are experimental (see [Attack](#attack)) |
+| **Attack** — run the engine against a system you are authorised to test | `python gensql.py` | the engine core plus a GenSQL option layer; the optional modules are experimental (see [Attack](#attack)) |
 
 Nothing here is a claim about your security. The defense half reports what it can see;
 the attack half is a scanner, not an oracle.
@@ -136,8 +136,8 @@ MySQL/PostgreSQL/SQL Server, a GitHub Actions workflow and a pre-commit hook.
 
 ## Attack
 
-`gensql.py` is the GenSQL front end over **gensql 2.0.0**. gensql does the scanning;
-GenSQL parses the options, maps them onto the engine, and adds optional modules.
+`gensql.py` is the front end. The engine does the scanning; the CLI parses the
+options, maps them onto it, and adds optional modules.
 
 ```bash
 python gensql.py -h                      # the options this build supports
