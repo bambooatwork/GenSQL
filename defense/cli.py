@@ -760,13 +760,8 @@ def run_init(args):
 def run_version(args=None):
     # type: (Optional[argparse.Namespace]) -> int
     print(
-        "GenSQL Defense %s - %d code rules + %d secret patterns, %d categories"
-        % (
-            __version__,
-            len(rules_module.RULES),
-            len(rules_module.catalogue()) - len(rules_module.RULES),
-            len(rules_module.CATEGORIES),
-        )
+        "GenSQL Defense %s - %d rules, %d categories"
+        % (__version__, len(rules_module.catalogue()), len(rules_module.CATEGORIES))
     )
     print("Python %s on %s" % (sys.version.split()[0], sys.platform))
     print("Reports: %s" % ", ".join(REPORT_FORMATS))
