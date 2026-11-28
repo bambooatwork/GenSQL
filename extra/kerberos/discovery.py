@@ -6,7 +6,7 @@ See the file 'LICENSE' for copying permission
 """
 
 # Dependency-free KDC discovery for a realm, so '--auth-type=Negotiate' works without an explicit
-# KDC address. Resolution order: the 'SQLMAP_KERBEROS_KDC' environment variable, then the local
+# KDC address. Resolution order: the 'GENSQL_KERBEROS_KDC' environment variable, then the local
 # krb5.conf [realms] section, then a DNS SRV lookup (_kerberos._tcp.<realm>), then the realm name
 # itself as a host. Returns (host, port). Python 2.7 / 3.x.
 
@@ -185,7 +185,7 @@ def _fromDnsSrv(realm):
 def discoverKdc(realm):
     """Resolve (host, port) of a KDC for the realm; falls back to the realm name itself as a host."""
 
-    override = os.environ.get("SQLMAP_KERBEROS_KDC")
+    override = os.environ.get("GENSQL_KERBEROS_KDC")
     if override:
         return _splitHostPort(override)
 

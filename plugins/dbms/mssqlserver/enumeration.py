@@ -28,7 +28,7 @@ from lib.core.enums import CHARSET_TYPE
 from lib.core.enums import DBMS
 from lib.core.enums import EXPECTED
 from lib.core.enums import PAYLOAD
-from lib.core.exception import SqlmapNoneDataException
+from lib.core.exception import GensqlNoneDataException
 from lib.core.settings import CURRENT_DB
 from lib.request import inject
 from plugins.generic.enumeration import Enumeration as GenericEnumeration
@@ -163,7 +163,7 @@ class Enumeration(GenericEnumeration):
 
         if not kb.data.cachedTables and not conf.search:
             errMsg = "unable to retrieve the tables for any database"
-            raise SqlmapNoneDataException(errMsg)
+            raise GensqlNoneDataException(errMsg)
         else:
             for db, tables in kb.data.cachedTables.items():
                 kb.data.cachedTables[db] = sorted(tables) if tables else tables

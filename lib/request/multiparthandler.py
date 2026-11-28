@@ -11,7 +11,7 @@ import re
 
 from lib.core.compat import choose_boundary
 from lib.core.convert import getBytes
-from lib.core.exception import SqlmapDataException
+from lib.core.exception import GensqlDataException
 from thirdparty.six.moves import urllib as _urllib
 
 # Controls how sequences are encoded: if True, an element may be given multiple values by assigning a sequence
@@ -22,7 +22,7 @@ class MultipartPostHandler(_urllib.request.BaseHandler):
     urllib handler that transparently encodes a dict request body as multipart/form-data when it carries
     file-like values (and as a plain urlencoded body otherwise). Native replacement for the historically
     vendored 'thirdparty/multipart/multipartpost.py' (Will Holcomb, 2006); the logic already relied on
-    sqlmap's own helpers, so it now lives here as a first-class request handler.
+    gensql's own helpers, so it now lives here as a first-class request handler.
     """
 
     handler_order = _urllib.request.HTTPHandler.handler_order - 10   # must run before the HTTP handler
@@ -40,7 +40,7 @@ class MultipartPostHandler(_urllib.request.BaseHandler):
                     else:
                         variables.append((key, value))
             except TypeError:
-                raise SqlmapDataException("not a valid non-string sequence or mapping object")
+                raise GensqlDataException("not a valid non-string sequence or mapping object")
 
             if not files:
                 data = _urllib.parse.urlencode(variables, DOSEQ)

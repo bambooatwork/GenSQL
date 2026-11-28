@@ -23,8 +23,8 @@ from _testutils import bootstrap
 bootstrap()
 
 from lib.core.replication import Replication
-from lib.core.exception import SqlmapConnectionException
-from lib.core.exception import SqlmapValueException
+from lib.core.exception import GensqlConnectionException
+from lib.core.exception import GensqlValueException
 
 
 class _ReplCase(unittest.TestCase):
@@ -89,8 +89,8 @@ class TestInsertColumnMismatch(_ReplCase):
     def test_wrong_column_count_raises(self):
         t = self.rep.createTable("c", [("a", self.rep.INTEGER), ("b", self.rep.TEXT)])
         # too few / too many values must be rejected (not silently mis-inserted)
-        self.assertRaises(SqlmapValueException, t.insert, [1])
-        self.assertRaises(SqlmapValueException, t.insert, [1, "x", "extra"])
+        self.assertRaises(GensqlValueException, t.insert, [1])
+        self.assertRaises(GensqlValueException, t.insert, [1, "x", "extra"])
         # the matching count still works
         t.insert([1, "x"])
         self.assertEqual(t.select(), [(1, "x")])
@@ -102,14 +102,14 @@ class TestInitFailure(unittest.TestCase):
 
     def _bad_path(self):
         # a database file inside a directory that does not exist => connect fails
-        return os.path.join(tempfile.gettempdir(), "sqlmap_no_such_dir_%d" % os.getpid(), "x.sqlite")
+        return os.path.join(tempfile.gettempdir(), "gensql_no_such_dir_%d" % os.getpid(), "x.sqlite")
 
     def test_bad_path_raises(self):
-        self.assertRaises(SqlmapConnectionException, Replication, self._bad_path())
+        self.assertRaises(GensqlConnectionException, Replication, self._bad_path())
 
     def test_del_safe_after_failed_init(self):
         obj = Replication.__new__(Replication)
-        self.assertRaises(SqlmapConnectionException, obj.__init__, self._bad_path())
+        self.assertRaises(GensqlConnectionException, obj.__init__, self._bad_path())
         # connection/cursor must be initialized even when connect() fails ...
         self.assertIsNone(obj.connection)
         self.assertIsNone(obj.cursor)

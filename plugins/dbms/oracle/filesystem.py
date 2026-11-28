@@ -14,7 +14,7 @@ from lib.core.data import kb
 from lib.core.data import logger
 from lib.core.enums import CHARSET_TYPE
 from lib.core.enums import DBMS
-from lib.core.exception import SqlmapUnsupportedFeatureException
+from lib.core.exception import GensqlUnsupportedFeatureException
 from lib.request import inject
 from lib.request.connect import Connect as Request
 from plugins.generic.filesystem import Filesystem as GenericFilesystem
@@ -55,4 +55,4 @@ class Filesystem(GenericFilesystem):
     def writeFile(self, localFile, remoteFile, fileType=None, forceCheck=False):
         errMsg = "File system write access not yet implemented for "
         errMsg += "Oracle"
-        raise SqlmapUnsupportedFeatureException(errMsg)
+        raise GensqlUnsupportedFeatureException(errMsg)

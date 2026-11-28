@@ -13,7 +13,7 @@ scheme/default-port/explicit-port/path cases are pinned.
 
 Inline URL credentials (user:pw@host) are stripped so the host/port parse
 correctly - previously the userinfo was mistaken for the host (user:pass@host ->
-hostname 'user'). The credentials are still NOT used for authentication (sqlmap
+hostname 'user'). The credentials are still NOT used for authentication (gensql
 warns and expects --auth-cred); only the host-misparse is fixed.
 """
 

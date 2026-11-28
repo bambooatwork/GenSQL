@@ -125,7 +125,7 @@ class TestWebSocket(unittest.TestCase):
                 raise self.exc
 
         # both a plain socket timeout and Python 2's TLS 'read operation timed out' must surface as
-        # WebSocketTimeoutException (sqlmap's frame loop relies on it), while other SSL errors propagate
+        # WebSocketTimeoutException (gensql's frame loop relies on it), while other SSL errors propagate
         for exc in (_socket.timeout("timed out"), _ssl.SSLError("The read operation timed out")):
             ws = _client(); ws.sock = _RaisingSock(exc)
             self.assertRaises(WebSocketTimeoutException, ws.recv)

@@ -6,7 +6,7 @@ See the file 'LICENSE' for copying permission
 """
 
 from lib.core.data import logger
-from lib.core.exception import SqlmapUnsupportedFeatureException
+from lib.core.exception import GensqlUnsupportedFeatureException
 from plugins.generic.enumeration import Enumeration as GenericEnumeration
 
 class Enumeration(GenericEnumeration):
@@ -28,4 +28,4 @@ class Enumeration(GenericEnumeration):
 
     def searchColumn(self):
         errMsg = "on Snowflake it is not possible to search columns"
-        raise SqlmapUnsupportedFeatureException(errMsg)
+        raise GensqlUnsupportedFeatureException(errMsg)

@@ -69,7 +69,7 @@ def saveHistory(completion=None):
         elif completion == AUTOCOMPLETE_TYPE.API:
             historyPath = paths.API_SHELL_HISTORY
         else:
-            historyPath = paths.SQLMAP_SHELL_HISTORY
+            historyPath = paths.GENSQL_SHELL_HISTORY
 
         try:
             with open(historyPath, "w+"):
@@ -99,7 +99,7 @@ def loadHistory(completion=None):
     elif completion == AUTOCOMPLETE_TYPE.API:
         historyPath = paths.API_SHELL_HISTORY
     else:
-        historyPath = paths.SQLMAP_SHELL_HISTORY
+        historyPath = paths.GENSQL_SHELL_HISTORY
 
     if os.path.exists(historyPath):
         try:

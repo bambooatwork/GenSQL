@@ -86,14 +86,14 @@ from lib.core.enums import PLACE
 from lib.core.enums import POST_HINT
 from lib.core.enums import REDIRECTION
 from lib.core.enums import WEB_PLATFORM
-from lib.core.exception import SqlmapCompressionException
-from lib.core.exception import SqlmapConnectionException
-from lib.core.exception import SqlmapGenericException
-from lib.core.exception import SqlmapMissingDependence
-from lib.core.exception import SqlmapSkipTargetException
-from lib.core.exception import SqlmapSyntaxException
-from lib.core.exception import SqlmapTokenException
-from lib.core.exception import SqlmapValueException
+from lib.core.exception import GensqlCompressionException
+from lib.core.exception import GensqlConnectionException
+from lib.core.exception import GensqlGenericException
+from lib.core.exception import GensqlMissingDependence
+from lib.core.exception import GensqlSkipTargetException
+from lib.core.exception import GensqlSyntaxException
+from lib.core.exception import GensqlTokenException
+from lib.core.exception import GensqlValueException
 from lib.core.settings import ASTERISK_MARKER
 from lib.core.settings import BOUNDARY_BACKSLASH_MARKER
 from lib.core.settings import DEFAULT_CONTENT_TYPE
@@ -165,7 +165,7 @@ class Connect(object):
         try:
             if (len(inspect.stack()) > sys.getrecursionlimit() // 2):   # Note: https://github.com/sqlmapproject/sqlmap/issues/4525
                 warnMsg = "unable to connect to the target URL"
-                raise SqlmapConnectionException(warnMsg)
+                raise GensqlConnectionException(warnMsg)
         except (TypeError, UnicodeError):
             pass
 
@@ -270,7 +270,7 @@ class Connect(object):
         # so a lost concurrent update across threads self-heals on the next hit.
         conf.delay = max(conf.delay or 0, min(RATE_LIMIT_MAX_DELAY, (conf.delay or 0) + RATE_LIMIT_DELAY_STEP))
 
-        singleTimeWarnMessage("target appears to be rate-limiting requests; sqlmap is backing off and throttling accordingly (consider raising '--delay' or lowering '--threads')")
+        singleTimeWarnMessage("target appears to be rate-limiting requests; gensql is backing off and throttling accordingly (consider raising '--delay' or lowering '--threads')")
         logger.debug("rate-limited (HTTP %d)%s; sleeping %.1f second(s), inter-request delay now %.1f second(s)" % (code, " honoring 'Retry-After'" if retryAfter is not None else "", backoff, conf.delay))
 
         time.sleep(backoff)
@@ -289,7 +289,7 @@ class Connect(object):
                     warnMsg = "large compressed response detected. Disabling compression"
                     singleTimeWarnMessage(warnMsg)
                     kb.pageCompress = False
-                    raise SqlmapCompressionException
+                    raise GensqlCompressionException
                 parts.append(part)
             else:
                 while True:
@@ -421,7 +421,7 @@ class Connect(object):
 
                     if not valid:
                         errMsg = "problem occurred while loading cookies from file '%s'" % conf.liveCookies
-                        raise SqlmapValueException(errMsg)
+                        raise GensqlValueException(errMsg)
 
                 with openFile(conf.liveCookies) as f:
                     cookie = f.read().strip()
@@ -576,7 +576,7 @@ class Connect(object):
 
             for key, value in list(headers.items()):
                 if key.upper() == HTTP_HEADER.ACCEPT_ENCODING.upper():
-                    # keep only content-codings sqlmap can actually decode (see decodePage): a browser-pasted
+                    # keep only content-codings gensql can actually decode (see decodePage): a browser-pasted
                     # 'Accept-Encoding' must not make the server return a body we cannot read. 'br' is always
                     # decodable (in-tree decoder), 'zstd' only on interpreters that ship it; anything else is
                     # dropped, falling back to "identity".
@@ -679,7 +679,7 @@ class Connect(object):
                     except Exception as ex:
                         errMsg = "error occurred while running preprocess "
                         errMsg += "function '%s' ('%s')" % (function.__name__, getSafeExString(ex))
-                        raise SqlmapGenericException(errMsg)
+                        raise GensqlGenericException(errMsg)
                     else:
                         post, headers = req.data, req.headers
 
@@ -727,7 +727,7 @@ class Connect(object):
                     try:
                         h2proxy = proxy_tuple(conf.proxy, conf.proxyCred)
                     except ValueError:
-                        raise SqlmapMissingDependence("native HTTP/2 client does not support SOCKS proxies (omit '--http2' or use an HTTP proxy)")
+                        raise GensqlMissingDependence("native HTTP/2 client does not support SOCKS proxies (omit '--http2' or use an HTTP proxy)")
 
                     try:
                         conn = http2OpenUrl(url, method or (HTTPMETHOD.POST if post is not None else HTTPMETHOD.GET), headers, post, timeout, follow_redirects=kb.choices.redirect != REDIRECTION.NO, proxy=h2proxy)
@@ -826,7 +826,7 @@ class Connect(object):
 
                         try:
                             return Connect._getPageProxy(**kwargs)
-                        except SqlmapSyntaxException:
+                        except GensqlSyntaxException:
                             pass
 
             # Explicit closing of connection object
@@ -850,7 +850,7 @@ class Connect(object):
                 except Exception:
                     pass
 
-        except SqlmapConnectionException as ex:
+        except GensqlConnectionException as ex:
             if conf.proxyList and not kb.threadException:
                 warnMsg = "unable to connect to the target URL ('%s')" % getSafeExString(ex)
                 logger.critical(warnMsg)
@@ -925,7 +925,7 @@ class Connect(object):
                     errMsg += "authentication type and valid credentials (%d). " % code
                     errMsg += "If this is intended, try to rerun by providing "
                     errMsg += "a valid value for option '--ignore-code'"
-                    raise SqlmapConnectionException(errMsg)
+                    raise GensqlConnectionException(errMsg)
                 elif chunked and ex.code in (_http_client.METHOD_NOT_ALLOWED, _http_client.LENGTH_REQUIRED):
                     warnMsg = "turning off HTTP chunked transfer encoding "
                     warnMsg += "as it seems that the target site doesn't support it (%d)" % code
@@ -939,7 +939,7 @@ class Connect(object):
                 elif ex.code == _http_client.NOT_FOUND:
                     if raise404:
                         errMsg = "page not found (%d)" % code
-                        raise SqlmapConnectionException(errMsg)
+                        raise GensqlConnectionException(errMsg)
                     else:
                         debugMsg = "page not found (%d)" % code
                         singleTimeLogMessage(debugMsg, logging.DEBUG)
@@ -956,12 +956,12 @@ class Connect(object):
                             logger.critical(warnMsg)
                             return None, None, None
                         else:
-                            raise SqlmapConnectionException(warnMsg)
+                            raise GensqlConnectionException(warnMsg)
                 else:
                     debugMsg = "got HTTP error code: %d ('%s')" % (code, status)
                     logger.debug(debugMsg)
 
-        except (_urllib.error.URLError, socket.error, socket.timeout, _http_client.HTTPException, struct.error, binascii.Error, ProxyError, SqlmapCompressionException, WebSocketException, TypeError, ValueError, OverflowError, AttributeError, OSError, AssertionError, KeyError):
+        except (_urllib.error.URLError, socket.error, socket.timeout, _http_client.HTTPException, struct.error, binascii.Error, ProxyError, GensqlCompressionException, WebSocketException, TypeError, ValueError, OverflowError, AttributeError, OSError, AssertionError, KeyError):
             tbMsg = traceback.format_exc()
 
             if conf.debug:
@@ -981,7 +981,7 @@ class Connect(object):
                     raise
             elif "no host given" in tbMsg:
                 warnMsg = "invalid URL address used (%s)" % repr(url)
-                raise SqlmapSyntaxException(warnMsg)
+                raise GensqlSyntaxException(warnMsg)
             elif any(_ in tbMsg for _ in ("forcibly closed", "Connection is already closed", "ConnectionAbortedError")):
                 warnMsg = "connection was forcibly closed by the target URL"
             elif "timed out" in tbMsg:
@@ -1019,8 +1019,8 @@ class Connect(object):
             elif "Handshake status" in tbMsg:
                 status = re.search(r"Handshake status ([\d]{3})", tbMsg)
                 errMsg = "websocket handshake status %s" % status.group(1) if status else "unknown"
-                raise SqlmapConnectionException(errMsg)
-            elif "SqlmapCompressionException" in tbMsg:
+                raise GensqlConnectionException(errMsg)
+            elif "GensqlCompressionException" in tbMsg:
                 warnMsg = "problems with response (de)compression"
                 retrying = True
             else:
@@ -1042,7 +1042,7 @@ class Connect(object):
                     kb.choices.connError = readInput(message, default='N', boolean=True)
 
                 if kb.choices.connError is False:
-                    raise SqlmapSkipTargetException
+                    raise GensqlSkipTargetException
 
             if "forcibly closed" in tbMsg:
                 logger.critical(warnMsg)
@@ -1061,7 +1061,7 @@ class Connect(object):
                 logger.critical(warnMsg)
                 return None, None, None
             else:
-                raise SqlmapConnectionException(warnMsg)
+                raise GensqlConnectionException(warnMsg)
 
         finally:
             for function in kb.postprocessFunctions:
@@ -1070,7 +1070,7 @@ class Connect(object):
                 except Exception as ex:
                     errMsg = "error occurred while running postprocess "
                     errMsg += "function '%s' ('%s')" % (function.__name__, getSafeExString(ex))
-                    raise SqlmapGenericException(errMsg)
+                    raise GensqlGenericException(errMsg)
 
             if isinstance(page, six.binary_type):
                 if HTTP_HEADER.CONTENT_TYPE in (responseHeaders or {}) and not re.search(TEXT_CONTENT_TYPE_REGEX, responseHeaders[HTTP_HEADER.CONTENT_TYPE]):
@@ -1191,8 +1191,8 @@ class Connect(object):
         # Opt-in sanity lint of the outbound (pre-tamper) payload. Skipped during
         # detection (kb.testMode) where deliberately-invalid probes are expected;
         # for operational payloads a structural defect is a genuine bug worth a
-        # heads-up. Enabled via SQLMAP_LINT_PAYLOADS (e.g. CI/--vuln-test runs).
-        if payload and not kb.testMode and os.environ.get("SQLMAP_LINT_PAYLOADS"):
+        # heads-up. Enabled via GENSQL_LINT_PAYLOADS (e.g. CI/--vuln-test runs).
+        if payload and not kb.testMode and os.environ.get("GENSQL_LINT_PAYLOADS"):
             for issue in checkSanity(agent.removePayloadDelimiters(value)):
                 singleTimeWarnMessage("potentially malformed SQL payload emitted (%s): %s" % (issue, payload))
                 break
@@ -1222,12 +1222,12 @@ class Connect(object):
                     except Exception as ex:
                         errMsg = "error occurred while running tamper "
                         errMsg += "function '%s' ('%s')" % (function.__name__, getSafeExString(ex))
-                        raise SqlmapGenericException(errMsg)
+                        raise GensqlGenericException(errMsg)
 
                     if not isinstance(payload, six.string_types):
                         errMsg = "tamper function '%s' returns " % function.__name__
                         errMsg += "invalid payload type ('%s')" % type(payload)
-                        raise SqlmapValueException(errMsg)
+                        raise GensqlValueException(errMsg)
 
                 value = agent.replacePayload(value, payload)
 
@@ -1430,7 +1430,7 @@ class Connect(object):
                 if not conf.csrfUrl:
                     errMsg += ". You can try to rerun by providing "
                     errMsg += "a valid value for option '--csrf-url'"
-                raise SqlmapTokenException(errMsg)
+                raise GensqlTokenException(errMsg)
 
             if token:
                 token.value = token.value.strip("'\"")

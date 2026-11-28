@@ -10,7 +10,7 @@ heuristics, grammar-based mutation, and lookup tables.
 NO external AI/ML dependencies – fully offline, pure Python.
 
 Author  : Jeevraj
-Project : GenSQL (Enhanced sqlmap fork)
+Project : GenSQL (Enhanced gensql fork)
 License : GNU GPLv2
 
 Supported WAF vendors
@@ -43,7 +43,7 @@ import urllib.parse
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
-# ── sqlmap compat shims ──────────────────────────────────────────────────────
+# ── gensql compat shims ──────────────────────────────────────────────────────
 try:
     from lib.core.data import logger
 except ImportError:

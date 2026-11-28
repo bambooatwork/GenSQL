@@ -83,7 +83,7 @@ class Takeover(GenericTakeover):
             self.udfRemoteFile = "%s/%s.%s" % (self.__datadir, self.udfSharedLibName, self.udfSharedLibExt)
 
     def udfSetLocalPaths(self):
-        self.udfLocalFile = paths.SQLMAP_UDF_PATH
+        self.udfLocalFile = paths.GENSQL_UDF_PATH
         self.udfSharedLibName = "libs%s" % randomStr(lowercase=True)
 
         if Backend.isOs(OS.WINDOWS):

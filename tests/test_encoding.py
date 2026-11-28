@@ -8,7 +8,7 @@ Core text<->bytes conversions (lib/core/convert.py): getBytes, getUnicode,
 getText. (getOrds is covered in test_convert.py.)
 
 These are called on essentially every request and response, on both Python 2
-and 3, and are the main thing standing between sqlmap and a UnicodeDecodeError
+and 3, and are the main thing standing between gensql and a UnicodeDecodeError
 mid-scan. Pinned with known vectors, non-string coercion, and an encoding
 round-trip property over multiple charsets.
 """

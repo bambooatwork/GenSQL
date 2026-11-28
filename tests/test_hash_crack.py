@@ -32,7 +32,7 @@ from lib.core.enums import MKSTEMP_PREFIX
 
 import atexit
 import shutil
-SCRATCH = tempfile.mkdtemp(prefix="sqlmap_test_hashcrack_")
+SCRATCH = tempfile.mkdtemp(prefix="gensql_test_hashcrack_")
 atexit.register(lambda: shutil.rmtree(SCRATCH, ignore_errors=True))
 
 # known plaintext / hashes shared across tests

@@ -1756,7 +1756,7 @@ def graphqlScan():
     logger.info("enumerated %d injectable argument slot(s): %d query, %d mutation" % (
         len(slots), len(querySlots), len(mutationSlots)))
 
-    # 4. Schema dump (before detection -- matches regular sqlmap table/column
+    # 4. Schema dump (before detection -- matches regular gensql table/column
     # enumeration preceding data retrieval). Only when introspection succeeded; the
     # suggestion-recovered path has no full schema document to render.
     if schema:

@@ -19,7 +19,7 @@ from lib.core.enums import DBMS_DIRECTORY_NAME
 from lib.core.enums import OS
 from thirdparty import six
 
-# sqlmap version (<major>.<minor>.<month>.<monthly commit>)
+# gensql version (<major>.<minor>.<month>.<monthly commit>)
 VERSION = "1.10.8.55"
 TYPE = "dev" if VERSION.count('.') > 2 and VERSION.split('.')[-1] != '0' else "stable"
 TYPE_COLORS = {"dev": 33, "stable": 90, "pip": 34}
@@ -27,7 +27,7 @@ VERSION_STRING = "GenSQL/2.0.0"
 DESCRIPTION = "Next-Generation Web Security Assessment Framework"
 SITE = "https://github.com/bambooatwork/GenSQL"
 DEFAULT_USER_AGENT = "%s (%s)" % (VERSION_STRING, SITE)
-DEV_EMAIL_ADDRESS = "dev@sqlmap.org"
+DEV_EMAIL_ADDRESS = "https://github.com/bambooatwork/GenSQL/issues"
 ISSUES_PAGE = "https://github.com/bambooatwork/GenSQL/issues/new"
 GIT_REPOSITORY = "https://github.com/bambooatwork/GenSQL.git"
 GIT_PAGE = "https://github.com/bambooatwork/GenSQL"
@@ -113,7 +113,7 @@ WAF_BYPASS_TAMPERS = (
 WAF_BYPASS_MAX_TRIALS = len(WAF_BYPASS_TAMPERS)
 
 # Browser-like request headers applied alongside the random (non-scanner) User-Agent during
-# automatic WAF bypass: sqlmap's defaults ('Accept: */*', no 'Accept-Language') are themselves a
+# automatic WAF bypass: gensql's defaults ('Accept: */*', no 'Accept-Language') are themselves a
 # non-browser tell that header/behavioral WAFs key on, so the whole request fingerprint - not just
 # the UA - is made to look like a real browser. Kept standard so it cannot skew content negotiation.
 WAF_BYPASS_HTTP_HEADERS = (
@@ -533,7 +533,7 @@ BASIC_HELP_ITEMS = (
     "checkTor",
     "flushSession",
     "tor",
-    "sqlmapShell",
+    "gensqlShell",
     "wizard",
 )
 
@@ -782,7 +782,7 @@ ASP_NET_CONTROL_REGEX = r"(?i)\Actl\d+\$"
 GOOGLE_ANALYTICS_COOKIE_REGEX = r"(?i)\A(_ga|_gid|_gat|_gcl_au|__utm[abcz])"
 
 # Prefix for configuration overriding environment variables
-SQLMAP_ENVIRONMENT_PREFIX = "GENSQL_"
+GENSQL_ENVIRONMENT_PREFIX = "GENSQL_"
 
 # General OS environment variables that can be used for setting proxy address
 PROXY_ENVIRONMENT_VARIABLES = ("all_proxy", "ALL_PROXY", "http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY")
@@ -976,7 +976,7 @@ HASH_RECOGNITION_QUIT_THRESHOLD = 1000
 
 # Wall-clock budget (in seconds) for the pure-Python cracking of very slow, per-hash-salted algorithms
 # (bcrypt); candidate-major so the most common passwords are tried against every hash first, then it stops
-# and the remainder is left for a dedicated tool (e.g. 'hashcat'). Overridable via 'SQLMAP_HASH_ATTACK_TIME_LIMIT'
+# and the remainder is left for a dedicated tool (e.g. 'hashcat'). Overridable via 'GENSQL_HASH_ATTACK_TIME_LIMIT'
 HASH_ATTACK_TIME_LIMIT = 300
 
 # Regular expression used for automatic hex conversion and hash cracking of (RAW) binary column values
@@ -1315,7 +1315,7 @@ XSLT_BRIDGES = (
      None),
 )
 
-# File WRITE / eval surfaces that sqlmap reports but does NOT drive: exsl:document writes to the target
+# File WRITE / eval surfaces that gensql reports but does NOT drive: exsl:document writes to the target
 # filesystem (destructive, '--file-write' territory) and saxon:eval needs Saxon-PE/EE. Their mere
 # availability is the finding. Each is (label, boolean XPath self-check that answers 'true').
 XSLT_ADVISORY_PROBES = (
@@ -1559,7 +1559,7 @@ XXE_IMPACT_FILES = (
     ("file:///c:/windows/win.ini", r"(?i)\[(?:fonts|extensions|mci extensions|files)\]"),
 )
 
-# Once an in-band XXE file-read primitive is CONFIRMED, sqlmap proactively harvests
+# Once an in-band XXE file-read primitive is CONFIRMED, gensql proactively harvests
 # this curated set of high-value, fixed-path files (host identity, process env/
 # secrets, key material, common application drop paths) - the XXE analogue of the
 # automatic dumping the other non-SQL engines perform. Kept small and high-signal (each
@@ -1684,11 +1684,11 @@ LIMITED_ROWS_TEST_NUMBER = 15
 # Default adapter to use for bottle server
 RESTAPI_DEFAULT_ADAPTER = "wsgiref"
 
-# REST API / scan-data contract version (semantic versioning), INDEPENDENT of the sqlmap version.
+# REST API / scan-data contract version (semantic versioning), INDEPENDENT of the gensql version.
 # Bump MAJOR for breaking changes (removed/renamed field, changed type, restructured response),
 # MINOR for additive backward-compatible changes (new field/endpoint), PATCH for non-contract fixes.
 # Exposed at GET /version (as "api_version"), in the --report-json "meta", and as the OpenAPI
-# info.version (keep sqlmapapi.yaml in sync). Maintained by hand when the contract changes.
+# info.version (keep gensql_api.yaml in sync). Maintained by hand when the contract changes.
 # 2.0.0: first explicitly-versioned contract; a MAJOR break from the old implicit shape
 # (TECHNIQUES is now a named list, DUMP_TABLE restructured, internal fields dropped, type_name added).
 RESTAPI_VERSION = "2.0.0"
@@ -1833,18 +1833,18 @@ th{
 }
 </style>"""
 
-# Leaving (dirty) possibility to change values from here (e.g. `export SQLMAP__MAX_NUMBER_OF_THREADS=20`).
+# Leaving (dirty) possibility to change values from here (e.g. `export GENSQL__MAX_NUMBER_OF_THREADS=20`).
 #
-# NOTE the SECOND underscore is deliberate and must stay. sqlmap scans os.environ TWICE, for two
+# NOTE the SECOND underscore is deliberate and must stay. gensql scans os.environ TWICE, for two
 # different things: this loop binds settings CONSTANTS at import, while `_mergeOptions` (option.py)
-# binds conf OPTIONS at boot, matching `SQLMAP_<OPTION>` against optDict - that is how `SQLMAP_DBMS=mysql`
+# binds conf OPTIONS at boot, matching `GENSQL_<OPTION>` against optDict - that is how `GENSQL_DBMS=mysql`
 # acts as '--dbms=mysql'. The extra underscore is what keeps the two from reading each other's variables,
 # and they really would collide: `DBMS` and `OS` name both a conf option and a global bound here (the
-# enum classes), so on a single underscore `SQLMAP_DBMS=mysql` would set '--dbms' AND rebind the DBMS
-# enum class to the string "mysql". So: `SQLMAP_<option>` sets an option, `SQLMAP__<CONSTANT>` a constant.
+# enum classes), so on a single underscore `GENSQL_DBMS=mysql` would set '--dbms' AND rebind the DBMS
+# enum class to the string "mysql". So: `GENSQL_<option>` sets an option, `GENSQL__<CONSTANT>` a constant.
 for key, value in os.environ.items():
-    if key.upper().startswith("%s_" % SQLMAP_ENVIRONMENT_PREFIX):
-        _ = key[len(SQLMAP_ENVIRONMENT_PREFIX) + 1:].upper()
+    if key.upper().startswith("%s_" % GENSQL_ENVIRONMENT_PREFIX):
+        _ = key[len(GENSQL_ENVIRONMENT_PREFIX) + 1:].upper()
         if _ in globals():
             original = globals()[_]
             if isinstance(original, bool):

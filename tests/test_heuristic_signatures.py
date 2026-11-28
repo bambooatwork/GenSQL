@@ -8,7 +8,7 @@ Cross-engine invariants of the non-SQL heuristic signatures in lib/core/settings
 
 heuristicCheckSqlInjection() tries every one of these regexes against the same response and prints a
 hint for each one that matches. There is no order and no priority, so a signature that is a little too
-generous does not merely lose precision - it makes sqlmap recommend a switch that has nothing to do
+generous does not merely lose precision - it makes gensql recommend a switch that has nothing to do
 with the target. The two ways that happens:
 
   overlap         one engine claims another engine's error (a stylesheet failure suggesting '--xpath',

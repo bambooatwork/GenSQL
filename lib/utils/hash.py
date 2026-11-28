@@ -77,8 +77,8 @@ from lib.core.decorators import cachedmethod
 from lib.core.enums import DBMS
 from lib.core.enums import HASH
 from lib.core.enums import MKSTEMP_PREFIX
-from lib.core.exception import SqlmapDataException
-from lib.core.exception import SqlmapUserQuitException
+from lib.core.exception import GensqlDataException
+from lib.core.exception import GensqlUserQuitException
 from lib.core.settings import COMMON_PASSWORD_SUFFIXES
 from lib.core.settings import COMMON_PASSWORDS
 from lib.core.settings import COMMON_USER_COLUMNS
@@ -1028,7 +1028,7 @@ def attackDumpedTable():
             if choice == 'N':
                 return
             elif choice == 'Q':
-                raise SqlmapUserQuitException
+                raise GensqlUserQuitException
 
             results = dictionaryAttack(attack_dict)
             lut = dict()
@@ -1535,7 +1535,7 @@ def dictionaryAttack(attack_dict):
                             _ = zipfile.ZipFile(dictPath, 'r')
                             if len(_.namelist()) == 0:
                                 errMsg = "no file(s) inside '%s'" % dictPath
-                                raise SqlmapDataException(errMsg)
+                                raise GensqlDataException(errMsg)
                             else:
                                 _.open(_.namelist()[0])
 

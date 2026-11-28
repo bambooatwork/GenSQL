@@ -5,7 +5,7 @@ GenSQL UI Engine
 Author  : Jeevraj
 Version : 2.0.0
 
-Completely replaces sqlmap's logging output with GenSQL's own format.
+Completely replaces gensql's logging output with GenSQL's own format.
 Intercepts Python logging and dataToStdout to produce a totally different look.
 """
 
@@ -22,7 +22,7 @@ class C:
     BOLD    = "\033[1m"
     DIM     = "\033[2m"
 
-    # Bright neon palette — nothing like sqlmap's simple colors
+    # Bright neon palette — nothing like gensql's simple colors
     CYAN    = "\033[38;5;51m"    # electric cyan
     GREEN   = "\033[38;5;82m"    # bright green
     YELLOW  = "\033[38;5;220m"   # gold yellow
@@ -44,7 +44,7 @@ class C:
 
 
 # ── GenSQL log level tags ─────────────────────────────────────────────────────
-# Map sqlmap levels → GenSQL styled tags (completely different appearance)
+# Map gensql levels → GenSQL styled tags (completely different appearance)
 LEVEL_MAP = {
     logging.DEBUG:    (C.GRAY,   "DBG"),
     logging.INFO:     (C.CYAN,   " ~ "),
@@ -53,12 +53,12 @@ LEVEL_MAP = {
     logging.CRITICAL: (C.RED + C.BOLD, "!!!"),
 }
 
-# Phrases that sqlmap emits — replace with GenSQL equivalents
+# Phrases that gensql emits — replace with GenSQL equivalents
 MESSAGE_REWRITES = {
-    # sqlmap branding removal
-    r"sqlmap": "gensql",
+    # gensql branding removal
+    r"gensql": "gensql",
     r"SQLMap": "GenSQL",
-    r"SQLMAP": "GENSQL",
+    r"GENSQL": "GENSQL",
 
     # WAF detection
     r"previous heuristics detected that the target is protected by some kind of WAF/IPS":
@@ -128,7 +128,7 @@ def _rewrite(msg):
 
 
 def _timestamp():
-    """GenSQL timestamp format — different from sqlmap's HH:MM:SS"""
+    """GenSQL timestamp format — different from gensql's HH:MM:SS"""
     t = time.time()
     ms = int((t % 1) * 1000)
     return time.strftime("%H:%M:%S") + ".%03d" % ms
@@ -138,7 +138,7 @@ def _timestamp():
 
 class GenSQLHandler(logging.Handler):
     """
-    Drop-in replacement for sqlmap's LOGGER_HANDLER.
+    Drop-in replacement for gensql's LOGGER_HANDLER.
     Produces completely different visual output.
     """
 
@@ -343,7 +343,7 @@ _INSTALLED = False
 
 def install(verbose=False):
     """
-    Install the GenSQL logging handler, replacing sqlmap's default handler.
+    Install the GenSQL logging handler, replacing gensql's default handler.
     Call this early in gensql.py before any logging occurs.
     """
     global _INSTALLED
@@ -351,8 +351,8 @@ def install(verbose=False):
         return
     _INSTALLED = True
 
-    # Get the root sqlmap logger
-    root_logger = logging.getLogger("sqlmap")
+    # Get the root gensql logger
+    root_logger = logging.getLogger("gensql")
 
     # Remove all existing handlers
     for h in list(root_logger.handlers):
@@ -378,13 +378,13 @@ def install(verbose=False):
         _orig_dataToStdout = _common.dataToStdout
 
         def _patched_dataToStdout(data, forceOutput=False, bold=False, **kw):
-            # Rewrite sqlmap references
+            # Rewrite gensql references
             if isinstance(data, str):
                 data = _rewrite(data)
-                # Convert sqlmap-style timestamps: [HH:MM:SS] [INFO] → GenSQL style
+                # Convert gensql-style timestamps: [HH:MM:SS] [INFO] → GenSQL style
                 data = re.sub(
                     r"\[(\d{2}:\d{2}:\d{2})\] \[(INFO|WARNING|ERROR|CRITICAL|DEBUG)\] ",
-                    lambda m: _convert_sqlmap_log(m.group(1), m.group(2)),
+                    lambda m: _convert_gensql_log(m.group(1), m.group(2)),
                     data
                 )
             # Call original — it does NOT accept 'level', so drop it
@@ -404,8 +404,8 @@ def install(verbose=False):
 
 
 
-def _convert_sqlmap_log(ts_str, level_str):
-    """Convert sqlmap-style '[HH:MM:SS] [INFO]' to GenSQL style."""
+def _convert_gensql_log(ts_str, level_str):
+    """Convert gensql-style '[HH:MM:SS] [INFO]' to GenSQL style."""
     level_map = {
         "INFO":     (" ~ ", C.CYAN),
         "WARNING":  (" ! ", C.YELLOW),

@@ -39,15 +39,15 @@ htmlEscape = _escape
 
 # Safe (no arbitrary code execution) serialization used for the session store (HashDB)
 # and BigArray disk chunks. The former serializer could execute code while loading, so
-# deserializing sqlmap's own (locally writable) session/cache files was a recurring
+# deserializing gensql's own (locally writable) session/cache files was a recurring
 # report magnet. This codec serializes to plain JSON with explicit type tags, so nothing
 # is ever executed on load.
 #
 # JSON natively covers only str/int/float/bool/None/list, and silently loses the rest
 # (int/tuple dict keys become strings, set/tuple/bytes are rejected). The tagged wrappers
-# below preserve every type sqlmap actually stores: bytes, tuple, set/frozenset, dict with
+# below preserve every type gensql actually stores: bytes, tuple, set/frozenset, dict with
 # arbitrary (non-string) keys, DB-driver scalars (Decimal/datetime/...), and the handful of
-# sqlmap's own classes below. Reconstruction of classes is limited to that explicit
+# gensql's own classes below. Reconstruction of classes is limited to that explicit
 # allowlist (no module/namespace wildcard), so no dangerous callable is ever reachable.
 
 # reserved wrapper key; data mappings are encoded as tagged pair-lists (never as bare JSON
@@ -148,7 +148,7 @@ def _serializeUnknown(value, name):
     Fallback for a type not explicitly handled by the serializer
     """
 
-    # sqlmap's own (or bundled) classes MUST be added to the allowlist explicitly - fail loudly
+    # gensql's own (or bundled) classes MUST be added to the allowlist explicitly - fail loudly
     # (caught by the regression tests) rather than silently store something that cannot be restored
     if (name or "").split(".")[0] in ("lib", "plugins", "thirdparty"):
         raise TypeError("serialization of type '%s' is not supported" % name)
@@ -668,7 +668,7 @@ def stdoutEncode(value):
 
     return retVal
 
-# str.isascii() is available on Python 3.7+ only (sqlmap still supports 2.7)
+# str.isascii() is available on Python 3.7+ only (gensql still supports 2.7)
 _HAS_ISASCII = hasattr(str, "isascii")
 
 def getConsoleLength(value):

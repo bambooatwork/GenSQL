@@ -5,24 +5,24 @@ Copyright (c) 2006-2026 sqlmap developers (https://sqlmap.org)
 See the file 'LICENSE' for copying permission
 """
 
-from lib.core.exception import SqlmapUnsupportedFeatureException
+from lib.core.exception import GensqlUnsupportedFeatureException
 from plugins.generic.takeover import Takeover as GenericTakeover
 
 class Takeover(GenericTakeover):
     def osCmd(self):
         errMsg = "on SQLite it is not possible to execute commands"
-        raise SqlmapUnsupportedFeatureException(errMsg)
+        raise GensqlUnsupportedFeatureException(errMsg)
 
     def osShell(self):
         errMsg = "on SQLite it is not possible to execute commands"
-        raise SqlmapUnsupportedFeatureException(errMsg)
+        raise GensqlUnsupportedFeatureException(errMsg)
 
     def osPwn(self):
         errMsg = "on SQLite it is not possible to establish an "
         errMsg += "out-of-band connection"
-        raise SqlmapUnsupportedFeatureException(errMsg)
+        raise GensqlUnsupportedFeatureException(errMsg)
 
     def osSmb(self):
         errMsg = "on SQLite it is not possible to establish an "
         errMsg += "out-of-band connection"
-        raise SqlmapUnsupportedFeatureException(errMsg)
+        raise GensqlUnsupportedFeatureException(errMsg)

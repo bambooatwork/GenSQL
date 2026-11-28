@@ -100,11 +100,11 @@ class _Discovery(object):
         return True
 
     def _discoverPrefix(self):
-        # LIKE/GLOB pattern match: 'sqlmap' <op> 'sq<multi>' true, 'zz<multi>' false.
+        # LIKE/GLOB pattern match: 'sqlzap' <op> 'sq<multi>' true, 'zz<multi>' false.
         # also measure case-sensitivity ('a' <op> 'A').
         for op, multi, single in _PREFIX:
-            if self._ask("('sqlmap') %s 'sq%s'" % (op, multi)) and \
-               not self._ask("('sqlmap') %s 'zz%s'" % (op, multi)):
+            if self._ask("('sqlzap') %s 'sq%s'" % (op, multi)) and \
+               not self._ask("('sqlzap') %s 'zz%s'" % (op, multi)):
                 ci = self._ask("('a') %s 'A'" % op)
                 self.dialect.prefix = Cap(op, "%s", multi=multi, single=single, case_insensitive=ci)
                 return op
@@ -191,9 +191,9 @@ class _Discovery(object):
         for name, tmpl in _SUBSTRING:
             g = lambda e, p, ln: tmpl.format(expr=e, pos=p, len=ln)
             base = None
-            if self._ask("%s='q'" % g("'sqlmap'", 2, 1)) and not self._ask("%s='z'" % g("'sqlmap'", 2, 1)):
+            if self._ask("%s='q'" % g("'sqlzap'", 2, 1)) and not self._ask("%s='z'" % g("'sqlzap'", 2, 1)):
                 base = 1
-            elif self._ask("%s='q'" % g("'sqlmap'", 1, 1)) and self._ask("%s='s'" % g("'sqlmap'", 0, 1)):
+            elif self._ask("%s='q'" % g("'sqlzap'", 1, 1)) and self._ask("%s='s'" % g("'sqlzap'", 0, 1)):
                 base = 0
             if base is None:
                 continue
@@ -397,7 +397,7 @@ class _Discovery(object):
 
     def _discoverCompare(self):
         # 1) numeric code function - fast, unambiguous bisection
-        one = self._sub("'sqlmap'", 2, 1)       # -> 'q' (code 113 / 0x71)
+        one = self._sub("'sqlzap'", 2, 1)       # -> 'q' (code 113 / 0x71)
         for name, tmpl in _CHARCODE:
             code = tmpl.format(expr=one)
             if self._ask("%s=113" % code) and not self._ask("%s=112" % code):

@@ -34,9 +34,9 @@ except (ImportError, AttributeError):
 
 from lib.core.data import conf
 from lib.core.data import logger
-from lib.core.exception import SqlmapConnectionException
-from lib.core.exception import SqlmapFilePathException
-from lib.core.exception import SqlmapMissingDependence
+from lib.core.exception import GensqlConnectionException
+from lib.core.exception import GensqlFilePathException
+from lib.core.exception import GensqlMissingDependence
 from plugins.generic.connector import Connector as GenericConnector
 from thirdparty import six
 from thirdparty.six.moves import urllib as _urllib
@@ -69,7 +69,7 @@ class SQLAlchemy(GenericConnector):
             try:
                 if not self.port and self.db:
                     if not os.path.exists(self.db):
-                        raise SqlmapFilePathException("the provided database file '%s' does not exist" % self.db)
+                        raise GensqlFilePathException("the provided database file '%s' does not exist" % self.db)
 
                     _ = self.address.split("//", 1)
                     # Note: SQLAlchemy's absolute-SQLite form is 'sqlite:///' + abspath (the abspath's own
@@ -90,25 +90,25 @@ class SQLAlchemy(GenericConnector):
                     try:
                         import pymssql
                         if int(pymssql.__version__[0]) < 2:
-                            raise SqlmapConnectionException("SQLAlchemy connection issue (obsolete version of pymssql ('%s') is causing problems)" % pymssql.__version__)
+                            raise GensqlConnectionException("SQLAlchemy connection issue (obsolete version of pymssql ('%s') is causing problems)" % pymssql.__version__)
                     except ImportError:
                         pass
-                    # Note: surface (as a proper SqlmapConnectionException) instead of silently continuing with self.connector left None
-                    raise SqlmapConnectionException("SQLAlchemy connection issue ('%s')" % getSafeExString(ex))
+                    # Note: surface (as a proper GensqlConnectionException) instead of silently continuing with self.connector left None
+                    raise GensqlConnectionException("SQLAlchemy connection issue ('%s')" % getSafeExString(ex))
                 elif "invalid literal for int() with base 10: '0b" in traceback.format_exc():
-                    raise SqlmapConnectionException("SQLAlchemy connection issue ('https://bitbucket.org/zzzeek/sqlalchemy/issues/3975')")
+                    raise GensqlConnectionException("SQLAlchemy connection issue ('https://bitbucket.org/zzzeek/sqlalchemy/issues/3975')")
                 else:
-                    # Note: raise as SqlmapConnectionException (like the generic handler below) so the caller's native-connector
-                    # fallback engages and no raw TypeError/ValueError can reach sqlmap's top-level handler
-                    raise SqlmapConnectionException("SQLAlchemy connection issue ('%s')" % getSafeExString(ex))
-            except SqlmapFilePathException:
+                    # Note: raise as GensqlConnectionException (like the generic handler below) so the caller's native-connector
+                    # fallback engages and no raw TypeError/ValueError can reach gensql's top-level handler
+                    raise GensqlConnectionException("SQLAlchemy connection issue ('%s')" % getSafeExString(ex))
+            except GensqlFilePathException:
                 raise
             except Exception as ex:
-                raise SqlmapConnectionException("SQLAlchemy connection issue ('%s')" % getSafeExString(ex))
+                raise GensqlConnectionException("SQLAlchemy connection issue ('%s')" % getSafeExString(ex))
 
             self.printConnected()
         else:
-            raise SqlmapMissingDependence("SQLAlchemy not available (e.g. 'pip%s install SQLAlchemy')" % ('3' if six.PY3 else ""))
+            raise GensqlMissingDependence("SQLAlchemy not available (e.g. 'pip%s install SQLAlchemy')" % ('3' if six.PY3 else ""))
 
     def fetchall(self):
         try:
@@ -148,7 +148,7 @@ class SQLAlchemy(GenericConnector):
                 except Exception:
                     pass
         except _sqlalchemy.exc.InternalError as ex:
-            raise SqlmapConnectionException(getSafeExString(ex))
+            raise GensqlConnectionException(getSafeExString(ex))
 
         return retVal
 

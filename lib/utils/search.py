@@ -21,7 +21,7 @@ from lib.core.decorators import stackedmethod
 from lib.core.enums import CUSTOM_LOGGING
 from lib.core.enums import HTTP_HEADER
 from lib.core.enums import REDIRECTION
-from lib.core.exception import SqlmapBaseException
+from lib.core.exception import GensqlBaseException
 from lib.core.settings import BING_REGEX
 from lib.core.settings import DUCKDUCKGO_REGEX
 from lib.core.settings import DUMMY_SEARCH_USER_AGENT
@@ -125,7 +125,7 @@ def _search(dork):
         # Note: switch proxy (if available) when an abuse/captcha page was served (instead of pointlessly falling through to the next engine from the same blocked IP)
         if conf.proxyList and (("detected unusual traffic" in page) or ("issue with the Tor Exit Node you are currently using" in page)):
             warnMsg = "%s has detected 'unusual' traffic from the used IP address" % name
-            raise SqlmapBaseException(warnMsg)
+            raise GensqlBaseException(warnMsg)
 
     if not retVal:
         warnMsg = "no usable links found (search engines might be blocking the used IP address)"
@@ -140,7 +140,7 @@ def search(dork):
 
     try:
         return _search(dork)
-    except SqlmapBaseException as ex:
+    except GensqlBaseException as ex:
         if conf.proxyList:
             logger.critical(getSafeExString(ex))
 

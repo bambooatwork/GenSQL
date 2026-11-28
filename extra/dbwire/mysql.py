@@ -177,7 +177,7 @@ class Connection(object):
         return Cursor(self)
 
     def commit(self):
-        pass  # autocommit is enabled right after connect(), matching sqlmap's autonomous-statement model
+        pass  # autocommit is enabled right after connect(), matching gensql's autonomous-statement model
 
     def rollback(self):
         pass
@@ -243,7 +243,7 @@ class Connection(object):
                 elif description[i][1] == _TYPE_BIT:
                     row.append(str(_bit_int(value)))  # big-endian integer, e.g. b'\x2a' -> '42'
                 elif binary[i]:
-                    row.append(value)  # keep binary/BLOB columns as raw bytes (sqlmap hex-encodes them)
+                    row.append(value)  # keep binary/BLOB columns as raw bytes (gensql hex-encodes them)
                 else:
                     row.append(value.decode("utf-8", "replace"))
             rows.append(tuple(row))

@@ -6,7 +6,7 @@ See the file 'LICENSE' for copying permission
 """
 
 # Native, dependency-free WebSocket client (RFC 6455), replacing the 'websocket-client' third-party
-# library. Covers exactly what sqlmap needs: the client handshake, masked text framing, wss (TLS) and
+# library. Covers exactly what gensql needs: the client handshake, masked text framing, wss (TLS) and
 # the recv/timeout surface. It also removes the long-standing ambiguity with the unrelated 'websocket'
 # PyPI package (both expose a top-level 'websocket' module). Pure standard library, Python 2.7 / 3.x.
 
@@ -41,7 +41,7 @@ class WebSocketConnectionClosedException(WebSocketException):
 
 class WebSocket(object):
     """
-    Minimal RFC 6455 client exposing the websocket-client subset used by sqlmap: settimeout(), connect(),
+    Minimal RFC 6455 client exposing the websocket-client subset used by gensql: settimeout(), connect(),
     send(), recv(), close(), the handshake .status and getheaders()
     """
 
@@ -211,7 +211,7 @@ class WebSocket(object):
             raise WebSocketTimeoutException("timed out while receiving data")
         except ssl.SSLError as ex:
             # Python 2 raises ssl.SSLError('The read operation timed out') instead of socket.timeout on a
-            # TLS read timeout - which is exactly sqlmap's normal "read frames until timeout" path over wss
+            # TLS read timeout - which is exactly gensql's normal "read frames until timeout" path over wss
             if "timed out" in str(ex).lower():
                 raise WebSocketTimeoutException("timed out while receiving data")
             raise

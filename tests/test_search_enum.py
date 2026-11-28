@@ -356,8 +356,8 @@ class TestSearch(_SearchEnumBase):
         conf.col = None
         conf.tbl = None
         conf.db = None
-        from lib.core.exception import SqlmapMissingMandatoryOptionException
-        self.assertRaises(SqlmapMissingMandatoryOptionException, s.search)
+        from lib.core.exception import GensqlMissingMandatoryOptionException
+        self.assertRaises(GensqlMissingMandatoryOptionException, s.search)
 
 
 # --------------------------------------------------------------------------- #

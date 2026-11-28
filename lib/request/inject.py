@@ -58,10 +58,10 @@ from lib.core.enums import CHARSET_TYPE
 from lib.core.enums import DBMS
 from lib.core.enums import EXPECTED
 from lib.core.enums import PAYLOAD
-from lib.core.exception import SqlmapConnectionException
-from lib.core.exception import SqlmapDataException
-from lib.core.exception import SqlmapNotVulnerableException
-from lib.core.exception import SqlmapUserQuitException
+from lib.core.exception import GensqlConnectionException
+from lib.core.exception import GensqlDataException
+from lib.core.exception import GensqlNotVulnerableException
+from lib.core.exception import GensqlUserQuitException
 from lib.core.settings import GET_VALUE_UPPERCASE_KEYWORDS
 from lib.core.settings import IS_TTY
 from lib.core.settings import INFERENCE_MARKER
@@ -255,7 +255,7 @@ def _goInferenceProxy(expression, fromUser=False, batch=False, unpack=True, char
                                 stopLimit = count
 
                             elif choice == 'Q':
-                                raise SqlmapUserQuitException
+                                raise GensqlUserQuitException
 
                             elif isDigit(choice) and int(choice) > 0 and int(choice) <= count:
                                 stopLimit = int(choice)
@@ -311,7 +311,7 @@ def _goInferenceProxy(expression, fromUser=False, batch=False, unpack=True, char
                     except OverflowError:
                         errMsg = "boundary limits (%d,%d) are too large. Please rerun " % (startLimit, stopLimit)
                         errMsg += "with switch '--fresh-queries'"
-                        raise SqlmapDataException(errMsg)
+                        raise GensqlDataException(errMsg)
 
                 except KeyboardInterrupt:
                     print()
@@ -629,7 +629,7 @@ def _looksLikeMisdecodedUtf8(value):
 @stackedmethod
 def getValue(expression, blind=True, union=True, error=True, time=True, fromUser=False, expected=None, batch=False, unpack=True, resumeValue=True, charsetType=None, firstChar=None, lastChar=None, dump=False, suppressOutput=None, expectingNone=False, safeCharEncode=True):
     """
-    Called each time sqlmap inject a SQL query on the SQL injection
+    Called each time gensql inject a SQL query on the SQL injection
     affected parameter.
     """
 
@@ -691,7 +691,7 @@ def getValue(expression, blind=True, union=True, error=True, time=True, fromUser
 
                     try:
                         value = _goUnion(forgeCaseExpression if expected == EXPECTED.BOOL else query, unpack, dump)
-                    except SqlmapConnectionException:
+                    except GensqlConnectionException:
                         if not fallback:
                             raise
 
@@ -781,7 +781,7 @@ def getValue(expression, blind=True, union=True, error=True, time=True, fromUser
         else:
             errMsg = "none of the injection types identified can be "
             errMsg += "leveraged to retrieve queries output"
-            raise SqlmapNotVulnerableException(errMsg)
+            raise GensqlNotVulnerableException(errMsg)
 
     finally:
         kb.resumeValues = True

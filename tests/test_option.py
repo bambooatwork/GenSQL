@@ -8,7 +8,7 @@ Option setup / normalization helpers in lib/core/option.py.
 
 These exercise the (mostly) pure config-massaging functions that parse, validate
 and normalize user-supplied option values into the canonical conf.*/kb.* shapes
-that the rest of sqlmap relies on - WITHOUT touching the network, the DBMS, the
+that the rest of gensql relies on - WITHOUT touching the network, the DBMS, the
 filesystem (beyond what bootstrap already set up) or any interactive prompt.
 
 option.py mutates the global conf/kb singletons aggressively, so every test that
@@ -40,13 +40,13 @@ from lib.core.settings import DEFAULT_USER_AGENT
 from lib.core.settings import IGNORE_CODE_WILDCARD
 from lib.core.settings import MAX_CONNECT_RETRIES
 from lib.core.settings import NONSQL_TECHNIQUES
-from lib.core.exception import SqlmapFilePathException
-from lib.core.exception import SqlmapGenericException
-from lib.core.exception import SqlmapMissingMandatoryOptionException
-from lib.core.exception import SqlmapSyntaxException
-from lib.core.exception import SqlmapSystemException
-from lib.core.exception import SqlmapUnsupportedDBMSException
-from lib.core.exception import SqlmapValueException
+from lib.core.exception import GensqlFilePathException
+from lib.core.exception import GensqlGenericException
+from lib.core.exception import GensqlMissingMandatoryOptionException
+from lib.core.exception import GensqlSyntaxException
+from lib.core.exception import GensqlSystemException
+from lib.core.exception import GensqlUnsupportedDBMSException
+from lib.core.exception import GensqlValueException
 from thirdparty.six.moves import urllib as _urllib
 
 import lib.core.option as option
@@ -154,7 +154,7 @@ class TestSetTechnique(unittest.TestCase):
     def test_invalid_letter_raises(self):
         with _preserve(conf, "technique"):
             conf.technique = "X"
-            self.assertRaises(SqlmapSyntaxException, option._setTechnique)
+            self.assertRaises(GensqlSyntaxException, option._setTechnique)
 
     def test_already_list_left_alone(self):
         # non-string (already-normalized) value is a no-op
@@ -205,7 +205,7 @@ class TestSetDBMS(_BackendGuard):
     def test_unsupported_raises(self):
         with _preserve(conf, "dbms"):
             conf.dbms = "totallynotadbms"
-            self.assertRaises(SqlmapUnsupportedDBMSException, option._setDBMS)
+            self.assertRaises(GensqlUnsupportedDBMSException, option._setDBMS)
 
 
 class TestSetOS(_BackendGuard):
@@ -224,7 +224,7 @@ class TestSetOS(_BackendGuard):
     def test_unsupported_os_raises(self):
         with _preserve(conf, "os"):
             conf.os = "plan9"
-            self.assertRaises(SqlmapUnsupportedDBMSException, option._setOS)
+            self.assertRaises(GensqlUnsupportedDBMSException, option._setOS)
 
 
 class TestSetDBMSAuthentication(unittest.TestCase):
@@ -418,7 +418,7 @@ class TestSetHTTPExtraHeaders(unittest.TestCase):
         with _preserve(conf, "headers", "httpHeaders", "requestFile", "encoding"):
             conf.httpHeaders = []
             conf.headers = "no-colon-here"
-            self.assertRaises(SqlmapSyntaxException, option._setHTTPExtraHeaders)
+            self.assertRaises(GensqlSyntaxException, option._setHTTPExtraHeaders)
 
     def test_no_headers_adds_cache_control(self):
         # with no explicit headers and no requestFile, a Cache-Control:no-cache is appended
@@ -570,7 +570,7 @@ class TestCleanupOptions(_BackendGuard):
             kb.randomPool = {}
             self._base()
             conf.ignoreCode = "abc"
-            self.assertRaises(SqlmapSyntaxException, option._cleanupOptions)
+            self.assertRaises(GensqlSyntaxException, option._cleanupOptions)
 
     def test_abort_code_list(self):
         with _preserve(conf, *self._KEYS), _preserve(kb, "explicitSettings", "randomPool", "dbmsFilter", "adjustTimeDelay"):
@@ -732,7 +732,7 @@ class TestBasicOptionValidation(_BackendGuard):
                     conf[name] = conf[other] = True
                     try:
                         option._basicOptionValidation()
-                    except SqlmapSyntaxException as ex:
+                    except GensqlSyntaxException as ex:
                         message = str(ex)
                         self.assertIn("--%s" % name, message)
                         self.assertIn("--%s" % other, message)
@@ -752,65 +752,65 @@ class TestBasicOptionValidation(_BackendGuard):
         with _preserve(conf, *self._KEYS):
             self._base()
             conf.level = 99
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_bad_risk_raises(self):
         with _preserve(conf, *self._KEYS):
             self._base()
             conf.risk = 9
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_textonly_nullconnection_incompatible(self):
         with _preserve(conf, *self._KEYS):
             self._base()
             conf.textOnly = True
             conf.nullConnection = True
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_direct_url_incompatible(self):
         with _preserve(conf, *self._KEYS):
             self._base()
             conf.direct = "mysql://u:p@h/db"
             conf.url = "http://x/?id=1"
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_empty_technique_raises(self):
         with _preserve(conf, *self._KEYS):
             self._base()
             conf.technique = []
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_bad_regexp_raises(self):
         with _preserve(conf, *self._KEYS):
             self._base()
             conf.regexp = "("
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_bad_dump_format_raises(self):
         with _preserve(conf, *self._KEYS):
             self._base()
             conf.dumpFormat = "BOGUS"
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_bad_tor_port_raises(self):
         with _preserve(conf, *self._KEYS):
             self._base()
             conf.torPort = 70000
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_uvalues_uchar_incompatible(self):
         with _preserve(conf, *self._KEYS):
             self._base()
             conf.uValues = "NULL,1"
             conf.uChar = "NULL"
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_tor_ignoreproxy_incompatible(self):
         with _preserve(conf, *self._KEYS):
             self._base()
             conf.tor = True
             conf.ignoreProxy = True
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
 
 class TestSetTamperingFunctions(_ImportSandboxMixin, unittest.TestCase):
@@ -854,7 +854,7 @@ class TestSetTamperingFunctions(_ImportSandboxMixin, unittest.TestCase):
         with _preserve(conf, "tamper"), _preserve(kb, "tamperFunctions"):
             kb.tamperFunctions = []
             conf.tamper = "definitely_not_a_tamper_script_xyz"
-            self.assertRaises(SqlmapFilePathException, option._setTamperingFunctions)
+            self.assertRaises(GensqlFilePathException, option._setTamperingFunctions)
 
 
 class TestSetPreprocessFunctions(_ImportSandboxMixin, unittest.TestCase):
@@ -897,14 +897,14 @@ class TestSetPreprocessFunctions(_ImportSandboxMixin, unittest.TestCase):
             kb.preprocessFunctions = []
             conf.debug = False
             conf.preprocess = self.bad
-            self.assertRaises(SqlmapGenericException, option._setPreprocessFunctions)
+            self.assertRaises(GensqlGenericException, option._setPreprocessFunctions)
 
     def test_missing_file_raises(self):
         with _preserve(conf, "preprocess", "debug"), _preserve(kb, "preprocessFunctions"):
             kb.preprocessFunctions = []
             conf.debug = False
             conf.preprocess = os.path.join(_SCRATCH, "nope.py")
-            self.assertRaises(SqlmapFilePathException, option._setPreprocessFunctions)
+            self.assertRaises(GensqlFilePathException, option._setPreprocessFunctions)
 
 
 class TestSetPostprocessFunctions(_ImportSandboxMixin, unittest.TestCase):
@@ -944,7 +944,7 @@ class TestSetPostprocessFunctions(_ImportSandboxMixin, unittest.TestCase):
         with _preserve(conf, "postprocess"), _preserve(kb, "postprocessFunctions"):
             kb.postprocessFunctions = []
             conf.postprocess = self.bad
-            self.assertRaises(SqlmapGenericException, option._setPostprocessFunctions)
+            self.assertRaises(GensqlGenericException, option._setPostprocessFunctions)
 
 
 class TestSetSafeVisit(unittest.TestCase):
@@ -985,7 +985,7 @@ class TestSetSafeVisit(unittest.TestCase):
             conf.safeUrl = "http://victim.example/k"
             conf.safeReqFile = None
             conf.safeFreq = 0
-            self.assertRaises(SqlmapSyntaxException, option._setSafeVisit)
+            self.assertRaises(GensqlSyntaxException, option._setSafeVisit)
 
     def test_safe_req_file_parsed(self):
         with _preserve(conf, *self._keys()), _preserve(kb, "safeReq"):
@@ -1004,7 +1004,7 @@ class TestSetSafeVisit(unittest.TestCase):
             conf.safePost = None
             conf.safeReqFile = self.badfile
             conf.safeFreq = 3
-            self.assertRaises(SqlmapSyntaxException, option._setSafeVisit)
+            self.assertRaises(GensqlSyntaxException, option._setSafeVisit)
 
 
 class TestCleanupOptionsExtra(unittest.TestCase):
@@ -1093,7 +1093,7 @@ class TestCleanupOptionsExtra(unittest.TestCase):
     def test_abort_code_invalid_raises(self):
         with self._ctx():
             conf.abortCode = "notanumber"
-            self.assertRaises(SqlmapSyntaxException, option._cleanupOptions)
+            self.assertRaises(GensqlSyntaxException, option._cleanupOptions)
 
     def test_user_spaces_stripped(self):
         with self._ctx():
@@ -1123,7 +1123,7 @@ class TestCleanupOptionsExtra(unittest.TestCase):
     def test_unknown_encoding_raises(self):
         with self._ctx():
             conf.encoding = "definitely-not-an-encoding"
-            self.assertRaises(SqlmapValueException, option._cleanupOptions)
+            self.assertRaises(GensqlValueException, option._cleanupOptions)
 
 
 class TestBasicOptionValidationExtra(unittest.TestCase):
@@ -1180,92 +1180,92 @@ class TestBasicOptionValidationExtra(unittest.TestCase):
     def test_bad_limit_start_raises(self):
         with self._ctx():
             conf.limitStart = -1
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_bad_limit_stop_raises(self):
         with self._ctx():
             conf.limitStop = 0
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_first_char_gt_last_char_raises(self):
         with self._ctx():
             conf.firstChar = 5
             conf.lastChar = 2
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_base64_tamper_incompatible(self):
         with self._ctx():
             conf.base64Parameter = "id"
             conf.tamper = "space2comment"
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_direct_dbms_incompatible(self):
         with self._ctx():
             conf.direct = "mysql://u:p@h/db"
             conf.dbms = "MySQL"
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_titles_nullconnection_incompatible(self):
         with self._ctx():
             conf.titles = True
             conf.nullConnection = True
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_dump_search_incompatible(self):
         with self._ctx():
             conf.dumpTable = True
             conf.search = True
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_string_notstring_incompatible(self):
         with self._ctx():
             conf.string = "ok"
             conf.notString = "bad"
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_chunked_requires_post(self):
         with self._ctx():
             conf.chunked = True
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_cookie_del_single_char(self):
         with self._ctx():
             conf.cookieDel = ";;"
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_dbms_cred_format(self):
         with self._ctx():
             conf.dbmsCred = "rootnopassword"
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_mobile_agent_incompatible(self):
         with self._ctx():
             conf.mobile = True
             conf.agent = "UA/1.0"
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_proxy_ignoreproxy_incompatible(self):
         with self._ctx():
             conf.proxy = "http://127.0.0.1:8080"
             conf.ignoreProxy = True
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_csrf_url_requires_token(self):
         with self._ctx():
             conf.csrfUrl = "http://x/token"
             conf.csrfToken = None
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_csrf_token_threads_incompatible(self):
         with self._ctx():
             conf.csrfToken = "tok"
             conf.threads = 4
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_time_sec_must_be_positive(self):
         with self._ctx():
             conf.timeSec = 0
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_forms_requires_target(self):
         with self._ctx():
@@ -1273,43 +1273,43 @@ class TestBasicOptionValidationExtra(unittest.TestCase):
             conf.url = None
             conf.googleDork = None
             conf.bulkFile = None
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_safe_post_requires_safe_url(self):
         with self._ctx():
             conf.safePost = "x=1"
             conf.safeUrl = None
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_proxy_freq_requires_proxy_file(self):
         with self._ctx():
             conf.proxyFreq = 5
             conf.proxyFile = None
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_check_tor_requires_tor_or_proxy(self):
         with self._ctx():
             conf.checkTor = True
             conf.tor = False
             conf.proxy = None
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_second_url_req_incompatible(self):
         with self._ctx():
             conf.secondUrl = "http://x/2"
             conf.secondReq = "/path/req.txt"
-            self.assertRaises(SqlmapSyntaxException, option._basicOptionValidation)
+            self.assertRaises(GensqlSyntaxException, option._basicOptionValidation)
 
     def test_alert_unsafe_requires_env(self):
-        # _basicOptionValidation raises SqlmapSystemException for --alert without env
+        # _basicOptionValidation raises GensqlSystemException for --alert without env
         with self._ctx():
-            saved = os.environ.pop("SQLMAP_UNSAFE_ALERT", None)
+            saved = os.environ.pop("GENSQL_UNSAFE_ALERT", None)
             try:
                 conf.alert = "echo hi"
-                self.assertRaises(SqlmapSystemException, option._basicOptionValidation)
+                self.assertRaises(GensqlSystemException, option._basicOptionValidation)
             finally:
                 if saved is not None:
-                    os.environ["SQLMAP_UNSAFE_ALERT"] = saved
+                    os.environ["GENSQL_UNSAFE_ALERT"] = saved
 
 
 class TestNormalizeOptionsExtra(unittest.TestCase):
@@ -1428,7 +1428,7 @@ class TestOptionSetWriteFile(unittest.TestCase):
     def test_raises_on_missing_local_file(self):
         conf.fileWrite = "/no/such/local_file_xyz"
         conf.fileDest = "/var/www/x"
-        with self.assertRaises(SqlmapFilePathException):
+        with self.assertRaises(GensqlFilePathException):
             option._setWriteFile()
 
     def test_raises_on_missing_dest(self):
@@ -1437,7 +1437,7 @@ class TestOptionSetWriteFile(unittest.TestCase):
         try:
             conf.fileWrite = path
             conf.fileDest = None
-            with self.assertRaises(SqlmapMissingMandatoryOptionException):
+            with self.assertRaises(GensqlMissingMandatoryOptionException):
                 option._setWriteFile()
         finally:
             os.unlink(path)
@@ -1534,7 +1534,7 @@ class TestOptionSetHTTPAuthentication(unittest.TestCase):
         conf.authType = "ntlm"
         conf.authCred = "nobackslash:pass"
         conf.authFile = None
-        with self.assertRaises(SqlmapSyntaxException):
+        with self.assertRaises(GensqlSyntaxException):
             option._setHTTPAuthentication()
 
     def test_bearer_appends_authorization_header(self):
@@ -1549,21 +1549,21 @@ class TestOptionSetHTTPAuthentication(unittest.TestCase):
         conf.authType = "wrongtype"
         conf.authCred = "a:b"
         conf.authFile = None
-        with self.assertRaises(SqlmapSyntaxException):
+        with self.assertRaises(GensqlSyntaxException):
             option._setHTTPAuthentication()
 
     def test_type_without_credentials_raises(self):
         conf.authType = "basic"
         conf.authCred = None
         conf.authFile = None
-        with self.assertRaises(SqlmapSyntaxException):
+        with self.assertRaises(GensqlSyntaxException):
             option._setHTTPAuthentication()
 
     def test_credentials_without_type_raises(self):
         conf.authType = None
         conf.authCred = "a:b"
         conf.authFile = None
-        with self.assertRaises(SqlmapSyntaxException):
+        with self.assertRaises(GensqlSyntaxException):
             option._setHTTPAuthentication()
 
     def test_authfile_without_type_defaults_to_pki(self):
@@ -1577,7 +1577,7 @@ class TestOptionSetHTTPAuthentication(unittest.TestCase):
         conf.authType = "pki"
         conf.authCred = "x"
         conf.authFile = None
-        with self.assertRaises(SqlmapSyntaxException):
+        with self.assertRaises(GensqlSyntaxException):
             option._setHTTPAuthentication()
 
 

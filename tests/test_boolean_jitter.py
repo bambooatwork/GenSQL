@@ -23,7 +23,7 @@ Two tiers (mirrors tests/test_jitter_stress.py):
   * TestBooleanJitterRegression - ALWAYS runs. Deterministic, non-flaky guards: clean extraction is
                                   perfect, benign dynamic content never corrupts, and a transient
                                   unexpected-code response landing on a validation request is ridden out.
-  * TestBooleanJitterSweep      - OPT-IN (SQLMAP_JITTER_STRESS=1). The creative failure-surface sweep
+  * TestBooleanJitterSweep      - OPT-IN (GENSQL_JITTER_STRESS=1). The creative failure-surface sweep
                                   (IID + bursty), informational + loose bounds, kept out of normal CI.
 """
 
@@ -59,7 +59,7 @@ _FOOT = "</div><footer>(c) Acme Corp - all rights reserved - support@acme.exampl
 _TRUE_BODY = _BOILER + "welcome %s, dashboard: orders profile settings billing (12 items)" % _STRING + _FOOT
 _FALSE_BODY = _BOILER + "invalid credentials, no such record found, please retry" + _FOOT
 _INTERSTITIAL = "<html><body>Just a moment... checking your browser before access (DDoS protection)</body></html>"
-_STRESS = os.environ.get("SQLMAP_JITTER_STRESS")
+_STRESS = os.environ.get("GENSQL_JITTER_STRESS")
 
 
 class _Headers(object):
@@ -263,7 +263,7 @@ class TestBooleanJitterRegression(_BooleanJitterBase):
         self.assertEqual(self._extract(respond), _SECRET)
 
 
-@unittest.skipUnless(_STRESS, "creative boolean-jitter sweep is opt-in (set SQLMAP_JITTER_STRESS=1)")
+@unittest.skipUnless(_STRESS, "creative boolean-jitter sweep is opt-in (set GENSQL_JITTER_STRESS=1)")
 class TestBooleanJitterSweep(_BooleanJitterBase):
     """Opt-in creative failure-surface map (IID + bursty). Informational; asserts only the clean case."""
 

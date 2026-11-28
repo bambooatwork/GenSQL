@@ -33,8 +33,8 @@ from lib.core.data import kb
 from lib.core.data import logger
 from lib.core.datatype import OrderedSet
 from lib.core.enums import MKSTEMP_PREFIX
-from lib.core.exception import SqlmapConnectionException
-from lib.core.exception import SqlmapSyntaxException
+from lib.core.exception import GensqlConnectionException
+from lib.core.exception import GensqlSyntaxException
 from lib.core.settings import CRAWL_EXCLUDE_EXTENSIONS
 from lib.core.settings import JAVASCRIPT_ENDPOINT_REGEX
 from lib.core.settings import MAX_JAVASCRIPT_ENDPOINTS
@@ -119,7 +119,7 @@ def _mineJavaScript(content, base):
         if (extractRegexResult(r"\A[^?#]+\.(?P<result>\w+)([?#]|\Z)", url) or "").lower() in CRAWL_EXCLUDE_EXTENSIONS:
             continue
         # only a real query parameter makes a URL a directly testable target; a path with a (substituted)
-        # dynamic segment is crawled, not marked, because sqlmap's URI injection needs the '*' marker at the
+        # dynamic segment is crawled, not marked, because gensql's URI injection needs the '*' marker at the
         # right segment (a middle template like /user/1/x would otherwise be mis-tested at its end)
         isTarget = re.search(r"\?.*\b\w+=", url) is not None
         if url not in seen:
@@ -208,11 +208,11 @@ def crawl(target, post=None, cookie=None):
                 try:
                     if current:
                         content = Request.getPage(url=current, post=post, cookie=None, crawling=True, raise404=False)[0]
-                except SqlmapConnectionException as ex:
+                except GensqlConnectionException as ex:
                     errMsg = "connection exception detected ('%s'). skipping " % getSafeExString(ex)
                     errMsg += "URL '%s'" % current
                     logger.critical(errMsg)
-                except SqlmapSyntaxException:
+                except GensqlSyntaxException:
                     errMsg = "invalid URL detected. skipping '%s'" % current
                     logger.critical(errMsg)
                 except _http_client.InvalidURL as ex:
@@ -242,7 +242,7 @@ def crawl(target, post=None, cookie=None):
                                 redirected = threadData.lastRedirectURL[1] if (threadData.lastRedirectURL and threadData.lastRedirectURL[0] == threadData.lastRequestUID) else None
                                 if isinstance(mapContent, six.text_type) and (redirected is None or _inScope(redirected, target)):
                                     consume(_sourceMapEndpoints(mapContent, current))
-                    except (ValueError, SqlmapConnectionException):
+                    except (ValueError, GensqlConnectionException):
                         pass
                 elif isinstance(content, six.text_type) and content[:64].lstrip()[:1] in ("{", "["):
                     try:                                    # a JSON API response: mine embedded resource links (REST/HATEOAS, pagination)
@@ -416,7 +416,7 @@ def crawl(target, post=None, cookie=None):
         if kb.checkSitemap and _inScope(url, target):
             try:                                                  # into the same shared budget/visited as the robots sitemaps
                 parseSitemap(url, retVal=sitemapItems, visited=sitemapVisited, urlFilter=lambda _: _inScope(_, target))
-            except SqlmapConnectionException as ex:
+            except GensqlConnectionException as ex:
                 if "page not found" in getSafeExString(ex):
                     logger.warning("'sitemap.xml' not found")
             except:

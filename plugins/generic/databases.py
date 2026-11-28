@@ -43,9 +43,9 @@ from lib.core.enums import DBMS
 from lib.core.enums import EXPECTED
 from lib.core.enums import FORK
 from lib.core.enums import PAYLOAD
-from lib.core.exception import SqlmapMissingMandatoryOptionException
-from lib.core.exception import SqlmapNoneDataException
-from lib.core.exception import SqlmapUserQuitException
+from lib.core.exception import GensqlMissingMandatoryOptionException
+from lib.core.exception import GensqlNoneDataException
+from lib.core.exception import GensqlUserQuitException
 from lib.core.settings import BINARY_FIELDS_TYPE_KEYWORDS
 from lib.core.settings import CURRENT_DB
 from lib.core.settings import METADB_SUFFIX
@@ -203,7 +203,7 @@ class Databases(object):
                 kb.data.cachedDbs = [kb.data.currentDb]
             else:
                 errMsg = "unable to retrieve the database names"
-                raise SqlmapNoneDataException(errMsg)
+                raise GensqlNoneDataException(errMsg)
         else:
             kb.data.cachedDbs.sort()
 
@@ -231,7 +231,7 @@ class Databases(object):
             elif Backend.getIdentifiedDbms() in (DBMS.ACCESS,):
                 try:
                     tables = self.getTables(False)
-                except SqlmapNoneDataException:
+                except GensqlNoneDataException:
                     tables = None
 
                 if not tables:
@@ -282,7 +282,7 @@ class Databases(object):
             if choice == 'N':
                 return
             elif choice == 'Q':
-                raise SqlmapUserQuitException
+                raise GensqlUserQuitException
             else:
                 return tableExists(paths.COMMON_TABLES)
 
@@ -475,7 +475,7 @@ class Databases(object):
                 logger.error(errMsg)
                 return self.getTables(bruteForce=True)
             elif not conf.search:
-                raise SqlmapNoneDataException(errMsg)
+                raise GensqlNoneDataException(errMsg)
         else:
             for db, tables in kb.data.cachedTables.items():
                 kb.data.cachedTables[db] = sorted(tables) if tables else tables
@@ -501,7 +501,7 @@ class Databases(object):
             if not conf.db:
                 errMsg = "unable to retrieve the current "
                 errMsg += "database name"
-                raise SqlmapNoneDataException(errMsg)
+                raise GensqlNoneDataException(errMsg)
 
         elif conf.db is not None:
             if Backend.getIdentifiedDbms() in UPPER_CASE_DBMSES:
@@ -510,7 +510,7 @@ class Databases(object):
             if ',' in conf.db:
                 errMsg = "only one database name is allowed when enumerating "
                 errMsg += "the tables' columns"
-                raise SqlmapMissingMandatoryOptionException(errMsg)
+                raise GensqlMissingMandatoryOptionException(errMsg)
 
         conf.db = safeSQLIdentificatorNaming(conf.db)
 
@@ -552,7 +552,7 @@ class Databases(object):
                 errMsg = "unable to retrieve the tables"
                 if METADB_SUFFIX not in conf.db:
                     errMsg += " in database '%s'" % unsafeSQLIdentificatorNaming(conf.db)
-                raise SqlmapNoneDataException(errMsg)
+                raise GensqlNoneDataException(errMsg)
             else:
                 return kb.data.cachedColumns
 
@@ -612,7 +612,7 @@ class Databases(object):
                 else:
                     return None
             elif kb.choices.columnExists == 'Q':
-                raise SqlmapUserQuitException
+                raise GensqlUserQuitException
             else:
                 return columnExists(paths.COMMON_COLUMNS)
 
@@ -1146,7 +1146,7 @@ class Databases(object):
                 return kb.data.cachedStatements
             elif not isNumPosStrValue(count):
                 errMsg = "unable to retrieve the number of statements"
-                raise SqlmapNoneDataException(errMsg)
+                raise GensqlNoneDataException(errMsg)
 
             plusOne = Backend.getIdentifiedDbms() in PLUS_ONE_DBMSES
             indexRange = getLimitRange(count, plusOne=plusOne)
@@ -1218,7 +1218,7 @@ class Databases(object):
                 return kb.data.cachedProcedures
             elif not isNumPosStrValue(count):
                 errMsg = "unable to retrieve the number of stored procedures"
-                raise SqlmapNoneDataException(errMsg)
+                raise GensqlNoneDataException(errMsg)
 
             # every <procedures> blind query uses 0-based paging (MySQL "LIMIT %d,1", PostgreSQL/MSSQL/Oracle
             # "OFFSET %d"), so the index range stays 0-based here regardless of PLUS_ONE_DBMSES (unlike

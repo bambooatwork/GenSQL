@@ -153,7 +153,7 @@ def wrap_module(module):
     only work on modules that import socket directly into the namespace;
     most of the Python Standard Library falls into this category.
 
-    sqlmap: Keep the historical guarded socket wrapper so non-INET/non-stream
+    gensql: Keep the historical guarded socket wrapper so non-INET/non-stream
     sockets are not proxied, and keep the create_connection() patch for
     SOCKS5/HTTP proxies to avoid local DNS leakage.
     """
@@ -215,7 +215,7 @@ def create_connection(dest_pair,
     if proxy_addr and proxy_addr.startswith("["):
         proxy_addr = proxy_addr.strip("[]")
 
-    # sqlmap: when this function is installed as socket.create_connection(),
+    # gensql: when this function is installed as socket.create_connection(),
     # callers do not pass explicit proxy_* arguments; use the default proxy.
     use_default_proxy = proxy_type is None and socksocket.default_proxy
     if use_default_proxy:

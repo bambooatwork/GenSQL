@@ -1,13 +1,13 @@
-# sqlmap architecture
+# gensql architecture
 
-A contributor-oriented map of how sqlmap is put together: the major components,
+A contributor-oriented map of how gensql is put together: the major components,
 how a run flows through them, and where to start looking for a given concern.
 
 > This is a map, not a spec. It describes the durable structure and data flow; for
 > exact signatures, option names, and enumerable lists (tampers, DBMSes, options),
 > the source is authoritative. **When this document disagrees with the code, the code wins.**
 
-sqlmap runs on both Python 2.7 and 3.x; sources are kept pure-ASCII unless a literal
+gensql runs on both Python 2.7 and 3.x; sources are kept pure-ASCII unless a literal
 non-ASCII byte is unavoidable. Compatibility shims live in `lib/core/compat.py` and
 `thirdparty/six`.
 
@@ -17,10 +17,10 @@ non-ASCII byte is unavoidable. Compatibility shims live in `lib/core/compat.py` 
 
 | Entry | File | Purpose |
 |-------|------|---------|
-| CLI | `sqlmap.py` -> `main()` | the scanner. Applies runtime patches, parses options, runs a scan. |
-| REST API | `sqlmapapi.py` | `-s` server / `-c` client wrappers around `lib/utils/api.py`. |
+| CLI | `gensql_core.py` -> `main()` | the scanner. Applies runtime patches, parses options, runs a scan. |
+| REST API | `gensql_api.py` | `-s` server / `-c` client wrappers around `lib/utils/api.py`. |
 
-`main()` (sqlmap.py) does, in order: `dirtyPatches()` (monkey-patches stdlib for
+`main()` (gensql_core.py) does, in order: `dirtyPatches()` (monkey-patches stdlib for
 quirks/security - see below), `setPaths()`, `init()` (option parsing + environment
 setup), then dispatches to `start()` for a normal scan, or to the self-tests
 (`--smoke` / `--vuln-test` / `--api-test`) in `lib/core/testing.py`.
@@ -96,7 +96,7 @@ For each target:
 
 If nothing is injectable, the dead-end advisory (level/risk, technique, `--text-only`,
 `--tamper` - definitive when `kb.identifiedWafs` is set) is raised as
-`SqlmapNotVulnerableException`.
+`GensqlNotVulnerableException`.
 
 ---
 
@@ -191,11 +191,11 @@ coupling), which is why they compose freely.
 
 ## 10. REST API and JSON report
 
-`lib/utils/api.py` runs a Bottle server (`sqlmapapi.py -s`) that drives sqlmap scans as
+`lib/utils/api.py` runs a Bottle server (`gensql_api.py -s`) that drives gensql scans as
 subprocesses and exposes them over HTTP. Key pieces: `DataStore`/`Task` (task registry),
 an IPC SQLite `Database` (the subprocess writes results/logs/errors back through
 `StdDbOut`), and the route handlers (`/task/*`, `/option/*`, `/scan/*`, `/version`, ...).
-The contract is documented in `sqlmapapi.yaml` (OpenAPI) and `REST-API.md`.
+The contract is documented in `gensql_api.yaml` (OpenAPI) and `REST-API.md`.
 
 `--report-json` reuses the *same* assembly code (`_assembleData` / `_sanitizeScanData`)
 that the `/scan/<id>/data` endpoint uses, so the CLI report and the API result can't
@@ -232,6 +232,6 @@ Two complementary layers:
 | enumeration behavior | `plugins/generic/*.py` |
 | dump/output format | `lib/core/dump.py` |
 | a WAF-bypass transform | add a file under `tamper/` |
-| the REST API surface | `lib/utils/api.py` (+ keep `sqlmapapi.yaml` in sync) |
+| the REST API surface | `lib/utils/api.py` (+ keep `gensql_api.yaml` in sync) |
 | session/resume behavior | `lib/utils/hashdb.py` + `hashDB*` in `lib/core/common.py` |
 | a stdlib monkey-patch / security shim | `lib/core/patch.py` |

@@ -22,12 +22,12 @@ def headersParser(headers):
 
     if not kb.headerPaths:
         kb.headerPaths = {
-            "microsoftsharepointteamservices": os.path.join(paths.SQLMAP_XML_BANNER_PATH, "sharepoint.xml"),
-            "server": os.path.join(paths.SQLMAP_XML_BANNER_PATH, "server.xml"),
-            "servlet-engine": os.path.join(paths.SQLMAP_XML_BANNER_PATH, "servlet-engine.xml"),
-            "set-cookie": os.path.join(paths.SQLMAP_XML_BANNER_PATH, "set-cookie.xml"),
-            "x-aspnet-version": os.path.join(paths.SQLMAP_XML_BANNER_PATH, "x-aspnet-version.xml"),
-            "x-powered-by": os.path.join(paths.SQLMAP_XML_BANNER_PATH, "x-powered-by.xml"),
+            "microsoftsharepointteamservices": os.path.join(paths.GENSQL_XML_BANNER_PATH, "sharepoint.xml"),
+            "server": os.path.join(paths.GENSQL_XML_BANNER_PATH, "server.xml"),
+            "servlet-engine": os.path.join(paths.GENSQL_XML_BANNER_PATH, "servlet-engine.xml"),
+            "set-cookie": os.path.join(paths.GENSQL_XML_BANNER_PATH, "set-cookie.xml"),
+            "x-aspnet-version": os.path.join(paths.GENSQL_XML_BANNER_PATH, "x-aspnet-version.xml"),
+            "x-powered-by": os.path.join(paths.GENSQL_XML_BANNER_PATH, "x-powered-by.xml"),
         }
 
     for header, xmlfile in kb.headerPaths.items():

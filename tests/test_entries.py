@@ -232,8 +232,8 @@ class TestEntries(_SearchEnumBase):
         conf.db = "a,b"
         conf.tbl = "users"
         conf.col = None
-        from lib.core.exception import SqlmapMissingMandatoryOptionException
-        self.assertRaises(SqlmapMissingMandatoryOptionException, e.dumpTable)
+        from lib.core.exception import GensqlMissingMandatoryOptionException
+        self.assertRaises(GensqlMissingMandatoryOptionException, e.dumpTable)
 
     def test_dump_table_get_tables_when_no_tbl(self):
         e = _TestEntriesSE()

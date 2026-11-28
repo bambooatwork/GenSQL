@@ -8,7 +8,7 @@ See the file 'LICENSE' for copying permission
 from lib.core.datatype import AttribDict
 from lib.core.log import LOGGER
 
-# sqlmap paths
+# gensql paths
 paths = AttribDict()
 
 # object to store original command line options

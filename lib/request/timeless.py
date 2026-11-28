@@ -651,7 +651,7 @@ def getHeavyVector(dbms=None):
 # [COST] the calibrator dials UP from a small default until the response-order signal is reliable. That
 # self-tunes to the lightest payload that works - fast, and never allocates a huge blob.
 # [COST] is replaced with a row count; each primitive is a scalar sub-select doing ~[COST] units of
-# bounded work. Grouped by dialect and keyed on sqlmap's canonical DBMS names (DBMS.* enum) so a fork
+# bounded work. Grouped by dialect and keyed on gensql's canonical DBMS names (DBMS.* enum) so a fork
 # (MariaDB->MySQL, CockroachDB->PostgreSQL, ...) resolves via its base DBMS, and there is no string drift.
 # A DBMS absent here (or whose primitive is wrong on a given target) simply fails calibration and the scan
 # falls back to classic time-based - the light-heavy is always safety-gated, never applied blind.
@@ -906,7 +906,7 @@ def tuneHeavy(conn, dbms=None, trials=50, threshold=0.97, timeout=30, progress=N
 
 
 def _forgeRequest(inferenceExpr, authority, vector=None):
-    """Forge the full HTTP request sqlmap would send for a payload carrying `inferenceExpr` at the
+    """Forge the full HTTP request gensql would send for a payload carrying `inferenceExpr` at the
     INFERENCE_MARKER slot of `vector` (default: the current technique's vector), but capture it
     (buildOnly) instead of sending - ready to coalesce. Late placeholders ([RANDNUM]/[SLEEPTIME]/...)
     are filled by agent.payload just like a normal request."""

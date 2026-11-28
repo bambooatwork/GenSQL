@@ -16,7 +16,7 @@ Two concerns:
   2. Atom-level SQL coverage - every SQL-bearing template in data/xml/queries.xml
      and data/xml/payloads.xml, across ALL back-end DBMSes, must lint structurally
      clean. This is a coverage gate over the *building blocks* of every query
-     sqlmap emits. The composed/runtime layer (agent.py wrapping these atoms into
+     gensql emits. The composed/runtime layer (agent.py wrapping these atoms into
      wire payloads) is exercised faithfully by the separate payload-lint walk; a
      0-flag result here means the catalog itself is sound in all 30 dialects.
 
@@ -117,7 +117,7 @@ _SKIP_TAGS = ("limitregexp", "comment")
 
 
 def _materialize(s):
-    """Substitute sqlmap's template markers with structurally-neutral values so a
+    """Substitute gensql's template markers with structurally-neutral values so a
     catalog template becomes lintable SQL (mirrors what agent.py fills in)."""
     s = s.replace("[QUERY]", "SELECT 1").replace("[UNION]", "UNION SELECT NULL")
     s = s.replace("[INFERENCE]", "1=1")

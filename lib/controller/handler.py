@@ -14,7 +14,7 @@ from lib.core.data import logger
 from lib.core.dicts import DBMS_DICT
 from lib.core.enums import DBMS
 from lib.core.dicts import DBWIRE_MODULES
-from lib.core.exception import SqlmapConnectionException
+from lib.core.exception import GensqlConnectionException
 from lib.utils.dbwire import Connector as DbwireConnector
 from lib.core.settings import ACCESS_ALIASES
 from lib.core.settings import ALTIBASE_ALIASES
@@ -180,7 +180,7 @@ def setHandler():
                     else:
                         msg = "support for direct connection to '%s' is not available. " % dbms
                         msg += "Please rerun with '--dependencies'"
-                        raise SqlmapConnectionException(msg)
+                        raise GensqlConnectionException(msg)
                 except:
                     if exception:
                         singleTimeWarnMessage(getSafeExString(exception))

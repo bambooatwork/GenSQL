@@ -11,13 +11,13 @@ from lib.core.data import logger
 from lib.core.decorators import stackedmethod
 from lib.core.enums import PLACE
 from lib.request import inject
-from lib.core.exception import SqlmapUnsupportedFeatureException
+from lib.core.exception import GensqlUnsupportedFeatureException
 from plugins.generic.filesystem import Filesystem as GenericFilesystem
 
 class Filesystem(GenericFilesystem):
     def readFile(self, remoteFile):
         errMsg = "on HSQLDB it is not possible to read files"
-        raise SqlmapUnsupportedFeatureException(errMsg)
+        raise GensqlUnsupportedFeatureException(errMsg)
 
     @stackedmethod
     def stackedWriteFile(self, localFile, remoteFile, fileType=None, forceCheck=False):

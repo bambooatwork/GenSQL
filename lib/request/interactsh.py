@@ -20,7 +20,7 @@ from lib.core.settings import OOB_INTERACTSH_SERVERS
 from lib.core.settings import OOB_NONCE_LENGTH
 
 # The interactsh client needs RSA-OAEP(SHA-256) + AES-256-CTR. pycryptodome is an
-# optional dependency (sqlmap already uses it opportunistically in lib/utils/hash.py);
+# optional dependency (gensql already uses it opportunistically in lib/utils/hash.py);
 # without it the OOB tier is simply skipped rather than erroring.
 try:
     from Crypto.Cipher import AES
@@ -41,7 +41,7 @@ class Interactsh(object):
     self-hosted) interactsh server, hands out unique callback URLs, and polls for
     the DNS/HTTP interactions they trigger. Interactions are RSA/AES encrypted on
     the wire and decrypted locally, so the server operator never sees their content.
-    All HTTP goes through sqlmap's own request stack (proxy/timeout honoured)."""
+    All HTTP goes through gensql's own request stack (proxy/timeout honoured)."""
 
     def __init__(self, server=None, token=None):
         self.server = None
@@ -71,9 +71,9 @@ class Interactsh(object):
 
     def _request(self, url, post=None):
         """Direct request to the interactsh server (a fixed service, never the target).
-        Self-contained on urllib so it works regardless of sqlmap's request-stack init
+        Self-contained on urllib so it works regardless of gensql's request-stack init
         order (it is also called during option setup, before getPage is usable); honours
-        --proxy and tolerates self-signed certs like the rest of sqlmap. Returns the
+        --proxy and tolerates self-signed certs like the rest of gensql. Returns the
         response body text on success, otherwise None."""
         try:
             import ssl
@@ -90,7 +90,7 @@ class Interactsh(object):
             try:
                 # Verify TLS for the (public, valid-cert) interaction server by default;
                 # only skip verification when the user has globally opted out (--force-ssl-verify
-                # off / verifyCert False), matching sqlmap's own TLS posture.
+                # off / verifyCert False), matching gensql's own TLS posture.
                 context = ssl.create_default_context()
                 if conf.get("verifyCert") is False:
                     context.check_hostname = False

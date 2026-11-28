@@ -257,7 +257,7 @@ def _replaceSegment(place, parameter, value):
 
 def _send(place, parameter, value):
     """Issue a single HTTP request with the target parameter set to `value`.
-    Temporarily mutates conf.parameters so sqlmap's normal request machinery
+    Temporarily mutates conf.parameters so gensql's normal request machinery
     (URL construction, cookies, headers, encodings) is fully preserved."""
 
     if conf.delay:
@@ -662,7 +662,7 @@ def sstiScan():
     found = []
 
     for place in (_ for _ in SSTI_PLACES if _ in conf.paramDict):
-        # mirror sqlmap's SQL place level-gating: Cookie parameters are only tested at --level >= 2
+        # mirror gensql's SQL place level-gating: Cookie parameters are only tested at --level >= 2
         if place == PLACE.COOKIE and conf.level < 2:
             continue
         for parameter in list(conf.paramDict[place].keys()):

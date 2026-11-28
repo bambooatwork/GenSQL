@@ -9,7 +9,7 @@ cracker (-? / --passwords). These are pure functions; correctness here is what
 makes a cracked password actually match the target hash.
 
 The generic hashes are cross-checked against the stdlib hashlib (an INDEPENDENT
-oracle, not just a regression against sqlmap's own output). The DBMS-specific
+oracle, not just a regression against gensql's own output). The DBMS-specific
 algorithms (MySQL/MSSQL/Oracle/Postgres) are pinned to known vectors, and
 hashRecognition's classification is exercised as a table.
 """
@@ -28,7 +28,7 @@ from lib.core.enums import HASH
 
 
 class TestGenericVsHashlib(unittest.TestCase):
-    """Independent oracle: sqlmap's generic hashes must equal stdlib hashlib."""
+    """Independent oracle: gensql's generic hashes must equal stdlib hashlib."""
 
     PW = "testpass"
 

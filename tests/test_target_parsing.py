@@ -44,8 +44,8 @@ from lib.core.enums import HASHDB_KEYS
 from lib.core.enums import HTTP_HEADER
 from lib.core.enums import HTTPMETHOD
 from lib.core.enums import PLACE
-from lib.core.exception import SqlmapGenericException
-from lib.core.exception import SqlmapNoneDataException
+from lib.core.exception import GensqlGenericException
+from lib.core.exception import GensqlNoneDataException
 from lib.core.settings import CUSTOM_INJECTION_MARK_CHAR
 from lib.core.settings import RESTORE_MERGED_OPTIONS
 from lib.core.settings import UNENCODED_ORIGINAL_VALUE
@@ -64,7 +64,7 @@ from lib.core.target import _setRequestParams
 from lib.core.target import _setResultsFile
 from lib.core.target import initTargetEnv
 
-SCRATCH = tempfile.mkdtemp(prefix="sqlmap-tests-")   # per-run temp dir (portable; replaces a stale hardcoded path)
+SCRATCH = tempfile.mkdtemp(prefix="gensql-tests-")   # per-run temp dir (portable; replaces a stale hardcoded path)
 atexit.register(lambda: shutil.rmtree(SCRATCH, ignore_errors=True))
 
 # conf/kb keys that the tests below mutate; saved in setUp, restored in tearDown so
@@ -82,7 +82,7 @@ _KB_KEYS = (
     "resumeValues", "aliasName", "errorChunkLength", "xpCmdshellAvailable",
     "chars", "originalUrls", "postUrlEncode", "postSpaceToPlus",
 )
-_PATH_KEYS = ("SQLMAP_OUTPUT_PATH", "SQLMAP_DUMP_PATH", "SQLMAP_FILES_PATH")
+_PATH_KEYS = ("GENSQL_OUTPUT_PATH", "GENSQL_DUMP_PATH", "GENSQL_FILES_PATH")
 
 
 class _TargetTestBase(unittest.TestCase):
@@ -125,9 +125,9 @@ class _TargetTestBase(unittest.TestCase):
         d = os.path.join(SCRATCH, name)
         shutil.rmtree(d, ignore_errors=True)
         self._tmpdirs.append(d)
-        paths.SQLMAP_OUTPUT_PATH = d
-        paths.SQLMAP_DUMP_PATH = os.path.join(d, "%s", "dump")
-        paths.SQLMAP_FILES_PATH = os.path.join(d, "%s", "files")
+        paths.GENSQL_OUTPUT_PATH = d
+        paths.GENSQL_DUMP_PATH = os.path.join(d, "%s", "dump")
+        paths.GENSQL_FILES_PATH = os.path.join(d, "%s", "files")
         return d
 
     def _new_hashdb(self):
@@ -316,7 +316,7 @@ class TestSetRequestParams(_TargetTestBase):
 
     def test_no_parameters_raises(self):
         self._fresh()
-        with self.assertRaises(SqlmapGenericException):
+        with self.assertRaises(GensqlGenericException):
             _setRequestParams()
 
     def test_empty_post_body_defaults_to_empty_string(self):
@@ -351,7 +351,7 @@ class TestResumeDBMS(_TargetTestBase):
         self._new_hashdb()
         conf.dbms = None
         conf.offline = True
-        with self.assertRaises(SqlmapNoneDataException):
+        with self.assertRaises(GensqlNoneDataException):
             _resumeDBMS()
 
 

@@ -20,7 +20,7 @@ from lib.core.enums import CHARSET_TYPE
 from lib.core.enums import DBMS
 from lib.core.enums import EXPECTED
 from lib.core.enums import PAYLOAD
-from lib.core.exception import SqlmapNoneDataException
+from lib.core.exception import GensqlNoneDataException
 from lib.core.settings import CURRENT_USER
 from lib.request import inject
 from plugins.generic.enumeration import Enumeration as GenericEnumeration
@@ -156,7 +156,7 @@ class Enumeration(GenericEnumeration):
         if not kb.data.cachedUsersRoles:
             errMsg = "unable to retrieve the roles "
             errMsg += "for the database users"
-            raise SqlmapNoneDataException(errMsg)
+            raise GensqlNoneDataException(errMsg)
 
         for user, privileges in kb.data.cachedUsersRoles.items():
             if isAdminFromPrivileges(privileges):

@@ -23,7 +23,7 @@ from lib.core.data import logger
 from lib.core.dicts import SQL_STATEMENTS
 from lib.core.enums import AUTOCOMPLETE_TYPE
 from lib.core.enums import DBMS
-from lib.core.exception import SqlmapNoneDataException
+from lib.core.exception import GensqlNoneDataException
 from lib.core.settings import METADB_SUFFIX
 from lib.core.settings import NULL
 from lib.core.settings import PARAMETER_SPLITTING_REGEX
@@ -88,7 +88,7 @@ class Custom(object):
 
                 output = NULL
 
-        except SqlmapNoneDataException as ex:
+        except GensqlNoneDataException as ex:
             logger.warning(ex)
 
         return output

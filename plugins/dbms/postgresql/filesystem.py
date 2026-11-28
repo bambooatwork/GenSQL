@@ -12,7 +12,7 @@ from lib.core.compat import xrange
 from lib.core.data import kb
 from lib.core.data import logger
 from lib.core.enums import CHARSET_TYPE
-from lib.core.exception import SqlmapUnsupportedFeatureException
+from lib.core.exception import GensqlUnsupportedFeatureException
 from lib.core.settings import LOBLKSIZE
 from lib.request import inject
 from plugins.generic.filesystem import Filesystem as GenericFilesystem
@@ -45,7 +45,7 @@ class Filesystem(GenericFilesystem):
     def unionWriteFile(self, localFile, remoteFile, fileType=None, forceCheck=False):
         errMsg = "PostgreSQL does not support file upload with UNION "
         errMsg += "query SQL injection technique"
-        raise SqlmapUnsupportedFeatureException(errMsg)
+        raise GensqlUnsupportedFeatureException(errMsg)
 
     def stackedWriteFile(self, localFile, remoteFile, fileType, forceCheck=False):
         localFileSize = os.path.getsize(localFile)

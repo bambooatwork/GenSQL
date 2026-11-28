@@ -12,7 +12,7 @@ except ImportError:
 
 from lib.core.common import getSafeExString
 from lib.core.data import logger
-from lib.core.exception import SqlmapConnectionException
+from lib.core.exception import GensqlConnectionException
 from plugins.generic.connector import Connector as GenericConnector
 
 class Connector(GenericConnector):
@@ -30,7 +30,7 @@ class Connector(GenericConnector):
         try:
             self.connector = dbapi.connect(address=self.hostname, port=self.port, user=self.user, password=self.password, databaseName=self.db)
         except Exception as ex:
-            raise SqlmapConnectionException(getSafeExString(ex))
+            raise GensqlConnectionException(getSafeExString(ex))
 
         self.initCursor()
         self.printConnected()

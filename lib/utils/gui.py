@@ -19,8 +19,8 @@ from lib.core.common import saveConfig
 from lib.core.data import paths
 from lib.core.defaults import defaults
 from lib.core.enums import MKSTEMP_PREFIX
-from lib.core.exception import SqlmapMissingDependence
-from lib.core.exception import SqlmapSystemException
+from lib.core.exception import GensqlMissingDependence
+from lib.core.exception import GensqlSystemException
 from lib.core.settings import DEV_EMAIL_ADDRESS
 from lib.core.settings import IS_WIN
 from lib.core.settings import ISSUES_PAGE
@@ -252,10 +252,10 @@ class _TooltipManager(object):
 
     def attach(self, widget, text):
         if text:
-            widget._sqlmap_help = text
+            widget._gensql_help = text
 
     def _textFor(self, widget):
-        return getattr(widget, "_sqlmap_help", "")
+        return getattr(widget, "_gensql_help", "")
 
     def _setHint(self, text):
         try:
@@ -350,7 +350,7 @@ class _TooltipManager(object):
                 pass
             self._tip = None
 
-class SqlmapGui(object):
+class GensqlGui(object):
     def __init__(self, parser, tk, ttk, scrolledtext, messagebox, filedialog, font):
         self.parser = parser
         self.tk = tk
@@ -421,7 +421,7 @@ class SqlmapGui(object):
         try:
             self.window = tk.Tk()
         except Exception as ex:
-            raise SqlmapSystemException("unable to create GUI window ('%s')" % getSafeExString(ex))
+            raise GensqlSystemException("unable to create GUI window ('%s')" % getSafeExString(ex))
 
         self.tooltip = _TooltipManager(self, self.window, tk, PALETTE)
         self._initializeVariables()
@@ -571,7 +571,7 @@ class SqlmapGui(object):
     def _buildLayout(self):
         tk = self.tk
         p = PALETTE
-        self.window.title("sqlmap GUI")
+        self.window.title("gensql GUI")
         self.window.minsize(980, 690)
         self._buildMenu()
         self._buildHeader()
@@ -653,7 +653,7 @@ class SqlmapGui(object):
                         takefocus=False).pack(side=tk.RIGHT, padx=(7, 0))
         self.ttk.Button(cmdBar, text="Reset", style="Tool.TButton", command=self.resetOptions,
                         takefocus=False).pack(side=tk.RIGHT, padx=(7, 0))
-        self.command = tk.StringVar(value="sqlmap.py")
+        self.command = tk.StringVar(value="gensql_core.py")
         cmdEntry = tk.Entry(cmdBar, textvariable=self.command, font=self.fonts["mono"],
                             bg=p["command"], fg=p["commandText"], readonlybackground=p["command"],
                             disabledforeground=p["commandText"], relief="flat", borderwidth=0,
@@ -782,8 +782,8 @@ class SqlmapGui(object):
         c.create_rectangle(6, height - 4, width, height, outline="", fill="#0e7697")
         c.create_line(22, 64, max(22, width - 160), 64, fill="#39738a")
 
-        c.create_text(26, 26, text="sqlmap", anchor="w", fill="#ffffff", font=self.fonts["title"])
-        c.create_text(124, 30, text=VERSION_STRING.replace("sqlmap/", "v"), anchor="w",
+        c.create_text(26, 26, text="gensql", anchor="w", fill="#ffffff", font=self.fonts["title"])
+        c.create_text(124, 30, text=VERSION_STRING.replace("gensql/", "v"), anchor="w",
                       fill="#bfe1ed", font=self.fonts["subtitle"])
         c.create_text(26, 52, text="automatic SQL injection and database takeover tool", anchor="w",
                       fill="#dcecf2", font=self.fonts["small"])
@@ -1442,7 +1442,7 @@ class SqlmapGui(object):
                 badge.configure(text=(str(hits) if hits else ""))
 
     def _buildCommandString(self):
-        argv = ["sqlmap.py"]
+        argv = ["gensql_core.py"]
         for dest in self.optionOrder:
             if not self._isOptionSet(dest):
                 continue
@@ -1566,7 +1566,7 @@ class SqlmapGui(object):
     # --- actions --------------------------------------------------------
 
     def loadConfig(self):
-        path = self.filedialog.askopenfilename(title="Load configuration", filetypes=[("sqlmap config", "*.conf *.ini"), ("All files", "*.*")])
+        path = self.filedialog.askopenfilename(title="Load configuration", filetypes=[("gensql config", "*.conf *.ini"), ("All files", "*.*")])
         if not path:
             return
         try:
@@ -1597,7 +1597,7 @@ class SqlmapGui(object):
             self.messagebox.showerror("Load failed", getSafeExString(ex))
 
     def saveConfigDialog(self):
-        path = self.filedialog.asksaveasfilename(title="Save configuration", defaultextension=".conf", filetypes=[("sqlmap config", "*.conf")])
+        path = self.filedialog.asksaveasfilename(title="Save configuration", defaultextension=".conf", filetypes=[("gensql config", "*.conf")])
         if not path:
             return
         try:
@@ -1608,7 +1608,7 @@ class SqlmapGui(object):
 
     def run(self):
         if self._isRunning():
-            self.hint.set("sqlmap is already running")
+            self.hint.set("gensql is already running")
             try:
                 self.consoleWindow.deiconify()
                 self.consoleWindow.lift()
@@ -1626,7 +1626,7 @@ class SqlmapGui(object):
             env = os.environ.copy()
             env.setdefault("PYTHONIOENCODING", "utf-8")
             proc = subprocess.Popen(
-                [sys.executable or "python", os.path.join(paths.SQLMAP_ROOT_PATH, "sqlmap.py"), "-c", configFile],
+                [sys.executable or "python", os.path.join(paths.GENSQL_ROOT_PATH, "gensql_core.py"), "-c", configFile],
                 shell=False,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
@@ -1638,7 +1638,7 @@ class SqlmapGui(object):
             )
         except Exception as ex:
             self._cleanupConfigFile(configFile)
-            self.messagebox.showerror("Unable to start sqlmap", getSafeExString(ex))
+            self.messagebox.showerror("Unable to start gensql", getSafeExString(ex))
             return
 
         self._runSerial += 1
@@ -1667,7 +1667,7 @@ class SqlmapGui(object):
         thread.daemon = True
         thread.start()
 
-        self.hint.set("sqlmap started")
+        self.hint.set("gensql started")
         self._scheduleHeaderDraw()
         self._refreshDerivedState()
         self._openConsole(proc, outputQueue, serial)
@@ -1688,13 +1688,13 @@ class SqlmapGui(object):
             self.processConfigFile = None
             self._scheduleHeaderDraw()
             self._refreshDerivedState()
-            self.hint.set("sqlmap finished with exit code %s" % proc.returncode)
+            self.hint.set("gensql finished with exit code %s" % proc.returncode)
 
     def stopProcess(self, proc=None):
         proc = proc or self.process
         if proc is None or proc.poll() is not None:
             return
-        self.hint.set("Stopping sqlmap...")
+        self.hint.set("Stopping gensql...")
         try:
             if self.consoleStatus is not None:
                 self.consoleStatus.set("Stopping...")
@@ -1703,7 +1703,7 @@ class SqlmapGui(object):
         try:
             proc.terminate()
         except Exception as ex:
-            self.messagebox.showerror("Unable to stop sqlmap", getSafeExString(ex))
+            self.messagebox.showerror("Unable to stop gensql", getSafeExString(ex))
             return
 
         def forceKill():
@@ -1749,7 +1749,7 @@ class SqlmapGui(object):
 
         top = tk.Toplevel(self.window)
         self.consoleWindow = top
-        top.title("sqlmap - console")
+        top.title("gensql - console")
         top.configure(background=p["base"])
 
         toolbar = self.ttk.Frame(top, style="Bar.TFrame", padding=(10, 8))
@@ -1838,7 +1838,7 @@ class SqlmapGui(object):
 
         def closeConsole():
             if proc.poll() is None:
-                if not self.messagebox.askyesno("Close console", "Stop the running sqlmap process and close the console?"):
+                if not self.messagebox.askyesno("Close console", "Stop the running gensql process and close the console?"):
                     return
                 self.stopProcess(proc)
             try:
@@ -1877,7 +1877,7 @@ class SqlmapGui(object):
     def _closeApplication(self):
         proc = self.process
         if proc is not None and proc.poll() is None:
-            if not self.messagebox.askyesno("Exit sqlmap GUI", "Stop the running sqlmap process and exit?"):
+            if not self.messagebox.askyesno("Exit gensql GUI", "Stop the running gensql process and exit?"):
                 return
             try:
                 proc.terminate()
@@ -1905,7 +1905,7 @@ def runGui(parser):
         from thirdparty.six.moves import tkinter_filedialog as _filedialog
         from thirdparty.six.moves import tkinter_font as _font
     except ImportError as ex:
-        raise SqlmapMissingDependence("missing dependence ('%s')" % getSafeExString(ex))
+        raise GensqlMissingDependence("missing dependence ('%s')" % getSafeExString(ex))
 
-    app = SqlmapGui(parser, _tkinter, _ttk, _scrolledtext, _messagebox, _filedialog, _font)
+    app = GensqlGui(parser, _tkinter, _ttk, _scrolledtext, _messagebox, _filedialog, _font)
     app.window.mainloop()

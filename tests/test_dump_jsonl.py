@@ -44,7 +44,7 @@ class _JsonlDumpCase(unittest.TestCase):
         conf.forceDbms = conf.dbms = None
         kb.dbms = None
         Backend.forceDbms("MySQL")
-        self.tmp = tempfile.mkdtemp(prefix="sqlmap-jsonl-test")
+        self.tmp = tempfile.mkdtemp(prefix="gensql-jsonl-test")
         conf.dumpFormat = DUMP_FORMAT.JSONL
         conf.dumpPath = self.tmp
         conf.dumpFile = None
@@ -67,7 +67,7 @@ class _JsonlDumpCase(unittest.TestCase):
         self.d.dbTableValues(table_values)
         db = table_values["__infos__"]["db"] or "All"
         path = os.path.join(self.tmp, db, "%s.jsonl" % table_values["__infos__"]["table"])
-        # sqlmap writes the dump file as UTF-8; read it the same way (not the platform default,
+        # gensql writes the dump file as UTF-8; read it the same way (not the platform default,
         # which is cp1252 on Windows CI and would mojibake multibyte values)
         with io.open(path, encoding="utf-8") as f:
             content = f.read()
@@ -103,7 +103,7 @@ class TestJsonlContract(_JsonlDumpCase):
         self.assertEqual(json.loads(lines[0]), {"id": "1"})
 
     def test_db_null_becomes_json_null(self):
-        # sqlmap stores a DB NULL as a single space (" "); the machine format must emit JSON null,
+        # gensql stores a DB NULL as a single space (" "); the machine format must emit JSON null,
         # consistent with --report-json. An empty string is a real value and must stay "".
         content = self._dump({
             "__infos__": {"count": 1, "db": "testdb", "table": "t"},

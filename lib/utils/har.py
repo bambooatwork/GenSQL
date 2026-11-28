@@ -44,7 +44,7 @@ class HTTPCollector(object):
     def obtain(self):
         return {"log": {
             "version": "1.2",
-            "creator": {"name": "sqlmap", "version": VERSION},
+            "creator": {"name": "gensql", "version": VERSION},
             "entries": [pair.toEntry().toDict() for pair in self.messages],
         }}
 

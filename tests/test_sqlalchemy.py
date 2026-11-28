@@ -42,7 +42,7 @@ class TestSQLAlchemySqlitePath(unittest.TestCase):
             conf[k] = v
 
     def test_absolute_sqlite_path_opens_correct_file(self):
-        d = tempfile.mkdtemp(prefix="sqlmap-sa-test")
+        d = tempfile.mkdtemp(prefix="gensql-sa-test")
         dbfile = os.path.join(d, "target.db")
         con = sqlite3.connect(dbfile)
         con.execute("CREATE TABLE t (x TEXT)")

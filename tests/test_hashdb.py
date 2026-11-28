@@ -8,7 +8,7 @@ Session storage layer (lib/utils/hashdb.py) - the on-disk SQLite cache that
 makes --flush-session / resume work.
 
 Exercised against a REAL temporary SQLite file (no network, no DBMS): scalar
-write/retrieve, serialized round-trip for every container type sqlmap stores,
+write/retrieve, serialized round-trip for every container type gensql stores,
 overwrite semantics, missing-key -> None, and key-hash determinism.
 
 This is also the end-to-end regression for the base64-pickle bytes fix: a

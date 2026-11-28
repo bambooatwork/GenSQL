@@ -8,7 +8,7 @@ lib/report/__init__.py
 Report module package initializer.
 
 Author: Jeevraj
-Framework: JeevSQL (based on sqlmap)
+Framework: JeevSQL (based on gensql)
 """
 
 from lib.report.report_engine import ReportEngine

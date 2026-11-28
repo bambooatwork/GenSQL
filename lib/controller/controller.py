@@ -58,15 +58,15 @@ from lib.core.enums import HTTPMETHOD
 from lib.core.enums import NOTE
 from lib.core.enums import PAYLOAD
 from lib.core.enums import PLACE
-from lib.core.exception import SqlmapBaseException
-from lib.core.exception import SqlmapConnectionException
-from lib.core.exception import SqlmapNoneDataException
-from lib.core.exception import SqlmapNotVulnerableException
-from lib.core.exception import SqlmapSilentQuitException
-from lib.core.exception import SqlmapSkipTargetException
-from lib.core.exception import SqlmapSystemException
-from lib.core.exception import SqlmapUserQuitException
-from lib.core.exception import SqlmapValueException
+from lib.core.exception import GensqlBaseException
+from lib.core.exception import GensqlConnectionException
+from lib.core.exception import GensqlNoneDataException
+from lib.core.exception import GensqlNotVulnerableException
+from lib.core.exception import GensqlSilentQuitException
+from lib.core.exception import GensqlSkipTargetException
+from lib.core.exception import GensqlSystemException
+from lib.core.exception import GensqlUserQuitException
+from lib.core.exception import GensqlValueException
 from lib.core.settings import ASP_NET_CONTROL_REGEX
 from lib.core.settings import CSRF_TOKEN_PARAMETER_INFIXES
 from lib.core.settings import DEFAULT_GET_POST_DELIMITER
@@ -139,10 +139,10 @@ def _selectInjection():
         if isDigit(choice) and int(choice) < len(kb.injections) and int(choice) >= 0:
             index = int(choice)
         elif choice == 'Q':
-            raise SqlmapUserQuitException
+            raise GensqlUserQuitException
         else:
             errMsg = "invalid choice"
-            raise SqlmapValueException(errMsg)
+            raise GensqlValueException(errMsg)
 
         kb.injection = kb.injections[index]
 
@@ -228,10 +228,10 @@ def _showInjections():
         kb.wizardMode = False
 
     if kb.testQueryCount > 0:
-        header = "sqlmap identified the following injection point(s) with "
+        header = "gensql identified the following injection point(s) with "
         header += "a total of %d HTTP(s) requests" % kb.testQueryCount
     else:
-        header = "sqlmap resumed the following injection point(s) from stored session"
+        header = "gensql resumed the following injection point(s) from stored session"
 
     if conf.api:
         conf.dumper.string("", {"url": conf.url, "query": conf.parameters.get(PLACE.GET), "data": conf.parameters.get(PLACE.POST)}, content_type=CONTENT_TYPE.TARGET)
@@ -338,7 +338,7 @@ def _saveToResultsFile():
         conf.resultsFP.flush()
     except IOError as ex:
         errMsg = "unable to write to the results file '%s' ('%s'). " % (conf.resultsFile, getSafeExString(ex))
-        raise SqlmapSystemException(errMsg)
+        raise GensqlSystemException(errMsg)
 
 @stackedmethod
 def start():
@@ -396,7 +396,7 @@ def start():
 
                     if not valid:
                         errMsg = "please check your Internet connection and rerun"
-                        raise SqlmapConnectionException(errMsg)
+                        raise GensqlConnectionException(errMsg)
                     else:
                         dataToStdout("\n")
 
@@ -669,7 +669,7 @@ def start():
                                     choice = readInput(message, default='Y').upper()
 
                                     if choice == 'Q':
-                                        raise SqlmapUserQuitException
+                                        raise GensqlUserQuitException
                                     else:
                                         kb.processNonCustom = choice == 'Y'
 
@@ -818,7 +818,7 @@ def start():
                             advice.append("--crawl=2")
                         if advice:
                             errMsg += ". You are advised to rerun with '%s'" % ' '.join(advice)
-                    raise SqlmapNoneDataException(errMsg)
+                    raise GensqlNoneDataException(errMsg)
                 else:
                     errMsg = "all tested parameters do not appear to be injectable."
 
@@ -872,7 +872,7 @@ def start():
                         if not conf.randomAgent:
                             errMsg += " and/or switch '--random-agent'"
 
-                    raise SqlmapNotVulnerableException(errMsg.rstrip('.'))
+                    raise GensqlNotVulnerableException(errMsg.rstrip('.'))
             else:
                 # Flush the flag
                 kb.testMode = False
@@ -900,7 +900,7 @@ def start():
         except KeyboardInterrupt:
             if kb.lastCtrlCTime and (time.time() - kb.lastCtrlCTime < 1):
                 kb.multipleCtrlC = True
-                raise SqlmapUserQuitException("user aborted (Ctrl+C was pressed multiple times)")
+                raise GensqlUserQuitException("user aborted (Ctrl+C was pressed multiple times)")
 
             kb.lastCtrlCTime = time.time()
 
@@ -914,20 +914,20 @@ def start():
                 if choice == 'N':
                     return False
                 elif choice == 'Q':
-                    raise SqlmapUserQuitException
+                    raise GensqlUserQuitException
             else:
                 raise
 
-        except SqlmapSkipTargetException:
+        except GensqlSkipTargetException:
             pass
 
-        except SqlmapUserQuitException:
+        except GensqlUserQuitException:
             raise
 
-        except SqlmapSilentQuitException:
+        except GensqlSilentQuitException:
             raise
 
-        except SqlmapBaseException as ex:
+        except GensqlBaseException as ex:
             errMsg = getSafeExString(ex)
 
             if conf.multipleTargets:

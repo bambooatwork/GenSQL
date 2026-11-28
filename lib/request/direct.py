@@ -86,7 +86,7 @@ def direct(query, content=True):
         if state == TIMEOUT_STATE.NORMAL:
             hashDBWrite(query, output, True)
         elif state in (TIMEOUT_STATE.TIMEOUT, TIMEOUT_STATE.EXCEPTION):
-            # a timed-out OR fatally-errored query (e.g. the connector raised SqlmapConnectionException, or the
+            # a timed-out OR fatally-errored query (e.g. the connector raised GensqlConnectionException, or the
             # connection dropped mid-scan) left the connection unusable; reconnect so the rest of the scan
             # recovers instead of every following query being silently swallowed to None (wrong/empty data).
             # A genuinely dead DB makes connect() raise here and the scan aborts cleanly, as with TIMEOUT.

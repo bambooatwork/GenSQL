@@ -20,7 +20,7 @@ from thirdparty import six
 # with '{"' which base64url-encodes to the literal prefix 'eyJ', so this matches JWTs embedded in a larger value
 JWT_REGEX = r"eyJ[A-Za-z0-9_-]{4,}\.eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*"
 
-# keyed-hash algorithms sqlmap can both verify (crack) and forge offline
+# keyed-hash algorithms gensql can both verify (crack) and forge offline
 HMAC_ALGORITHMS = {"HS256": hashlib.sha256, "HS384": hashlib.sha384, "HS512": hashlib.sha512}
 
 def encodeSegment(value):

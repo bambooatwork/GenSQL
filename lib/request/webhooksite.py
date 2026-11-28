@@ -23,7 +23,7 @@ from lib.core.settings import OOB_EXFIL_ENDPOINT
 class WebhookSite(object):
     """Thin webhook.site client: mints tokens (optionally serving fixed content)
     and reads back the requests captured on them. Self-contained on urllib (like the
-    interactsh client): sqlmap's getPage caches by URL, which would make repeated
+    interactsh client): gensql's getPage caches by URL, which would make repeated
     polls of the same /requests URL return a stale snapshot and miss the callback."""
 
     def __init__(self):

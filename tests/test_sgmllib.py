@@ -5,7 +5,7 @@ Copyright (c) 2006-2026 sqlmap developers (https://sqlmap.org)
 See the file 'LICENSE' for copying permission
 
 Tests for lib/utils/sgmllib.py -- the SGML/HTML parser used internally by
-sqlmap for page content analysis. Exercises the parser with valid SGML/HTML
+gensql for page content analysis. Exercises the parser with valid SGML/HTML
 constructs and verifies the event stream.
 """
 

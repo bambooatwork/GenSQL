@@ -119,7 +119,7 @@ def _replaceSegment(place, parameter, value):
 
 def _send(place, parameter, value):
     """Issue a single HTTP request with the target parameter set to `value`,
-    temporarily mutating conf.parameters so sqlmap's normal request machinery
+    temporarily mutating conf.parameters so gensql's normal request machinery
     (URL construction, cookies, headers, encodings) is fully preserved."""
 
     if conf.delay:

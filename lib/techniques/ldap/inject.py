@@ -180,7 +180,7 @@ def _send(place, parameter, value):
         # true/false differential without a single expression being evaluated - that reported plain
         # reflective search pages as injectable. On a blind target the payload is not in the page, so
         # this is a no-op.
-        # Two layers on purpose: sqlmap's scan-wide heuristic (which can switch itself off) AND a plain
+        # Two layers on purpose: gensql's scan-wide heuristic (which can switch itself off) AND a plain
         # deterministic strip that cannot. See stripReflection().
         return stripReflection(removeReflectiveValues(page, value, suppressWarning=True), value) or ""
     except Exception as ex:
@@ -192,7 +192,7 @@ def _send(place, parameter, value):
 
 def _isError(page):
     # an LDAP error body OR a recognized SQL/DBMS error marks a response as NOT a valid boolean
-    # template. The SQL/DBMS check (reusing sqlmap's errors.xml via htmlParser + the generic
+    # template. The SQL/DBMS check (reusing gensql's errors.xml via htmlParser + the generic
     # `SQL (warning|error|syntax)` marker) is essential: an LDAP filter break-out like `1)(uid=*`
     # trips a DBMS SYNTAX ERROR on a SQL-injectable parameter, and that error page merely differs
     # from a normal page - which would otherwise fake a boolean oracle and misreport SQLi as LDAP.
@@ -326,7 +326,7 @@ def _fingerprintByError(backend):
 
 def _transportEncode(value):
     """
-    Encode only transport-sensitive characters because _send() disables sqlmap's
+    Encode only transport-sensitive characters because _send() disables gensql's
     regular URL encoding. LDAP filter syntax should remain raw; assertion values
     should be passed through _ldapLiteral() first.
     """

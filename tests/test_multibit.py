@@ -154,7 +154,7 @@ class MultibitTest(unittest.TestCase):
         return multibit.attempt("SELECT s FROM v", lambda idx: secret[idx - 1:idx], length)
 
     def test_extracts_and_beats_single_bit(self):
-        secret = "sqlmap-multi-bit-channel-1234567890-ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        secret = "gensql-multi-bit-channel-1234567890-ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         value, target = self._attempt(secret, len(secret))
 
         self.assertEqual(value, secret)
@@ -382,7 +382,7 @@ class MultibitTest(unittest.TestCase):
         return said
 
     def test_hint_costs_nothing_and_states_the_width(self):
-        # the nudge towards the switch is drawn from the page sqlmap already has, never from a probe
+        # the nudge towards the switch is drawn from the page gensql already has, never from a probe
         conf.multiBit = False                       # the nudge is for a run that did NOT ask for it
         kb.originalPage = "".join("<div class='item'><a href='/product.php?id=%d'>p</a></div>" % _ for _ in range(1, 13))
 

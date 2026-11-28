@@ -6,7 +6,7 @@ See the file 'LICENSE' for copying permission
 
 BigArray disk-spill semantics (lib/core/bigarray.py).
 
-BigArray is the structure that lets sqlmap dump tables far larger than RAM: once
+BigArray is the structure that lets gensql dump tables far larger than RAM: once
 the in-memory chunk exceeds chunk_size it is pickled to a temp file and a new
 chunk starts. The tricky, easy-to-break part is that indexing / iteration /
 pop / pickling must stay correct ACROSS the in-memory<->on-disk boundary.

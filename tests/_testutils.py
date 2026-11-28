@@ -4,9 +4,9 @@
 Copyright (c) 2006-2026 sqlmap developers (https://sqlmap.org)
 See the file 'LICENSE' for copying permission
 
-Shared bootstrap for the sqlmap unit/regression test suite.
+Shared bootstrap for the gensql unit/regression test suite.
 
-Brings sqlmap's global state (conf/kb, the 'reversible' codec, cross-references,
+Brings gensql's global state (conf/kb, the 'reversible' codec, cross-references,
 option defaults) up far enough that pure/near-pure library functions can be
 exercised in isolation - WITHOUT a live target, network, or DBMS.
 
@@ -17,11 +17,11 @@ import os
 import sys
 import warnings
 
-# Quieten import-time noise before any sqlmap/3rd-party module is imported by bootstrap():
+# Quieten import-time noise before any gensql/3rd-party module is imported by bootstrap():
 # e.g. cryptography's "Python 2 is no longer supported" CryptographyDeprecationWarning via pymysql.
 warnings.filterwarnings("ignore", message=".*Python 2 is no longer supported.*")
 warnings.filterwarnings("ignore", category=DeprecationWarning)
-# sqlmap reconfigures stdout at startup; py3 emits a benign RuntimeWarning about line buffering
+# gensql reconfigures stdout at startup; py3 emits a benign RuntimeWarning about line buffering
 warnings.filterwarnings("ignore", message=".*line buffering.*binary mode.*")
 
 _BOOTSTRAPPED = False
@@ -29,7 +29,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def bootstrap():
-    """Idempotently initialize sqlmap global state for testing."""
+    """Idempotently initialize gensql global state for testing."""
     global _BOOTSTRAPPED
     if _BOOTSTRAPPED:
         return
@@ -39,7 +39,7 @@ def bootstrap():
     # a dummy target so cmdLineParser() populates ALL option defaults without erroring;
     # save/restore the real argv so the unittest runner isn't confused by it
     _orig_argv = list(sys.argv)
-    sys.argv = ["sqlmap.py", "-u", "http://test.invalid/?id=1"]
+    sys.argv = ["gensql_core.py", "-u", "http://test.invalid/?id=1"]
 
     from lib.core.common import setPaths
     from lib.core.patch import dirtyPatches, resolveCrossReferences
@@ -60,18 +60,18 @@ def bootstrap():
     parsed = args.__dict__ if hasattr(args, "__dict__") else dict(args)
     for k, v in parsed.items():
         conf[k] = v
-    # overlay canonical defaults for options left None (sqlmap does this during init)
+    # overlay canonical defaults for options left None (gensql does this during init)
     for k, v in defaults.items():
         if conf.get(k) is None:
             conf[k] = v
 
     kb.binaryField = False         # normally set lazily during extraction
 
-    # Silence sqlmap's application logger - tests assert on results, not log output, and the
+    # Silence gensql's application logger - tests assert on results, not log output, and the
     # INFO/WARNING/ERROR chatter (column counts, reflective-value notices, an intentionally
     # malformed-deflate error, etc.) just clutters the unittest report.
     import logging
-    logging.getLogger("sqlmapLog").setLevel(logging.CRITICAL + 1)
+    logging.getLogger("gensqlLog").setLevel(logging.CRITICAL + 1)
 
     # Some console output bypasses the logger entirely and goes straight through dataToStdout():
     # the \r-progress lines ("[INFO] retrieved: ...", "[INFO] cracked password ..."), and the echo
@@ -153,7 +153,7 @@ _PROPERTY_BASE = 0x51A1
 class Rng(object):
     """Deterministic, cross-version-identical PRNG (a pure-integer LCG, no global state).
 
-    sqlmap runs on Python 2.7 and 3.x, whose stdlib `random` yield DIFFERENT sequences
+    gensql runs on Python 2.7 and 3.x, whose stdlib `random` yield DIFFERENT sequences
     for the same seed - and `random.Random` instance methods are not unified by
     patch.unisonRandom() (which only patches the module-level random.choice/randint/
     sample/seed). Property tests need inputs that are byte-for-byte identical on every

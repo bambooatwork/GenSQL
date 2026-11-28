@@ -21,8 +21,8 @@ from lib.core.data import logger
 from lib.core.enums import AUTOCOMPLETE_TYPE
 from lib.core.enums import DBMS
 from lib.core.enums import OS
-from lib.core.exception import SqlmapFilePathException
-from lib.core.exception import SqlmapUnsupportedFeatureException
+from lib.core.exception import GensqlFilePathException
+from lib.core.exception import GensqlUnsupportedFeatureException
 from lib.core.shell import autoCompletion
 from lib.request import inject
 from lib.takeover.udf import UDF
@@ -66,7 +66,7 @@ class Abstraction(Web, UDF, XP_cmdshell):
 
         else:
             errMsg = "Feature not yet implemented for the back-end DBMS"
-            raise SqlmapUnsupportedFeatureException(errMsg)
+            raise GensqlUnsupportedFeatureException(errMsg)
 
     def evalCmd(self, cmd, first=None, last=None):
         retVal = None
@@ -91,7 +91,7 @@ class Abstraction(Web, UDF, XP_cmdshell):
 
         else:
             errMsg = "Feature not yet implemented for the back-end DBMS"
-            raise SqlmapUnsupportedFeatureException(errMsg)
+            raise GensqlUnsupportedFeatureException(errMsg)
 
         return safechardecode(retVal)
 
@@ -141,7 +141,7 @@ class Abstraction(Web, UDF, XP_cmdshell):
 
             else:
                 errMsg = "feature not yet implemented for the back-end DBMS"
-                raise SqlmapUnsupportedFeatureException(errMsg)
+                raise GensqlUnsupportedFeatureException(errMsg)
 
             infoMsg = "calling %s OS shell. To quit type " % (Backend.getOs() or "Windows")
             infoMsg += "'x' or 'q' and press ENTER"
@@ -234,12 +234,12 @@ class Abstraction(Web, UDF, XP_cmdshell):
 
                 if success is not True:
                     msg = "unable to mount the operating system takeover"
-                    raise SqlmapFilePathException(msg)
+                    raise GensqlFilePathException(msg)
             elif Backend.isDbms(DBMS.MSSQL):
                 if mandatory:
                     self.xpCmdshellInit()
             else:
                 errMsg = "feature not yet implemented for the back-end DBMS"
-                raise SqlmapUnsupportedFeatureException(errMsg)
+                raise GensqlUnsupportedFeatureException(errMsg)
 
         self.envInitialized = True

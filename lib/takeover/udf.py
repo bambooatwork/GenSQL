@@ -23,10 +23,10 @@ from lib.core.enums import CHARSET_TYPE
 from lib.core.enums import DBMS
 from lib.core.enums import EXPECTED
 from lib.core.enums import OS
-from lib.core.exception import SqlmapFilePathException
-from lib.core.exception import SqlmapMissingMandatoryOptionException
-from lib.core.exception import SqlmapUnsupportedFeatureException
-from lib.core.exception import SqlmapUserQuitException
+from lib.core.exception import GensqlFilePathException
+from lib.core.exception import GensqlMissingMandatoryOptionException
+from lib.core.exception import GensqlUnsupportedFeatureException
+from lib.core.exception import GensqlUserQuitException
 from lib.core.unescaper import unescaper
 from lib.request import inject
 
@@ -124,15 +124,15 @@ class UDF(object):
 
     def udfSetRemotePath(self):
         errMsg = "udfSetRemotePath() method must be defined within the plugin"
-        raise SqlmapUnsupportedFeatureException(errMsg)
+        raise GensqlUnsupportedFeatureException(errMsg)
 
     def udfSetLocalPaths(self):
         errMsg = "udfSetLocalPaths() method must be defined within the plugin"
-        raise SqlmapUnsupportedFeatureException(errMsg)
+        raise GensqlUnsupportedFeatureException(errMsg)
 
     def udfCreateFromSharedLib(self, udf, inpRet):
         errMsg = "udfCreateFromSharedLib() method must be defined within the plugin"
-        raise SqlmapUnsupportedFeatureException(errMsg)
+        raise GensqlUnsupportedFeatureException(errMsg)
 
     def udfInjectCore(self, udfDict):
         written = False
@@ -215,21 +215,21 @@ class UDF(object):
 
         if not os.path.exists(self.udfLocalFile):
             errMsg = "the specified shared library file does not exist"
-            raise SqlmapFilePathException(errMsg)
+            raise GensqlFilePathException(errMsg)
 
         if not self.udfLocalFile.endswith(".dll") and not self.udfLocalFile.endswith(".so"):
             errMsg = "shared library file must end with '.dll' or '.so'"
-            raise SqlmapMissingMandatoryOptionException(errMsg)
+            raise GensqlMissingMandatoryOptionException(errMsg)
 
         elif self.udfLocalFile.endswith(".so") and Backend.isOs(OS.WINDOWS):
             errMsg = "you provided a shared object as shared library, but "
             errMsg += "the database underlying operating system is Windows"
-            raise SqlmapMissingMandatoryOptionException(errMsg)
+            raise GensqlMissingMandatoryOptionException(errMsg)
 
         elif self.udfLocalFile.endswith(".dll") and Backend.isOs(OS.LINUX):
             errMsg = "you provided a dynamic-link library as shared library, "
             errMsg += "but the database underlying operating system is Linux"
-            raise SqlmapMissingMandatoryOptionException(errMsg)
+            raise GensqlMissingMandatoryOptionException(errMsg)
 
         self.udfSharedLibName = os.path.splitext(os.path.basename(self.udfLocalFile))[0]
         self.udfSharedLibExt = os.path.splitext(self.udfLocalFile)[1][1:]
@@ -323,7 +323,7 @@ class UDF(object):
             return
         elif choice == 'Q':
             self.cleanup(udfDict=self.udfs)
-            raise SqlmapUserQuitException
+            raise GensqlUserQuitException
 
         while True:
             udfList = []

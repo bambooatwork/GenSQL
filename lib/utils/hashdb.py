@@ -22,7 +22,7 @@ from lib.core.convert import getBytes
 from lib.core.convert import getUnicode
 from lib.core.data import logger
 from lib.core.datatype import LRUDict
-from lib.core.exception import SqlmapConnectionException
+from lib.core.exception import GensqlConnectionException
 from lib.core.settings import HASHDB_END_TRANSACTION_RETRIES
 from lib.core.settings import HASHDB_FLUSH_RETRIES
 from lib.core.settings import HASHDB_FLUSH_THRESHOLD_ITEMS
@@ -58,7 +58,7 @@ class HashDB(object):
             except Exception as ex:
                 errMsg = "error occurred while opening a session "
                 errMsg += "file '%s' ('%s')" % (self.filepath, getSafeExString(ex))
-                raise SqlmapConnectionException(errMsg)
+                raise GensqlConnectionException(errMsg)
 
         return threadData.hashDBCursor
 
@@ -121,7 +121,7 @@ class HashDB(object):
                         else:
                             errMsg = "error occurred while accessing session file '%s' ('%s'). " % (self.filepath, getSafeExString(ex))
                             errMsg += "If the problem persists please rerun with '--flush-session'"
-                            raise SqlmapConnectionException(errMsg)
+                            raise GensqlConnectionException(errMsg)
                     else:
                         break
 

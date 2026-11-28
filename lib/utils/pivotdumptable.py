@@ -28,8 +28,8 @@ from lib.core.data import queries
 from lib.core.dicts import DUMP_REPLACEMENTS
 from lib.core.enums import CHARSET_TYPE
 from lib.core.enums import EXPECTED
-from lib.core.exception import SqlmapConnectionException
-from lib.core.exception import SqlmapNoneDataException
+from lib.core.exception import GensqlConnectionException
+from lib.core.exception import GensqlNoneDataException
 from lib.core.settings import NULL
 from lib.core.settings import SINGLE_QUOTE_MARKER
 from lib.core.unescaper import unescaper
@@ -117,7 +117,7 @@ def pivotDumpTable(table, colList, count=None, blind=True, alias=None):
 
         if not validColumnList:
             errMsg = "all provided column name(s) are non-existent"
-            raise SqlmapNoneDataException(errMsg)
+            raise GensqlNoneDataException(errMsg)
 
         if not validPivotValue:
             # No single column holds all-distinct values. Fall back to a COMPOSITE pivot (a
@@ -201,7 +201,7 @@ def pivotDumpTable(table, colList, count=None, blind=True, alias=None):
         warnMsg += "will display partial output"
         logger.warning(warnMsg)
 
-    except SqlmapConnectionException as ex:
+    except GensqlConnectionException as ex:
         errMsg = "connection exception detected ('%s'). GenSQL " % getSafeExString(ex)
         errMsg += "will display partial output"
 

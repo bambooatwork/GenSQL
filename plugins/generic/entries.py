@@ -36,10 +36,10 @@ from lib.core.enums import CHARSET_TYPE
 from lib.core.enums import DBMS
 from lib.core.enums import EXPECTED
 from lib.core.enums import PAYLOAD
-from lib.core.exception import SqlmapConnectionException
-from lib.core.exception import SqlmapMissingMandatoryOptionException
-from lib.core.exception import SqlmapNoneDataException
-from lib.core.exception import SqlmapUnsupportedFeatureException
+from lib.core.exception import GensqlConnectionException
+from lib.core.exception import GensqlMissingMandatoryOptionException
+from lib.core.exception import GensqlNoneDataException
+from lib.core.exception import GensqlUnsupportedFeatureException
 from lib.core.settings import BINARY_FIELDS_TYPE_REGEX
 from lib.core.settings import MYSQL_BINARY_CAST_TYPE_REGEX
 from lib.core.settings import CHECK_ZERO_COLUMNS_THRESHOLD
@@ -84,7 +84,7 @@ class Entries(object):
             if ',' in conf.db:
                 errMsg = "only one database name is allowed when enumerating "
                 errMsg += "the tables' columns"
-                raise SqlmapMissingMandatoryOptionException(errMsg)
+                raise GensqlMissingMandatoryOptionException(errMsg)
 
             if conf.exclude and re.search(conf.exclude, conf.db, re.I) is not None:
                 infoMsg = "skipping database '%s'" % unsafeSQLIdentificatorNaming(conf.db)
@@ -109,7 +109,7 @@ class Entries(object):
             elif conf.db and not conf.search:
                 errMsg = "unable to retrieve the tables "
                 errMsg += "in database '%s'" % unsafeSQLIdentificatorNaming(conf.db)
-                raise SqlmapNoneDataException(errMsg)
+                raise GensqlNoneDataException(errMsg)
             else:
                 return
 
@@ -604,7 +604,7 @@ class Entries(object):
 
                     conf.dumper.dbTableValues(kb.data.dumpedTable)
 
-            except SqlmapConnectionException as ex:
+            except GensqlConnectionException as ex:
                 errMsg = "connection exception detected in dumping phase "
                 errMsg += "('%s')" % getSafeExString(ex)
                 logger.critical(errMsg)
@@ -622,7 +622,7 @@ class Entries(object):
         if Backend.isDbms(DBMS.MYSQL) and not kb.data.has_information_schema:
             errMsg = "information_schema not available, "
             errMsg += "back-end DBMS is MySQL < 5.0"
-            raise SqlmapUnsupportedFeatureException(errMsg)
+            raise GensqlUnsupportedFeatureException(errMsg)
 
         infoMsg = "GenSQL will dump entries of all tables from all databases now"
         logger.info(infoMsg)
@@ -651,7 +651,7 @@ class Entries(object):
                         kb.data.dumpedTable = {}
 
                         self.dumpTable()
-                    except SqlmapNoneDataException:
+                    except GensqlNoneDataException:
                         infoMsg = "skipping table '%s'" % unsafeSQLIdentificatorNaming(table)
                         logger.info(infoMsg)
 

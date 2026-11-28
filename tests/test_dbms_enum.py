@@ -30,7 +30,7 @@ bootstrap()
 from lib.core.common import Backend
 from lib.core.data import conf, kb
 from lib.core.enums import EXPECTED
-from lib.core.exception import SqlmapUnsupportedFeatureException
+from lib.core.exception import GensqlUnsupportedFeatureException
 from lib.request import inject
 
 
@@ -292,7 +292,7 @@ class TestSQLiteEnum(_EnumBaseA):
         self.assertTrue(self._handler().isDba())
 
     def test_search_column_raises(self):
-        with self.assertRaises(SqlmapUnsupportedFeatureException):
+        with self.assertRaises(GensqlUnsupportedFeatureException):
             self._handler().searchColumn()
 
 

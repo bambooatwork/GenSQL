@@ -15,7 +15,7 @@ import logging
 from lib.core.common import getSafeExString
 from lib.core.data import conf
 from lib.core.data import logger
-from lib.core.exception import SqlmapConnectionException
+from lib.core.exception import GensqlConnectionException
 from plugins.generic.connector import Connector as GenericConnector
 
 class Connector(GenericConnector):
@@ -32,7 +32,7 @@ class Connector(GenericConnector):
         try:
             self.connector = drda.connect(host=self.hostname, database=self.db, port=self.port, user=self.user or None, password=self.password or None)
         except drda.OperationalError as ex:
-            raise SqlmapConnectionException(getSafeExString(ex))
+            raise GensqlConnectionException(getSafeExString(ex))
 
         self.initCursor()
         self.printConnected()
@@ -50,7 +50,7 @@ class Connector(GenericConnector):
         except (drda.OperationalError, drda.ProgrammingError) as ex:
             logger.log(logging.WARN if conf.dbmsHandler else logging.DEBUG, "(remote) %s" % getSafeExString(ex))
         except drda.InternalError as ex:
-            raise SqlmapConnectionException(getSafeExString(ex))
+            raise GensqlConnectionException(getSafeExString(ex))
 
         try:
             self.connector.commit()

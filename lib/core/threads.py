@@ -20,12 +20,12 @@ from lib.core.data import kb
 from lib.core.data import logger
 from lib.core.datatype import AttribDict
 from lib.core.enums import PAYLOAD
-from lib.core.exception import SqlmapBaseException
-from lib.core.exception import SqlmapConnectionException
-from lib.core.exception import SqlmapSkipTargetException
-from lib.core.exception import SqlmapThreadException
-from lib.core.exception import SqlmapUserQuitException
-from lib.core.exception import SqlmapValueException
+from lib.core.exception import GensqlBaseException
+from lib.core.exception import GensqlConnectionException
+from lib.core.exception import GensqlSkipTargetException
+from lib.core.exception import GensqlThreadException
+from lib.core.exception import GensqlUserQuitException
+from lib.core.exception import GensqlValueException
 from lib.core.settings import MAX_NUMBER_OF_THREADS
 
 shared = AttribDict()
@@ -107,11 +107,11 @@ def exceptionHandledFunction(threadFunction, silent=False):
     except Exception as ex:
         from lib.core.common import getSafeExString
 
-        if not silent and kb.get("threadContinue") and not kb.get("multipleCtrlC") and not isinstance(ex, (SqlmapUserQuitException, SqlmapSkipTargetException)):
-            errMsg = getSafeExString(ex) if isinstance(ex, SqlmapBaseException) else "%s: %s" % (type(ex).__name__, getSafeExString(ex))
+        if not silent and kb.get("threadContinue") and not kb.get("multipleCtrlC") and not isinstance(ex, (GensqlUserQuitException, GensqlSkipTargetException)):
+            errMsg = getSafeExString(ex) if isinstance(ex, GensqlBaseException) else "%s: %s" % (type(ex).__name__, getSafeExString(ex))
             logger.error("thread %s: '%s'" % (threading.current_thread().name, errMsg))
 
-            if conf.get("verbose") > 1 and not isinstance(ex, SqlmapConnectionException):
+            if conf.get("verbose") > 1 and not isinstance(ex, GensqlConnectionException):
                 traceback.print_exc()
 
 def setDaemon(thread):
@@ -165,7 +165,7 @@ def runThreads(numThreads, threadFunction, cleanupFunction=None, forwardExceptio
         else:
             try:
                 _threadFunction()
-            except (SqlmapUserQuitException, SqlmapSkipTargetException):
+            except (GensqlUserQuitException, GensqlSkipTargetException):
                 pass
             return
 
@@ -197,7 +197,7 @@ def runThreads(numThreads, threadFunction, cleanupFunction=None, forwardExceptio
                 break
             time.sleep(0.1)
 
-    except (KeyboardInterrupt, SqlmapUserQuitException) as ex:
+    except (KeyboardInterrupt, GensqlUserQuitException) as ex:
         print()
         kb.prependFlag = False
         kb.threadContinue = False
@@ -205,7 +205,7 @@ def runThreads(numThreads, threadFunction, cleanupFunction=None, forwardExceptio
 
         if kb.lastCtrlCTime and (time.time() - kb.lastCtrlCTime < 1):
             kb.multipleCtrlC = True
-            raise SqlmapUserQuitException("user aborted (Ctrl+C was pressed multiple times)")
+            raise GensqlUserQuitException("user aborted (Ctrl+C was pressed multiple times)")
 
         kb.lastCtrlCTime = time.time()
 
@@ -224,17 +224,17 @@ def runThreads(numThreads, threadFunction, cleanupFunction=None, forwardExceptio
 
         except KeyboardInterrupt:
             kb.multipleCtrlC = True
-            raise SqlmapThreadException("user aborted (Ctrl+C was pressed multiple times)")
+            raise GensqlThreadException("user aborted (Ctrl+C was pressed multiple times)")
 
         if forwardException:
             raise
 
-    except (SqlmapConnectionException, SqlmapValueException) as ex:
+    except (GensqlConnectionException, GensqlValueException) as ex:
         print()
         kb.threadException = True
         logger.error("thread %s: '%s'" % (threading.current_thread().name, ex))
 
-        if conf.get("verbose") > 1 and isinstance(ex, SqlmapValueException):
+        if conf.get("verbose") > 1 and isinstance(ex, GensqlValueException):
             traceback.print_exc()
 
     except Exception as ex:

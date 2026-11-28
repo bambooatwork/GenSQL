@@ -68,7 +68,7 @@ class Fingerprint(GenericFingerprint):
         infoMsg = "testing %s" % DBMS.SPANNER
         logger.info(infoMsg)
 
-        result = inject.checkBooleanExpression("FARM_FINGERPRINT('sqlmap') IS NOT NULL")
+        result = inject.checkBooleanExpression("FARM_FINGERPRINT('gensql') IS NOT NULL")
 
         if result:
             infoMsg = "confirming %s" % DBMS.SPANNER

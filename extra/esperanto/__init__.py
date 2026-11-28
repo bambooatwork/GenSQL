@@ -10,12 +10,12 @@ the target's SQL dialect from scratch (concatenation operator, substring / lengt
 / char-code functions, string comparison, catalog surface) and then extracts data
 char-by-char WITHOUT ever being told which DBMS is on the other end.
 
-The candidate variants below are harvested from sqlmap's own data/xml/queries.xml
+The candidate variants below are harvested from gensql's own data/xml/queries.xml
 across all 31 supported DBMSes - the point is to reuse that accumulated knowledge
 as a single "esperanto" the tool speaks at any backend, rather than fingerprinting
 first and loading one dialect.
 
-This is a self-contained research prototype (no sqlmap imports); run it directly
+This is a self-contained research prototype (no gensql imports); run it directly
 for a built-in self-test against an in-memory SQLite oracle.
 """
 

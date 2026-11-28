@@ -2,7 +2,7 @@
 
 ## Our Goal
 
-The sqlmap project provides a professional, technical environment for contributors. We prioritize technical excellence and respectful collaboration.
+The gensql project provides a professional, technical environment for contributors. We prioritize technical excellence and respectful collaboration.
 
 ## Standards
 

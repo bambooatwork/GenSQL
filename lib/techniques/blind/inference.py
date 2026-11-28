@@ -44,8 +44,8 @@ from lib.core.enums import ADJUST_TIME_DELAY
 from lib.core.enums import CHARSET_TYPE
 from lib.core.enums import DBMS
 from lib.core.enums import PAYLOAD
-from lib.core.exception import SqlmapThreadException
-from lib.core.exception import SqlmapUnsupportedFeatureException
+from lib.core.exception import GensqlThreadException
+from lib.core.exception import GensqlUnsupportedFeatureException
 from lib.core.wordlist import Wordlist
 from lib.core.settings import BOOLEAN_MODEL_MATCH_RATIO
 from lib.core.settings import CHAR_INFERENCE_MARK
@@ -940,7 +940,7 @@ def bisection(payload, expression, length=None, charsetType=None, firstChar=None
             else:
                 if "'%s'" % CHAR_INFERENCE_MARK in payload and conf.charset:
                     errMsg = "option '--charset' is not supported on '%s'" % Backend.getIdentifiedDbms()
-                    raise SqlmapUnsupportedFeatureException(errMsg)
+                    raise GensqlUnsupportedFeatureException(errMsg)
 
                 candidates = list(originalTbl)
                 bit = 0
@@ -1250,7 +1250,7 @@ def bisection(payload, expression, length=None, charsetType=None, firstChar=None
             logger.info(infoMsg)
 
     if kb.threadException:
-        raise SqlmapThreadException("something unexpected happened inside the threads")
+        raise GensqlThreadException("something unexpected happened inside the threads")
 
     if abortedFlag:
         raise KeyboardInterrupt

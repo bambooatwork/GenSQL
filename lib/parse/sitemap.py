@@ -12,7 +12,7 @@ from lib.core.convert import htmlUnescape
 from lib.core.data import kb
 from lib.core.data import logger
 from lib.core.datatype import OrderedSet
-from lib.core.exception import SqlmapSyntaxException
+from lib.core.exception import GensqlSyntaxException
 from lib.core.settings import MAX_SITEMAP_FETCHES
 from lib.core.settings import MAX_SITEMAP_URLS
 from lib.request.connect import Connect as Request
@@ -43,7 +43,7 @@ def parseSitemap(url, retVal=None, visited=None, urlFilter=None):
 
         if len(visited) > MAX_SITEMAP_FETCHES or len(retVal) >= MAX_SITEMAP_URLS:   # bound a hostile sitemap graph
             if not abortedFlag:                                                     # warn once on the False->True transition
-                logger.warning("sitemap parsing stopped after reaching the fetch/URL limit. sqlmap will use partial list")
+                logger.warning("sitemap parsing stopped after reaching the fetch/URL limit. gensql will use partial list")
             abortedFlag = True
             return retVal
 
@@ -51,7 +51,7 @@ def parseSitemap(url, retVal=None, visited=None, urlFilter=None):
             content = Request.getPage(url=url, raise404=True)[0] if not abortedFlag else ""
         except _http_client.InvalidURL:
             errMsg = "invalid URL given for sitemap ('%s')" % url
-            raise SqlmapSyntaxException(errMsg)
+            raise GensqlSyntaxException(errMsg)
 
         if content:
             content = re.sub(r"<!--.*?-->", "", content, flags=re.DOTALL)  # Note: strip (possibly multi-line) XML comments so commented-out <loc> entries aren't harvested

@@ -15,7 +15,7 @@ logging.addLevelName(CUSTOM_LOGGING.PAYLOAD, "PAYLOAD")
 logging.addLevelName(CUSTOM_LOGGING.TRAFFIC_OUT, "TRAFFIC OUT")
 logging.addLevelName(CUSTOM_LOGGING.TRAFFIC_IN, "TRAFFIC IN")
 
-LOGGER = logging.getLogger("sqlmapLog")
+LOGGER = logging.getLogger("gensqlLog")
 
 LOGGER_HANDLER = None
 try:

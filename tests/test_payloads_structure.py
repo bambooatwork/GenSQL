@@ -8,7 +8,7 @@ Structural invariants of the injection payload/boundary definitions
 (data/xml/payloads/*.xml -> conf.tests, data/xml/boundaries.xml -> conf.boundaries).
 
 These XML files ARE the detection engine: every test/boundary loaded here is
-something sqlmap will fire at a target. The fields are pure data, so the right
+something gensql will fire at a target. The fields are pure data, so the right
 tests are shape/range invariants - a malformed level, an unknown technique, a
 duplicate title, or a test missing its request payload would silently break or
 skew detection.

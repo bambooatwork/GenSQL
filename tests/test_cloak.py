@@ -5,7 +5,7 @@ Copyright (c) 2006-2026 sqlmap developers (https://sqlmap.org)
 See the file 'LICENSE' for copying permission
 
 cloak / decloak (extra/cloak/cloak.py) - the zlib+XOR transform used to pack the
-payload stager files (.py_) that sqlmap drops and unpacks on a target during
+payload stager files (.py_) that gensql drops and unpacks on a target during
 takeover/file-write. A broken round-trip here corrupts every deployed stager.
 
 decloak(cloak(x)) must be the identity for arbitrary bytes; pinned with known

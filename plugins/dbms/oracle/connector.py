@@ -17,7 +17,7 @@ from lib.core.common import getSafeExString
 from lib.core.convert import getText
 from lib.core.data import conf
 from lib.core.data import logger
-from lib.core.exception import SqlmapConnectionException
+from lib.core.exception import GensqlConnectionException
 from plugins.generic.connector import Connector as GenericConnector
 
 os.environ["NLS_LANG"] = ".AL32UTF8"
@@ -52,7 +52,7 @@ class Connector(GenericConnector):
             try:
                 self.connector = oracledb.connect(user=self.user, password=self.password, dsn=dsn)
             except oracledb.DatabaseError as ex:
-                raise SqlmapConnectionException(ex)
+                raise GensqlConnectionException(ex)
 
         self.initCursor()
         self.printConnected()

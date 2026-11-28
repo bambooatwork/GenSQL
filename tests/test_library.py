@@ -4,11 +4,11 @@
 Copyright (c) 2006-2026 sqlmap developers (https://sqlmap.org)
 See the file 'LICENSE' for copying permission
 
-Unit coverage for the library facade (import sqlmap; sqlmap.scan(...)).
+Unit coverage for the library facade (import gensql; gensql.scan(...)).
 
 The facade drives the engine out-of-process through a generated configuration file (the same '-c'
 mechanism the REST API uses) and reads back a '--report-json' report. These tests stub
-subprocess.Popen to (a) capture the argv/config sqlmap.scan() builds from its keyword options and
+subprocess.Popen to (a) capture the argv/config gensql.scan() builds from its keyword options and
 (b) feed back a canned report - keeping the test fast, offline and network-free (no real scan runs).
 
 stdlib unittest only (no pytest / no pip); works on Python 2.7 and 3.x.
@@ -23,7 +23,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import sqlmap
+import gensql_core as gensql
 
 
 class _FakePopen(object):
@@ -63,14 +63,14 @@ class TestLibraryFacade(unittest.TestCase):
 
     def test_requires_a_target(self):
         subprocess.Popen = self._realPopen  # never reached; guard fires first
-        self.assertRaises(sqlmap.SqlmapError, sqlmap.scan)
+        self.assertRaises(gensql.GensqlError, gensql.scan)
 
     def test_rejects_unknown_option(self):
         # a command line switch spelling (rather than a conf option name) must be rejected loudly
-        self.assertRaises(sqlmap.SqlmapError, sqlmap.scan, "http://target/?id=1", current_user=True)
+        self.assertRaises(gensql.GensqlError, gensql.scan, "http://target/?id=1", current_user=True)
 
     def test_options_go_through_config(self):
-        result = sqlmap.scan("http://target/vuln.php?id=1", technique="BEU", dumpTable=True,
+        result = gensql.scan("http://target/vuln.php?id=1", technique="BEU", dumpTable=True,
                              tbl="users", level=3, getBanner=True, raw=["--fresh-queries"])
         argv = _FakePopen.captured["argv"]
         config = _FakePopen.captured["config"]
@@ -78,7 +78,7 @@ class TestLibraryFacade(unittest.TestCase):
         self.assertIn("-c", argv)
         self.assertIn("--ignore-stdin", argv)
         self.assertIn("--fresh-queries", argv)                  # raw escape hatch stays on the CLI
-        # options land in the config using sqlmap's own (conf) names (ConfigParser lowercases keys)
+        # options land in the config using gensql's own (conf) names (ConfigParser lowercases keys)
         self.assertTrue(re.search(r"(?im)^url\s*=\s*http://target/vuln.php\?id=1$", config))
         self.assertTrue(re.search(r"(?im)^technique\s*=\s*BEU$", config))
         self.assertTrue(re.search(r"(?im)^tbl\s*=\s*users$", config))
@@ -94,7 +94,7 @@ class TestLibraryFacade(unittest.TestCase):
         self.assertEqual(result["data"][0]["value"], "3.45.1")
 
     def test_scan_from_request_uses_request_file(self):
-        sqlmap.scanFromRequest("/tmp/req.txt", technique="U")
+        gensql.scanFromRequest("/tmp/req.txt", technique="U")
         config = _FakePopen.captured["config"]
         self.assertTrue(re.search(r"(?im)^requestfile\s*=\s*/tmp/req.txt$", config))
         self.assertTrue(re.search(r"(?im)^technique\s*=\s*U$", config))
@@ -104,7 +104,7 @@ class TestLibraryFacade(unittest.TestCase):
             def __init__(self, argv, **kwargs):
                 _FakePopen.captured["argv"] = argv  # write nothing -> no report file
         subprocess.Popen = _NoReportPopen
-        self.assertRaises(sqlmap.SqlmapError, sqlmap.scan, "http://target/?id=1")
+        self.assertRaises(gensql.GensqlError, gensql.scan, "http://target/?id=1")
 
 
 class TestReportErrorCapture(unittest.TestCase):

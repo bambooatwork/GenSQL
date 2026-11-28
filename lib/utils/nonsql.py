@@ -88,7 +88,7 @@ def blockedStatus(code):
 
 def sqlErrorPresent(page):
     """True when the response carries a recognized SQL/DBMS error - either a DBMS-specific signature
-    from sqlmap's errors.xml (via htmlParser) or the generic 'SQL warning/error/syntax' marker. The
+    from gensql's errors.xml (via htmlParser) or the generic 'SQL warning/error/syntax' marker. The
     non-SQL detectors treat such a page as NOT a valid boolean template, so a payload that merely
     trips a back-end SQL syntax error cannot fake a true/false divergence and get a plainly SQL-
     injectable parameter mis-reported as NoSQL / XPath / LDAP / HQL."""
@@ -176,7 +176,7 @@ def userDecision(page):
     returning True/False, or None when no override is set (caller falls back to content comparison).
     Page-only: HTTP-code overrides (--code) stay per-engine, where the status line is available.
 
-    This routes the non-SQL boolean detectors through sqlmap's documented detection overrides - the
+    This routes the non-SQL boolean detectors through gensql's documented detection overrides - the
     same knobs the SQL engine honors - rather than discarding them for a fixed similarity ratio."""
     page = page or ""
     if getattr(conf, "string", None):

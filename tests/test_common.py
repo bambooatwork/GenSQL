@@ -42,7 +42,7 @@ from lib.core.enums import (
     SORT_ORDER,
 )
 from lib.core.exception import (
-    SqlmapSystemException,
+    GensqlSystemException,
 )
 from lib.core.settings import (
     NULL,
@@ -122,7 +122,7 @@ from lib.core.common import (
     zeroDepthSearch,
 )
 
-SCRATCH = tempfile.mkdtemp(prefix="sqlmap-tests-")   # per-run temp dir (portable; replaces a stale hardcoded path)
+SCRATCH = tempfile.mkdtemp(prefix="gensql-tests-")   # per-run temp dir (portable; replaces a stale hardcoded path)
 atexit.register(lambda: shutil.rmtree(SCRATCH, ignore_errors=True))
 
 
@@ -1279,10 +1279,10 @@ class TestCommonSafeCompare(unittest.TestCase):
 
 
 class TestCommonSafeExString(unittest.TestCase):
-    def test_sqlmap_exception_message(self):
+    def test_gensql_exception_message(self):
         from lib.core.common import getSafeExString
-        from lib.core.exception import SqlmapBaseException
-        self.assertEqual(getSafeExString(SqlmapBaseException("foobar")), "foobar")
+        from lib.core.exception import GensqlBaseException
+        self.assertEqual(getSafeExString(GensqlBaseException("foobar")), "foobar")
 
     def test_oserror_prefixed_with_type(self):
         from lib.core.common import getSafeExString
@@ -1366,7 +1366,7 @@ class TestCommonChunkSplit(unittest.TestCase):
         import random
         from lib.core.common import chunkSplitPostData
         from lib.core.patch import unisonRandom
-        # The pinned docstring value is produced under sqlmap's cross-version PRNG; install it
+        # The pinned docstring value is produced under gensql's cross-version PRNG; install it
         # (then restore the stdlib functions) so the expectation is deterministic here too.
         _saved = (random.choice, random.randint, random.sample, random.seed)
         unisonRandom()
@@ -1759,11 +1759,11 @@ class TestFileHelpers(unittest.TestCase):
         self.assertFalse(checkFile("/no/such/path_xyz_123", raiseOnError=False))
 
     def test_check_file_missing_raises(self):
-        with self.assertRaises(SqlmapSystemException):
+        with self.assertRaises(GensqlSystemException):
             checkFile("/no/such/path_xyz_123", raiseOnError=True)
 
     def test_is_zip_file_wordlist(self):
-        # paths.WORDLIST is a zip-compressed wordlist shipped with sqlmap
+        # paths.WORDLIST is a zip-compressed wordlist shipped with gensql
         self.assertTrue(isZipFile(paths.WORDLIST))
 
     def test_is_zip_file_plain_text(self):

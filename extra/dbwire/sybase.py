@@ -11,8 +11,8 @@ Minimal pure-python Sybase ASE client speaking TDS 5.0 (stdlib only, no pymssql/
 Sybase and Microsoft share the 8-byte TDS packet framing (reused from tds.py) and part company at the
 login: ASE speaks TDS 5.0, which means a fixed-layout LOGINREC instead of LOGIN7, a capability
 negotiation, SQL sent as a LANGUAGE token in a normal packet, and results described by ROWFMT rather than
-COLMETADATA. Cleartext login only. Read-oriented for sqlmap: execute() takes a fully-formed query string,
-binary values come back as bytes (sqlmap hex-encodes them).
+COLMETADATA. Cleartext login only. Read-oriented for gensql: execute() takes a fully-formed query string,
+binary values come back as bytes (gensql hex-encodes them).
 
 Two encodings look like their Microsoft namesakes and are not: DECIMAL/NUMERIC carries a big-endian
 magnitude with 1 meaning *negative* (Microsoft is little-endian with 1 meaning positive), and DONE reports
@@ -240,7 +240,7 @@ def _decode_value(col, raw, codec):
     if t in (_T_BIGTIME, _T_BIGTIMEN):
         return _decode_bigdatetime(raw, time_only=True)
     if t in _BINARY_TYPES:
-        return raw                                      # sqlmap hex-encodes binary columns
+        return raw                                      # gensql hex-encodes binary columns
     if t == _T_UNITEXT or col.usertype in _UNICODE_USERTYPES:
         return raw.decode("utf-16-le", "replace")
     if t in (_T_CHAR, _T_VARCHAR, _T_NVARCHAR, _T_LONGCHAR, _T_TEXT):
@@ -332,7 +332,7 @@ class Connection(object):
         return Cursor(self)
 
     def commit(self):
-        pass  # sqlmap issues autonomous statements; ASE is in unchained (auto-commit) mode by default
+        pass  # gensql issues autonomous statements; ASE is in unchained (auto-commit) mode by default
 
     def rollback(self):
         pass

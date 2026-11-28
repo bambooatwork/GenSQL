@@ -26,7 +26,7 @@ between elements can introduce whole XSLT instructions, while input landing insi
 carry an XPath expression. Nothing is inferred from a payload merely "looking like" it worked - every
 tier is confirmed by a per-run random sentinel or by a value the application cannot produce by itself.
 
-Once an injection is confirmed in the ELEMENT slot, sqlmap also probes the processor's extension bridges
+Once an injection is confirmed in the ELEMENT slot, gensql also probes the processor's extension bridges
 (PHP php:function, Xalan java:) - each confirmed by a deterministic self-check, never by the unreliable
 function-available(). A confirmed read bridge gives arbitrary file read even on an XSLT 1.0 engine, where
 document() only loads XML and unparsed-text() is unavailable, so it is used for the automatic harvest and
@@ -114,7 +114,7 @@ def _replaceSegment(place, parameter, value):
 
 
 def _send(place, parameter, value):
-    """One request with the target parameter set to `value`, reusing sqlmap's request machinery so the
+    """One request with the target parameter set to `value`, reusing gensql's request machinery so the
     URL, cookies, headers, proxy and delay all behave exactly as in a normal run.
 
     The value is URL-encoded (as '--ssti' already does). A stylesheet payload is XML, so it legitimately
@@ -618,7 +618,7 @@ def xsltScan():
             wantsExec = any(conf.get(_) for _ in ("osCmd", "osShell"))
 
             # --os-cmd / --os-shell: command execution runs ONLY when explicitly asked, exactly like the
-            # SQL and SSTI takeover. Without an exec bridge sqlmap says so rather than pretending.
+            # SQL and SSTI takeover. Without an exec bridge gensql says so rather than pretending.
             if wantsExec:
                 if execBridge is None:
                     # naming java: here was misleading: it IS an exec-capable namespace in general, but

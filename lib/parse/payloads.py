@@ -15,7 +15,7 @@ from lib.core.compat import xrange
 from lib.core.data import conf
 from lib.core.data import paths
 from lib.core.datatype import AttribDict
-from lib.core.exception import SqlmapInstallationException
+from lib.core.exception import GensqlInstallationException
 from lib.core.settings import PAYLOAD_XML_FILES
 
 def cleanupVals(text, tag):
@@ -96,7 +96,7 @@ def loadBoundaries():
         errMsg = "something appears to be wrong with "
         errMsg += "the file '%s' ('%s'). Please make " % (paths.BOUNDARIES_XML, getSafeExString(ex))
         errMsg += "sure that you haven't made any changes to it"
-        raise SqlmapInstallationException(errMsg)
+        raise GensqlInstallationException(errMsg)
 
     root = doc.getroot()
     parseXmlNode(root)
@@ -112,7 +112,7 @@ def loadPayloads():
     """
 
     for payloadFile in PAYLOAD_XML_FILES:
-        payloadFilePath = os.path.join(paths.SQLMAP_XML_PAYLOADS_PATH, payloadFile)
+        payloadFilePath = os.path.join(paths.GENSQL_XML_PAYLOADS_PATH, payloadFile)
 
         try:
             doc = et.parse(payloadFilePath)
@@ -120,7 +120,7 @@ def loadPayloads():
             errMsg = "something appears to be wrong with "
             errMsg += "the file '%s' ('%s'). Please make " % (payloadFilePath, getSafeExString(ex))
             errMsg += "sure that you haven't made any changes to it"
-            raise SqlmapInstallationException(errMsg)
+            raise GensqlInstallationException(errMsg)
 
         root = doc.getroot()
         parseXmlNode(root)

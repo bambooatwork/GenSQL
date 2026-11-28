@@ -29,7 +29,7 @@ from extra.dbwire import http_origin
 from extra.dbwire import ProgrammingError
 
 def _convert(value, coltype):
-    # normalize Presto/Trino JSON cells for sqlmap: VARBINARY arrives base64-encoded (decode to bytes so
+    # normalize Presto/Trino JSON cells for gensql: VARBINARY arrives base64-encoded (decode to bytes so
     # direct()'s binary handling hex-encodes it), ARRAY/MAP/ROW arrive as JSON structures (serialize to text)
     if value is None:
         return value
@@ -86,7 +86,7 @@ class Connection(object):
         self._timeout = timeout
         self._headers = {"Content-Type": "text/plain"}
         for prefix in ("X-Presto-", "X-Trino-"):
-            self._headers[prefix + "User"] = user or "sqlmap"
+            self._headers[prefix + "User"] = user or "gensql"
             self._headers[prefix + "Source"] = "dbwire"
             # only send Catalog/Schema when supplied: a Schema without a Catalog makes Trino reject every
             # request ("Schema is set but catalog is not"), so never force a "default" schema

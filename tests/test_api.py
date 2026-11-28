@@ -4,7 +4,7 @@
 Copyright (c) 2006-2026 sqlmap developers (https://sqlmap.org)
 See the file 'LICENSE' for copying permission
 
-Unit tests for the sqlmap REST API (lib/utils/api.py).
+Unit tests for the gensql REST API (lib/utils/api.py).
 
 Two complementary angles:
   1. Pure helpers / objects called directly (is_admin, validate_task_options,
@@ -299,7 +299,7 @@ class TestStdDbOutAndLogRecorder(unittest.TestCase):
     def test_logrecorder_emit_stores_log(self):
         import logging
         rec = api.LogRecorder()
-        record = logging.LogRecord("sqlmap", logging.INFO, __file__, 1, "hello %s", ("world",), None)
+        record = logging.LogRecord("gensql", logging.INFO, __file__, 1, "hello %s", ("world",), None)
         rec.emit(record)
         rows = self.db.execute("SELECT taskid, level, message FROM logs")
         self.assertEqual(len(rows), 1)

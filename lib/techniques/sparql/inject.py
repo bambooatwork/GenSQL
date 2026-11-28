@@ -12,7 +12,7 @@ An application that concatenates user input into a SPARQL query hands over the w
 language, not just a value. The typical surface is a search feature whose input lands inside a string
 literal in a FILTER (FILTER(?name = "<input>")) or a numeric/term position. Breaking out of that literal
 turns the FILTER into an attacker-controlled boolean, which is a boolean-based blind oracle: the row the
-query returns appears or disappears according to a condition sqlmap controls.
+query returns appears or disappears according to a condition gensql controls.
 
   detect   break the literal, then confirm a reproducible true/false differential (1=1 vs 1=2)
   confirm  a SPARQL-only construct (isIRI / BOUND-of-a-subquery) that plain SQL does not evaluate,
@@ -58,7 +58,7 @@ from lib.core.settings import SPARQL_ERROR_SIGNATURES
 from lib.core.settings import SPARQL_MAX_LENGTH
 from lib.core.settings import SPARQL_MAX_PREDICATES
 from lib.core.settings import SPARQL_MAX_RECORDS
-from lib.core.settings import SQLMAP_ENVIRONMENT_PREFIX
+from lib.core.settings import GENSQL_ENVIRONMENT_PREFIX
 from lib.core.settings import UPPER_RATIO_BOUND
 from lib.request.connect import Connect as Request
 from lib.utils.xrange import xrange
@@ -85,7 +85,7 @@ Boundary = namedtuple("Boundary", ("prefix", "suffix", "base"))
 # alone decides whether any row is returned).
 #
 # NOTE every boundary is built with SPARQL's `||` and NEVER `&&`: a raw '&' inside a GET value is the
-# parameter delimiter, so sqlmap would split the request and the query would arrive truncated (a 500 that
+# parameter delimiter, so gensql would split the request and the query would arrive truncated (a 500 that
 # looks like a dead oracle). '||' with a base value that matches nothing reduces the FILTER to the
 # injected predicate, which is exactly what the extraction oracle needs.
 #   (true_break, false_break, prefix, suffix, base)
@@ -146,7 +146,7 @@ def _replaceSegment(place, parameter, value):
 
 
 def _send(place, parameter, value, raw=False):
-    """One HTTP request with the target parameter set to `value`, reusing sqlmap's request machinery so
+    """One HTTP request with the target parameter set to `value`, reusing gensql's request machinery so
     URL, cookies, headers, proxy, delay and encoding all behave exactly as in a normal run.
 
     `raw=True` returns the body even for a 5xx status. The boolean oracle must NEVER see it (a 500 is not
@@ -402,7 +402,7 @@ def _inferString(truth, inner, maxLen=SPARQL_MAX_LENGTH):
             # the bisection is bounded, so a value at the bound is a FLOOR, not a measurement - saying
             # nothing here hands back a prefix that reads exactly like a complete IRI or literal
             logger.warning("value is at least %d characters; it is truncated at the cap "
-                           "(raise it with %s_SPARQL_MAX_LENGTH)" % (maxLen, SQLMAP_ENVIRONMENT_PREFIX))
+                           "(raise it with %s_SPARQL_MAX_LENGTH)" % (maxLen, GENSQL_ENVIRONMENT_PREFIX))
 
         chars = []
         last = len(_CS_ORDS) - 1
@@ -458,7 +458,7 @@ def _dumpGraph(truth):
                 % ("at least " if saturated else "", predicates, triples))
     if saturated:
         logger.warning("the predicate count hit the %d cap, so the list below is partial "
-                       "(raise it with %s_SPARQL_MAX_PREDICATES)" % (SPARQL_MAX_PREDICATES, SQLMAP_ENVIRONMENT_PREFIX))
+                       "(raise it with %s_SPARQL_MAX_PREDICATES)" % (SPARQL_MAX_PREDICATES, GENSQL_ENVIRONMENT_PREFIX))
 
     predRows = []
     for offset in xrange(min(predicates, SPARQL_MAX_PREDICATES)):

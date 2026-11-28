@@ -11,26 +11,26 @@ from .records import OracleUndecided
 
 def _sanitize(s):
     """Escape C0/DEL/C1 control bytes in recovered DB content before it is logged - a stored
-    value can carry ANSI/OSC sequences that would otherwise drive or forge the sqlmap console."""
+    value can carry ANSI/OSC sequences that would otherwise drive or forge the gensql console."""
     if not isinstance(s, type(u"")):
         return s
     return "".join(c if (u" " <= c < u"\x7f") or c > u"\x9f" else "\\x%02x" % ord(c) for c in s)
 
 
 def buildHandler():
-    """Build the sqlmap dbmsHandler that drives enumeration through this engine when
-    the back-end cannot be (or should not be) fingerprinted. sqlmap-core imports are
+    """Build the gensql dbmsHandler that drives enumeration through this engine when
+    the back-end cannot be (or should not be) fingerprinted. gensql-core imports are
     deferred here so the engine above stays dependency-free for standalone use.
 
     The user still commands *what* to retrieve (--banner / --tables / --dump / ...);
     esperanto only works out *how* on a dialect it discovers from scratch, and every
-    probe rides sqlmap's own boolean inference (request / comparison / WAF stack)."""
+    probe rides gensql's own boolean inference (request / comparison / WAF stack)."""
     from lib.core.data import conf
     from lib.core.data import kb
     from lib.core.data import logger
     from lib.core.enums import CHARSET_TYPE
     from lib.core.enums import EXPECTED
-    from lib.core.exception import SqlmapDataException
+    from lib.core.exception import GensqlDataException
     from lib.request.inject import checkBooleanExpression
     from lib.request.inject import getValue
     from plugins.generic.enumeration import Enumeration
@@ -70,7 +70,7 @@ def buildHandler():
                     esp.discover()
                 except RuntimeError:
                     # no usable boolean-blind vector on this target - retry with any technique
-                    # sqlmap detected (UNION/error/time); may hit the CONCAT limitation above
+                    # gensql detected (UNION/error/time); may hit the CONCAT limitation above
                     esp = Esperanto(lambda condition: checkBooleanExpression(condition), retries=2)
                     logger.info("Esperanto retrying discovery via any available inference technique")
                     try:
@@ -78,7 +78,7 @@ def buildHandler():
                     except RuntimeError as ex:
                         # genuinely unusable (unstable target, or no substring/pattern
                         # primitive) - stop cleanly instead of surfacing an internal traceback
-                        raise SqlmapDataException("Esperanto could not establish a reliable extraction oracle on this target (%s)" % ex)
+                        raise GensqlDataException("Esperanto could not establish a reliable extraction oracle on this target (%s)" % ex)
                 logger.info("Esperanto dialect verdict: %s" % (esp.identify().get("product") or "unknown"))
                 esp._progress = lambda value: logger.info("retrieved: %s" % _sanitize(value))  # live feedback (sanitized)
                 self._esp = esp
@@ -242,7 +242,7 @@ def buildHandler():
             if db:
                 infoMsg += " in database '%s'" % db
             logger.info(infoMsg)
-            # sqlmap row-SELECTORS change WHICH rows come back, so REFUSE (don't silently return
+            # gensql row-SELECTORS change WHICH rows come back, so REFUSE (don't silently return
             # different data): --where filters, --start offsets. --stop is honored as a row cap.
             if getattr(conf, "dumpWhere", None):
                 logger.error("Esperanto cannot honor --where; refusing rather than returning unfiltered rows")

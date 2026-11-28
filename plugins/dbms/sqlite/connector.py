@@ -16,8 +16,8 @@ from lib.core.common import getSafeExString
 from lib.core.convert import getText
 from lib.core.data import conf
 from lib.core.data import logger
-from lib.core.exception import SqlmapConnectionException
-from lib.core.exception import SqlmapMissingDependence
+from lib.core.exception import GensqlConnectionException
+from lib.core.exception import GensqlMissingDependence
 from plugins.generic.connector import Connector as GenericConnector
 
 class Connector(GenericConnector):
@@ -56,12 +56,12 @@ class Connector(GenericConnector):
                 except ImportError:
                     errMsg = "GenSQL requires 'python-sqlite' third-party library "
                     errMsg += "in order to directly connect to the database '%s'" % self.db
-                    raise SqlmapMissingDependence(errMsg)
+                    raise GensqlMissingDependence(errMsg)
 
                 self.__sqlite = sqlite
                 self.connector = self.__sqlite.connect(database=self.db, check_same_thread=False, timeout=conf.timeout)
             except (self.__sqlite.DatabaseError, self.__sqlite.OperationalError) as ex:
-                raise SqlmapConnectionException(getSafeExString(ex))
+                raise GensqlConnectionException(getSafeExString(ex))
 
         self.initCursor()
         self.printConnected()
@@ -79,7 +79,7 @@ class Connector(GenericConnector):
         except self.__sqlite.OperationalError as ex:
             logger.log(logging.WARN if conf.dbmsHandler else logging.DEBUG, "(remote) '%s'" % getSafeExString(ex))
         except self.__sqlite.DatabaseError as ex:
-            raise SqlmapConnectionException(getSafeExString(ex))
+            raise GensqlConnectionException(getSafeExString(ex))
 
         self.connector.commit()
 

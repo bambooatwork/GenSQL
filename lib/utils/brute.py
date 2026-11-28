@@ -34,9 +34,9 @@ from lib.core.decorators import stackedmethod
 from lib.core.enums import DBMS
 from lib.core.enums import HASHDB_KEYS
 from lib.core.enums import PAYLOAD
-from lib.core.exception import SqlmapDataException
-from lib.core.exception import SqlmapMissingMandatoryOptionException
-from lib.core.exception import SqlmapNoneDataException
+from lib.core.exception import GensqlDataException
+from lib.core.exception import GensqlMissingMandatoryOptionException
+from lib.core.exception import GensqlNoneDataException
 from lib.core.settings import BRUTE_COLUMN_EXISTS_TEMPLATE
 from lib.core.settings import BRUTE_TABLE_EXISTS_TEMPLATE
 from lib.core.settings import METADB_SUFFIX
@@ -79,7 +79,7 @@ def tableExists(tableFile, regex=None):
         errMsg = "can't use table existence check because of detected invalid results "
         errMsg += "(most likely caused by inability of the used injection "
         errMsg += "to distinguish erroneous results)"
-        raise SqlmapDataException(errMsg)
+        raise GensqlDataException(errMsg)
 
     pushValue(conf.db)
 
@@ -199,7 +199,7 @@ def columnExists(columnFile, regex=None):
 
     if not conf.tbl:
         errMsg = "missing table parameter"
-        raise SqlmapMissingMandatoryOptionException(errMsg)
+        raise GensqlMissingMandatoryOptionException(errMsg)
 
     if conf.db and Backend.getIdentifiedDbms() in UPPER_CASE_DBMSES:
         conf.db = conf.db.upper()
@@ -210,7 +210,7 @@ def columnExists(columnFile, regex=None):
         errMsg = "can't use column existence check because of detected invalid results "
         errMsg += "(most likely caused by inability of the used injection "
         errMsg += "to distinguish erroneous results)"
-        raise SqlmapDataException(errMsg)
+        raise GensqlDataException(errMsg)
 
     message = "which common columns (wordlist) file do you want to use?\n"
     message += "[1] default '%s' (press Enter)\n" % columnFile
@@ -346,7 +346,7 @@ def fileExists(pathFile):
 
     try:
         conf.dbmsHandler.readFile(randomStr())
-    except SqlmapNoneDataException:
+    except GensqlNoneDataException:
         pass
     except:
         kb.bruteMode = False
@@ -372,7 +372,7 @@ def fileExists(pathFile):
 
             try:
                 result = unArrayizeValue(conf.dbmsHandler.readFile(path))
-            except SqlmapNoneDataException:
+            except GensqlNoneDataException:
                 result = None
 
             kb.locks.io.acquire()

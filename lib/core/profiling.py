@@ -17,13 +17,13 @@ def profile(profileOutputFile=None):
     """
 
     if profileOutputFile is None:
-        profileOutputFile = os.path.join(paths.SQLMAP_OUTPUT_PATH, "sqlmap_profile.raw")
+        profileOutputFile = os.path.join(paths.GENSQL_OUTPUT_PATH, "gensql_profile.raw")
 
     if os.path.exists(profileOutputFile):
         os.remove(profileOutputFile)
 
-    # Start sqlmap main function and generate a raw profile file
-    # Note: run() would exec inside __main__, which on pip installs is the console script, not sqlmap.py
+    # Start gensql main function and generate a raw profile file
+    # Note: run() would exec inside __main__, which on pip installs is the console script, not gensql_core.py
     from lib.controller.controller import start
     cProfile.runctx("start()", {"start": start}, {}, profileOutputFile)
 

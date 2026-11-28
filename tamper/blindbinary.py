@@ -31,7 +31,7 @@ def _balancedEnd(payload, start):
     return -1
 
 def _unwrapIsnull(query):
-    """Rewrites sqlmap's MySQL NULL wrapper 'IFNULL(<x>,<y>)' into '(IF(<x> IS NULL,<y>,<x>))'."""
+    """Rewrites gensql's MySQL NULL wrapper 'IFNULL(<x>,<y>)' into '(IF(<x> IS NULL,<y>,<x>))'."""
     retVal = query
 
     while True:
@@ -162,7 +162,7 @@ def tamper(payload, **kwargs):
 
     def _mssql(query, rest):
         position, operator, value = rest.group(1), rest.group(2), int(rest.group(3))
-        # shed sqlmap's SQL Server retrieval wrapper 'ISNULL(CAST(<x> AS NVARCHAR(<n>)),CHAR(<m>))' -> '(<x>)':
+        # shed gensql's SQL Server retrieval wrapper 'ISNULL(CAST(<x> AS NVARCHAR(<n>)),CHAR(<m>))' -> '(<x>)':
         # CHAR()/CAST are themselves scored by ASCII/SUBSTRING-class WAFs (unlike MySQL's 0x20 hex), so for a
         # clean inner query the whole read goes function-free (NULLs then read as end-of-string)
         query = re.sub(r"(?i)ISNULL\(CAST\((.+?) AS NVARCHAR\(\d+\)\),\s*CHAR\(\d+\)\)", r"(\1)", query)

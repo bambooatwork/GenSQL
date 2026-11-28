@@ -30,7 +30,7 @@ DEBUG = False
 
 # A benign file with random content/name that the XXE endpoint can disclose via a file://
 # external entity, so '--xxe --file-read' has a target in the vuln-test. Randomized (never a
-# static literal) to match sqlmap's below-the-radar convention, so nothing here becomes a
+# static literal) to match gensql's below-the-radar convention, so nothing here becomes a
 # blacklistable signature. In-process server, so callers read these same values.
 XXE_READ_MARKER = "".join(random.choice(string.ascii_lowercase + string.digits) for _ in range(20))
 XXE_READ_FILE = os.path.join(tempfile.gettempdir(), "%s.txt" % "".join(random.choice(string.ascii_lowercase) for _ in range(12)))
@@ -263,7 +263,7 @@ def nosql_match(params):
 # --- HQL endpoint (vulnerable Hibernate ORM search over a single mapped entity) -------------------
 # The query "FROM Users u WHERE u.name = '<input>'" is built by string concatenation; the evaluator
 # below reproduces just enough HQL semantics (boolean logic, EXISTS, scalar sub-queries, path
-# resolution) to make sqlmap's --hql engine detect, fingerprint, leak the entity, enumerate mapped
+# resolution) to make gensql's --hql engine detect, fingerprint, leak the entity, enumerate mapped
 # attributes and blindly extract their values. Unlike the local Hibernate lab, this endpoint reflects
 # the parser diagnostic, so it also exercises the error-based entity-leak path.
 
@@ -528,7 +528,7 @@ def _odata_eval(entity, expr):
 
 
 def _odata_atom(entity, atom):
-    """Evaluate one leaf OData boolean atom against one entity, mirroring the shapes sqlmap emits. Raises
+    """Evaluate one leaf OData boolean atom against one entity, mirroring the shapes gensql emits. Raises
     _ODataError on an unknown property (a 400 surface)."""
 
     atom = atom.strip()
@@ -758,7 +758,7 @@ WAF_RULES = (
     (r"<script", 6),
 )
 WAF_THRESHOLD = {1: 6, 2: 4, 3: 2, 4: 8, 5: 5}      # security_level -> cumulative score that triggers a block
-WAF_SCANNER_UA = r"(?i)\b(?:sqlmap|nikto|nessus|acunetix|nmap|masscan|w3af|havij|wpscan|dirbuster|arachni)\b"
+WAF_SCANNER_UA = r"(?i)\b(?:gensql|nikto|nessus|acunetix|nmap|masscan|w3af|havij|wpscan|dirbuster|arachni)\b"
 WAF_SCANNER_UA_WEIGHT = 3       # CRS 913100-style: constant score for a scanner User-Agent, stacked with the payload score
 
 # Levels 4-5 model a libinjection-class WAF (e.g. OWASP CRS rule 942100): ANY boolean-comparison
@@ -981,7 +981,7 @@ def _ldap_row_to_obj(row):
 # --- GraphQL endpoint (vulnerable Apollo-style, backed by the same SQLite database) ----------
 
 # Hard-coded introspection response matching the schema below. Every GraphQL tool (including
-# sqlmap's --graphql engine) uses this to discover fields, arguments, and types.
+# gensql's --graphql engine) uses this to discover fields, arguments, and types.
 def _graphql_introspection():
     return {
         "data": {
@@ -1603,7 +1603,7 @@ class ReqHandler(BaseHTTPRequestHandler):
 
         if self.url == "/fp":
             # False-positive battery traps (exercised on demand by '--fp-test'). Every trap is
-            # deliberately NON-injectable but baits a specific FP defense; sqlmap must report "not
+            # deliberately NON-injectable but baits a specific FP defense; gensql must report "not
             # injectable" for all of them (each is paired, in FP_TESTS, with a real injectable twin).
             trap = self.params.get("trap", "reflect")
             idv = self.params.get("id", "1")

@@ -42,7 +42,7 @@ from lib.core.common import setTechnique
 from lib.core.enums import CHARSET_TYPE
 from lib.core.enums import PAYLOAD
 from lib.core.enums import PLACE
-from lib.core.exception import SqlmapSyntaxException
+from lib.core.exception import GensqlSyntaxException
 from lib.core.settings import PARTIAL_VALUE_MARKER
 from lib.core.agent import agent
 from lib.core.unescaper import unescaper
@@ -1709,10 +1709,10 @@ class TestConfigUnion(unittest.TestCase):
         self.assertEqual((conf.uColsStart, conf.uColsStop), (3, 9))
 
     def test_non_integer_range_raises(self):
-        self.assertRaises(SqlmapSyntaxException, uu.configUnion, char="NULL", columns="abc")
+        self.assertRaises(GensqlSyntaxException, uu.configUnion, char="NULL", columns="abc")
 
     def test_inverted_range_raises(self):
-        self.assertRaises(SqlmapSyntaxException, uu.configUnion, char="NULL", columns="9-2")
+        self.assertRaises(GensqlSyntaxException, uu.configUnion, char="NULL", columns="9-2")
 
     def test_non_string_char_ignored(self):
         # a non-string char leaves kb.uChar untouched (early return)

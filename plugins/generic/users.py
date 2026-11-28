@@ -39,8 +39,8 @@ from lib.core.enums import DBMS
 from lib.core.enums import EXPECTED
 from lib.core.enums import FORK
 from lib.core.enums import PAYLOAD
-from lib.core.exception import SqlmapNoneDataException
-from lib.core.exception import SqlmapUserQuitException
+from lib.core.exception import GensqlNoneDataException
+from lib.core.exception import GensqlUserQuitException
 from lib.core.settings import CURRENT_USER
 from lib.core.settings import PLUS_ONE_DBMSES
 from lib.core.threads import getCurrentThreadData
@@ -141,7 +141,7 @@ class Users(object):
                 return kb.data.cachedUsers
             elif not isNumPosStrValue(count):
                 errMsg = "unable to retrieve the number of database users"
-                raise SqlmapNoneDataException(errMsg)
+                raise GensqlNoneDataException(errMsg)
 
             plusOne = Backend.getIdentifiedDbms() in PLUS_ONE_DBMSES
             indexRange = getLimitRange(count, plusOne=plusOne)
@@ -368,7 +368,7 @@ class Users(object):
             if choice == 'N':
                 pass
             elif choice == 'Q':
-                raise SqlmapUserQuitException
+                raise GensqlUserQuitException
             else:
                 attackCachedUsersPasswords()
 
@@ -663,7 +663,7 @@ class Users(object):
         if not kb.data.cachedUsersPrivileges:
             errMsg = "unable to retrieve the privileges "
             errMsg += "for the database users"
-            raise SqlmapNoneDataException(errMsg)
+            raise GensqlNoneDataException(errMsg)
 
         for user, privileges in kb.data.cachedUsersPrivileges.items():
             if isAdminFromPrivileges(privileges):

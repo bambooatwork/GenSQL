@@ -8,7 +8,7 @@ lib/techniques/cloud/__init__.py
 Cloud/Serverless injection techniques package initializer.
 
 Author: Jeevraj
-Framework: JeevSQL (based on sqlmap)
+Framework: JeevSQL (based on gensql)
 """
 
 from lib.techniques.cloud.lambda_inject import CloudInjector

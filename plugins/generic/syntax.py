@@ -11,7 +11,7 @@ from lib.core.common import Backend
 from lib.core.convert import getBytes
 from lib.core.data import conf
 from lib.core.enums import DBMS
-from lib.core.exception import SqlmapUndefinedMethod
+from lib.core.exception import GensqlUndefinedMethod
 
 class Syntax(object):
     """
@@ -50,4 +50,4 @@ class Syntax(object):
     def escape(expression, quote=True):
         errMsg = "'escape' method must be defined "
         errMsg += "inside the specific DBMS plugin"
-        raise SqlmapUndefinedMethod(errMsg)
+        raise GensqlUndefinedMethod(errMsg)

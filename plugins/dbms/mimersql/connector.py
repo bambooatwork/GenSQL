@@ -15,7 +15,7 @@ import logging
 from lib.core.common import getSafeExString
 from lib.core.data import conf
 from lib.core.data import logger
-from lib.core.exception import SqlmapConnectionException
+from lib.core.exception import GensqlConnectionException
 from plugins.generic.connector import Connector as GenericConnector
 
 class Connector(GenericConnector):
@@ -34,7 +34,7 @@ class Connector(GenericConnector):
             # configuration, not connect() kwargs); the previous hostname/username/... kwargs raised a TypeError
             self.connector = mimerpy.connect(dsn=self.db, user=str(self.user), password=str(self.password))
         except Exception as ex:
-            raise SqlmapConnectionException(getSafeExString(ex))
+            raise GensqlConnectionException(getSafeExString(ex))
 
         self.initCursor()
         self.printConnected()
@@ -52,7 +52,7 @@ class Connector(GenericConnector):
         except (mimerpy.OperationalError, mimerpy.ProgrammingError) as ex:
             logger.log(logging.WARN if conf.dbmsHandler else logging.DEBUG, "(remote) %s" % getSafeExString(ex))
         except mimerpy.InternalError as ex:
-            raise SqlmapConnectionException(getSafeExString(ex))
+            raise GensqlConnectionException(getSafeExString(ex))
 
         self.connector.commit()
 

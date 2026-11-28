@@ -47,7 +47,7 @@ from lib.core.enums import CONTENT_STATUS
 from lib.core.enums import CONTENT_TYPE
 from lib.core.enums import MKSTEMP_PREFIX
 from lib.core.enums import PAYLOAD
-from lib.core.exception import SqlmapConnectionException
+from lib.core.exception import GensqlConnectionException
 from lib.core.log import LOGGER_HANDLER
 from lib.core.optiondict import optDict
 from lib.core.settings import IS_WIN
@@ -379,7 +379,7 @@ class Task(object):
             self.process = Popen([sys.executable or "python", "gensql.py", "--api", "-c", configFile], shell=False, close_fds=not IS_WIN)
         elif os.path.exists(os.path.join(os.getcwd(), "gensql.py")):
             self.process = Popen([sys.executable or "python", "gensql.py", "--api", "-c", configFile], shell=False, cwd=os.getcwd(), close_fds=not IS_WIN)
-        elif os.path.exists(os.path.join(os.path.abspath(os.path.dirname(sys.argv[0])), "sqlmap.py")):
+        elif os.path.exists(os.path.join(os.path.abspath(os.path.dirname(sys.argv[0])), "gensql_core.py")):
             self.process = Popen([sys.executable or "python", "gensql.py", "--api", "-c", configFile], shell=False, cwd=os.path.join(os.path.abspath(os.path.dirname(sys.argv[0]))), close_fds=not IS_WIN)
         else:
             self.process = Popen(["gensql", "--api", "-c", configFile], shell=False, close_fds=not IS_WIN)
@@ -477,7 +477,7 @@ def setRestAPILog():
             conf.databaseCursor = Database(conf.database)
             conf.databaseCursor.connect("client")
         except sqlite3.OperationalError as ex:
-            raise SqlmapConnectionException("%s ('%s')" % (ex, conf.database))
+            raise GensqlConnectionException("%s ('%s')" % (ex, conf.database))
 
         # Set a logging handler that writes log messages to a IPC database
         logger.removeHandler(LOGGER_HANDLER)
@@ -867,9 +867,9 @@ def download(taskid, target, filename):
         logger.warning("[%s] Invalid task ID provided to download()" % taskid)
         return jsonize({"success": False, "message": "Invalid task ID"})
 
-    path = os.path.abspath(os.path.join(paths.SQLMAP_OUTPUT_PATH, target, filename))
+    path = os.path.abspath(os.path.join(paths.GENSQL_OUTPUT_PATH, target, filename))
     # Prevent file path traversal
-    if not path.startswith(os.path.join(paths.SQLMAP_OUTPUT_PATH, "")):
+    if not path.startswith(os.path.join(paths.GENSQL_OUTPUT_PATH, "")):
         logger.warning("[%s] Forbidden path (%s)" % (taskid, target))
         return jsonize({"success": False, "message": "Forbidden path"})
 

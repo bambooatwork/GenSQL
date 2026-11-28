@@ -7,7 +7,7 @@ See the file 'LICENSE' for copying permission
 Unit tests for the generic plugin mixins covering:
 
   * plugins/generic/custom.py   - sqlQuery SELECT/non-query/stacked branches, the
-    MSSQL FROM rewrite, METADB suffix stripping, SqlmapNoneDataException handling,
+    MSSQL FROM rewrite, METADB suffix stripping, GensqlNoneDataException handling,
     and sqlFile.
   * plugins/generic/misc.py     - getRemoteTempPath (posix / windows-direct / MSSQL
     ErrorLog), getVersionFromBanner, delRemoteFile, createSupportTbl, likeOrExact.
@@ -237,12 +237,12 @@ class TestCustomSqlQuery(_GenericBase):
         self.assertIn("DROP TABLE users", calls["query"])
 
     def test_nonedata_exception_handled(self):
-        from lib.core.exception import SqlmapNoneDataException
+        from lib.core.exception import GensqlNoneDataException
         set_dbms("MySQL")
         c = Custom()
 
         def boom(*a, **k):
-            raise SqlmapNoneDataException("no data")
+            raise GensqlNoneDataException("no data")
 
         cmod.inject.getValue = boom
         # exception is swallowed and logged; output stays None
@@ -291,7 +291,7 @@ class TestCustomSqlFile(_GenericBase):
 class _TestMisc(Miscellaneous):
     """Miscellaneous with the OS/exec collaborators stubbed."""
 
-    cmdTblName = "sqlmapoutput"
+    cmdTblName = "gensqloutput"
 
     def __init__(self):
         Miscellaneous.__init__(self)
@@ -423,10 +423,10 @@ class TestMisc(_GenericBase):
         self.assertEqual(cond, "='%s'")
 
     def test_like_or_exact_invalid(self):
-        from lib.core.exception import SqlmapNoneDataException
+        from lib.core.exception import GensqlNoneDataException
         m = _TestMisc()
         mmod.readInput = lambda *a, **k: '9'
-        self.assertRaises(SqlmapNoneDataException, m.likeOrExact, "table")
+        self.assertRaises(GensqlNoneDataException, m.likeOrExact, "table")
 
 
 # --------------------------------------------------------------------------- #
@@ -533,7 +533,7 @@ class TestTakeover(_GenericBase):
         self.assertEqual(t.regCalls[-1], ("add", "HKLM\\Soft", "Name", "REG_SZ", "data"))
 
     def test_reg_add_missing_key_raises(self):
-        from lib.core.exception import SqlmapMissingMandatoryOptionException
+        from lib.core.exception import GensqlMissingMandatoryOptionException
         set_dbms("Microsoft SQL Server")
         conf.regKey = None
         conf.regVal = None
@@ -541,7 +541,7 @@ class TestTakeover(_GenericBase):
         conf.regType = None
         tmod.readInput = lambda *a, **k: ""    # empty -> missing mandatory option
         t = _TestTakeover()
-        self.assertRaises(SqlmapMissingMandatoryOptionException, t.regAdd)
+        self.assertRaises(GensqlMissingMandatoryOptionException, t.regAdd)
 
     def test_reg_del_confirmed(self):
         set_dbms("Microsoft SQL Server")
@@ -563,11 +563,11 @@ class TestTakeover(_GenericBase):
         self.assertEqual([c for c in t.regCalls if c[0] == "del"], [])
 
     def test_osbof_wrong_dbms_raises(self):
-        from lib.core.exception import SqlmapUnsupportedDBMSException
+        from lib.core.exception import GensqlUnsupportedDBMSException
         set_dbms("MySQL")
         conf.direct = True
         t = _TestTakeover()
-        self.assertRaises(SqlmapUnsupportedDBMSException, t.osBof)
+        self.assertRaises(GensqlUnsupportedDBMSException, t.osBof)
 
     def test_osbof_no_stacking_returns(self):
         set_dbms("Microsoft SQL Server")
@@ -578,14 +578,14 @@ class TestTakeover(_GenericBase):
         self.assertFalse(t.bofCalled)
 
     def test_ossmb_non_windows_raises(self):
-        from lib.core.exception import SqlmapUnsupportedDBMSException
+        from lib.core.exception import GensqlUnsupportedDBMSException
         set_dbms("MySQL")
         conf.direct = True
         t = _TestTakeover()
 
         # checkDbmsOs is a no-op here, so force the non-Windows OS explicitly
         self._force_os(OS.LINUX)
-        self.assertRaises(SqlmapUnsupportedDBMSException, t.osSmb)
+        self.assertRaises(GensqlUnsupportedDBMSException, t.osSmb)
         self.assertFalse(t.smbCalled)
 
     def test_ossmb_windows_invokes_smb(self):

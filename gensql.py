@@ -18,7 +18,7 @@ from __future__ import print_function
 # a name it does not know.
 # Options this CLI implements: _build_parser() defines them, and they reach the
 # engine through cmdLineOptions. Stripped from argv so the core parser never sees
-# a name it does not know. -f and -t are stripped because sqlmap gives those
+# a name it does not know. -f and -t are stripped because gensql gives those
 # letters different meanings (flush-session, traffic-file).
 _GENSQL_IMPLEMENTED_FLAGS = {
     "--ai-evade", "--api", "--auto-bypass",
@@ -148,8 +148,8 @@ try:
     from lib.core.data import cmdLineOptions, conf, kb
     from lib.core.datatype import OrderedSet
     from lib.core.enums import MKSTEMP_PREFIX
-    from lib.core.exception import (SqlmapBaseException, SqlmapShellQuitException,
-        SqlmapSilentQuitException, SqlmapUserQuitException)
+    from lib.core.exception import (GensqlBaseException, GensqlShellQuitException,
+        GensqlSilentQuitException, GensqlUserQuitException)
     from lib.core.option import init, initOptions
     from lib.core.patch import dirtyPatches, resolveCrossReferences
     from lib.core.settings import (GIT_PAGE, LAST_UPDATE_NAGGING_DAYS,
@@ -225,7 +225,7 @@ def printBanner(no_banner=False):
     if no_banner:
         return
     raw = JEEVSQL_BANNER
-    raw = re.sub(r"(?im).*built on sqlmap.*\n?", "", raw)
+    raw = re.sub(r"(?im).*built on gensql.*\n?", "", raw)
     dataToStdout(raw, forceOutput=True)
 
     loaded  = [k for k, v in FEATURES.items() if v]
@@ -314,7 +314,7 @@ RECON_HELP = """
 
 # ── Argument parser ───────────────────────────────────────────────────────────
 def _build_parser():
-    """Build the GenSQL argument parser — completely different from sqlmap."""
+    """Build the GenSQL argument parser — completely different from gensql."""
 
     p = argparse.ArgumentParser(
         prog="gensql",
@@ -651,7 +651,7 @@ def _map_to_core_flags(o):
     extras = []
 
     # Speed presets → delay + concurrent
-    # Note: sqlmap's max threads is 10 (beyond that it warns)
+    # Note: gensql's max threads is 10 (beyond that it warns)
     speed_map = {"slow": ("3", None), "normal": (None, None),
                  "fast": ("0", "5"), "turbo": ("0", "10")}
     if hasattr(o, "speed") and o.speed in speed_map:
@@ -1136,7 +1136,7 @@ def main():
 
         conf.showTime = True
 
-        # GenSQL legal notice (shorter, different from sqlmap)
+        # GenSQL legal notice (shorter, different from gensql)
         dataToStdout(
             C.GRAY + "\n  [" + C.YELLOW + "LEGAL" + C.GRAY + "] "
             + C.WHITE + LEGAL_DISCLAIMER + C.RESET + "\n\n",
@@ -1193,7 +1193,7 @@ def main():
                                     info("Crawling (%d): %r" % (i + 1, tgt))
                                     crawl(tgt)
                                 except Exception as ex:
-                                    if not isinstance(ex, SqlmapUserQuitException):
+                                    if not isinstance(ex, GensqlUserQuitException):
                                         error("Crawl: %s" % getSafeExString(ex))
                                     else: raise
                                 else:
@@ -1206,11 +1206,11 @@ def main():
                             fatal("Cannot start threads"); raise SystemExit
                         else: raise
 
-    except SqlmapUserQuitException:
+    except GensqlUserQuitException:
         if not conf.batch: warn("Scan aborted by user")
-    except (SqlmapSilentQuitException, bdb.BdbQuit): pass
-    except SqlmapShellQuitException: cmdLineOptions.sqlmapShell = False
-    except SqlmapBaseException as ex:
+    except (GensqlSilentQuitException, bdb.BdbQuit): pass
+    except GensqlShellQuitException: cmdLineOptions.gensqlShell = False
+    except GensqlBaseException as ex:
         fatal(getSafeExString(ex)); os._exitcode = 1; raise SystemExit
     except KeyboardInterrupt:
         try: print()
@@ -1263,13 +1263,13 @@ def main():
                 with openFile(conf.harFile, "w+") as f:
                     json.dump(conf.httpCollector.obtain(), fp=f, indent=4,
                               separators=(",", ": "))
-            except SqlmapBaseException: pass
+            except GensqlBaseException: pass
         if conf.get("api"): conf.databaseCursor.disconnect()
         if conf.get("dumper"): conf.dumper.flush()
         _ = time.time()
         while threading.active_count() > 1 and (time.time() - _) < THREAD_FINALIZATION_TIMEOUT:
             time.sleep(0.01)
-        if cmdLineOptions.get("sqlmapShell"):
+        if cmdLineOptions.get("gensqlShell"):
             cmdLineOptions.clear(); conf.clear(); kb.clear()
             conf.disableBanner = True; main()
 
@@ -1301,6 +1301,6 @@ if __name__ == "__main__":
             sys.exit(getattr(os, "_exitcode", 0))
 else:
     __import__("lib.controller.controller")
-    from lib.utils.library import scan, scanFromRequest, SqlmapError
+    from lib.utils.library import scan, scanFromRequest, GensqlError
 
-__all__ = ["scan", "scanFromRequest", "SqlmapError"]
+__all__ = ["scan", "scanFromRequest", "GensqlError"]

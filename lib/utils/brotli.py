@@ -5,7 +5,7 @@ Copyright (c) 2006-2026 sqlmap developers (https://sqlmap.org)
 See the file 'LICENSE' for copying permission
 """
 
-# Native, dependency-free Brotli (RFC 7932) decompressor, so sqlmap can advertise a browser-realistic
+# Native, dependency-free Brotli (RFC 7932) decompressor, so gensql can advertise a browser-realistic
 # 'Accept-Encoding: gzip, deflate, br' and read 'Content-Encoding: br' responses (common behind CDNs)
 # without pulling in the 'brotli'/'brotlicffi' third-party module. Decode-only: it is used solely to
 # inflate server responses (see lib/request/basic.py::decodePage). Validated byte-for-byte against the

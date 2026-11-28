@@ -15,8 +15,8 @@ import logging
 from lib.core.common import getSafeExString
 from lib.core.data import conf
 from lib.core.data import logger
-from lib.core.exception import SqlmapConnectionException
-from lib.core.exception import SqlmapUnsupportedFeatureException
+from lib.core.exception import GensqlConnectionException
+from lib.core.exception import GensqlUnsupportedFeatureException
 from lib.core.settings import IS_WIN
 from plugins.generic.connector import Connector as GenericConnector
 
@@ -32,7 +32,7 @@ class Connector(GenericConnector):
         if not IS_WIN:
             errMsg = "currently, direct connection to Microsoft Access database(s) "
             errMsg += "is restricted to Windows platforms"
-            raise SqlmapUnsupportedFeatureException(errMsg)
+            raise GensqlUnsupportedFeatureException(errMsg)
 
         self.initConnection()
         self.checkFileDb()
@@ -42,7 +42,7 @@ class Connector(GenericConnector):
             # Jet driver is 32-bit-only and absent on modern installs); honor supplied credentials, not Admin/empty
             self.connector = pyodbc.connect('Driver={Microsoft Access Driver (*.mdb, *.accdb)};Dbq=%s;Uid=%s;Pwd=%s;' % (self.db, self.user or "Admin", self.password or ""))
         except (pyodbc.Error, pyodbc.OperationalError) as ex:
-            raise SqlmapConnectionException(getSafeExString(ex))
+            raise GensqlConnectionException(getSafeExString(ex))
 
         self.initCursor()
         self.printConnected()
@@ -60,7 +60,7 @@ class Connector(GenericConnector):
         except (pyodbc.OperationalError, pyodbc.ProgrammingError) as ex:
             logger.log(logging.WARN if conf.dbmsHandler else logging.DEBUG, "(remote) %s" % getSafeExString(ex))
         except pyodbc.Error as ex:
-            raise SqlmapConnectionException(getSafeExString(ex))
+            raise GensqlConnectionException(getSafeExString(ex))
 
         self.connector.commit()
 

@@ -20,8 +20,8 @@ from lib.core.common import saveConfig
 from lib.core.data import paths
 from lib.core.defaults import defaults
 from lib.core.enums import MKSTEMP_PREFIX
-from lib.core.exception import SqlmapMissingDependence
-from lib.core.exception import SqlmapSystemException
+from lib.core.exception import GensqlMissingDependence
+from lib.core.exception import GensqlSystemException
 from lib.core.settings import IS_WIN
 from thirdparty.six.moves import configparser as _configparser
 
@@ -203,7 +203,7 @@ class NcursesUI:
         height, width = self.stdscr.getmaxyx()
         self.stdscr.attron(curses.color_pair(1) | curses.A_BOLD)
         self.stdscr.addstr(0, 0, " " * width)
-        self.stdscr.addstr(0, 1, "sqlmap")
+        self.stdscr.addstr(0, 1, "gensql")
         self.stdscr.attroff(curses.A_BOLD)
         right = "F2 Run  -  F10 Quit "
         try:
@@ -261,8 +261,8 @@ class NcursesUI:
             x += len(tab_text) + 1
 
     def _build_command(self):
-        """Assemble the equivalent sqlmap command line from the current field values"""
-        parts = ["sqlmap.py"]
+        """Assemble the equivalent gensql command line from the current field values"""
+        parts = ["gensql_core.py"]
         for opt in self.all_options:
             flag = opt['label'].split(',')[0].strip() if opt['label'] else ""
             if not flag:
@@ -673,8 +673,8 @@ class NcursesUI:
         input_win.refresh()
         del input_win
 
-    def _run_sqlmap(self):
-        """Run sqlmap with current configuration"""
+    def _run_gensql(self):
+        """Run gensql with current configuration"""
         config = {}
 
         # Collect all field values
@@ -707,14 +707,14 @@ class NcursesUI:
         self._show_console(configFile)
 
     def _show_console(self, configFile):
-        """Show console output from sqlmap"""
+        """Show console output from gensql"""
         height, width = self.stdscr.getmaxyx()
 
         # Create console window
         console_win = curses.newwin(height - 4, width - 4, 2, 2)
         console_win.box()
         console_win.attron(curses.color_pair(2))
-        console_win.addstr(0, 2, " sqlmap Console - Press Q to close ")
+        console_win.addstr(0, 2, " gensql Console - Press Q to close ")
         console_win.attroff(curses.color_pair(2))
         console_win.refresh()
 
@@ -723,10 +723,10 @@ class NcursesUI:
         output_win.scrollok(True)
         output_win.idlok(True)
 
-        # Start sqlmap process
+        # Start gensql process
         try:
             process = subprocess.Popen(
-                [sys.executable or "python", os.path.join(paths.SQLMAP_ROOT_PATH, "sqlmap.py"), "-c", configFile],
+                [sys.executable or "python", os.path.join(paths.GENSQL_ROOT_PATH, "gensql_core.py"), "-c", configFile],
                 shell=False,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
@@ -897,7 +897,7 @@ class NcursesUI:
             elif key == curses.KEY_ENTER or key == 10 or key == 13:  # Enter
                 self._edit_field()
             elif key == curses.KEY_F2:  # F2 to run
-                self._run_sqlmap()
+                self._run_gensql()
             elif key == curses.KEY_F3:  # F3 to export
                 self._export_config()
             elif key == curses.KEY_F4:  # F4 to import
@@ -911,7 +911,7 @@ def runTui(parser):
     """Main entry point for ncurses TUI"""
     # Check if ncurses is available
     if curses is None:
-        raise SqlmapMissingDependence("missing 'curses' module (optional Python module). Use a Python build that includes curses/ncurses, or install the platform-provided equivalent (e.g. for Windows: pip install windows-curses)")
+        raise GensqlMissingDependence("missing 'curses' module (optional Python module). Use a Python build that includes curses/ncurses, or install the platform-provided equivalent (e.g. for Windows: pip install windows-curses)")
     # ncurses waits ESCDELAY ms (default 1000) after Esc to disambiguate escape sequences, which
     # makes Esc feel like it hangs for ~1s; shrink it so Esc reacts immediately
     os.environ.setdefault("ESCDELAY", "25")
@@ -930,4 +930,4 @@ def runTui(parser):
 
     except Exception as ex:
         errMsg = "unable to create ncurses UI ('%s')" % getSafeExString(ex)
-        raise SqlmapSystemException(errMsg)
+        raise GensqlSystemException(errMsg)

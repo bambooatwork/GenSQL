@@ -77,9 +77,9 @@ from lib.core.data import logger
 from lib.core.defaults import defaults
 from lib.core.dicts import DEPRECATED_OPTIONS
 from lib.core.enums import AUTOCOMPLETE_TYPE
-from lib.core.exception import SqlmapShellQuitException
-from lib.core.exception import SqlmapSilentQuitException
-from lib.core.exception import SqlmapSyntaxException
+from lib.core.exception import GensqlShellQuitException
+from lib.core.exception import GensqlSilentQuitException
+from lib.core.exception import GensqlSyntaxException
 from lib.core.option import _createHomeDirectories
 from lib.core.settings import BASIC_HELP_ITEMS
 from lib.core.settings import DUMMY_URL
@@ -1037,25 +1037,25 @@ def cmdLineParser(argv=None):
 
             runGui(parser)
 
-            raise SqlmapSilentQuitException
+            raise GensqlSilentQuitException
 
         elif "--tui" in argv:
             from lib.utils.tui import runTui
 
             runTui(parser)
 
-            raise SqlmapSilentQuitException
+            raise GensqlSilentQuitException
 
         elif "--shell" in argv:
             _createHomeDirectories()
 
             parser.usage = ""
-            cmdLineOptions.sqlmapShell = True
+            cmdLineOptions.gensqlShell = True
 
             commands = set(("x", "q", "exit", "quit", "clear"))
             commands.update(get_all_options(parser))
 
-            autoCompletion(AUTOCOMPLETE_TYPE.SQLMAP, commands=commands)
+            autoCompletion(AUTOCOMPLETE_TYPE.GENSQL, commands=commands)
 
             while True:
                 command = None
@@ -1066,7 +1066,7 @@ def cmdLineParser(argv=None):
                     command = _input(prompt).strip()
                 except (KeyboardInterrupt, EOFError):
                     print()
-                    raise SqlmapShellQuitException
+                    raise GensqlShellQuitException
 
                 command = re.sub(r"(?i)\Anew\s+", "", command or "")
 
@@ -1075,23 +1075,23 @@ def cmdLineParser(argv=None):
                 elif command.lower() == "clear":
                     clearHistory()
                     dataToStdout("[i] history cleared\n")
-                    saveHistory(AUTOCOMPLETE_TYPE.SQLMAP)
+                    saveHistory(AUTOCOMPLETE_TYPE.GENSQL)
                 elif command.lower() in ("x", "q", "exit", "quit"):
-                    raise SqlmapShellQuitException
+                    raise GensqlShellQuitException
                 elif command[0] != '-':
                     if not re.search(r"(?i)\A(\?|help)\Z", command):
                         dataToStdout("[!] invalid option(s) provided\n")
                     dataToStdout("[i] valid example: '-t https://site.com/page?id=1 --level 3'\n")
                 else:
-                    saveHistory(AUTOCOMPLETE_TYPE.SQLMAP)
-                    loadHistory(AUTOCOMPLETE_TYPE.SQLMAP)
+                    saveHistory(AUTOCOMPLETE_TYPE.GENSQL)
+                    loadHistory(AUTOCOMPLETE_TYPE.GENSQL)
                     break
 
             try:
                 for arg in shlex.split(command):
                     argv.append(getUnicode(arg, encoding=sys.stdin.encoding))
             except ValueError as ex:
-                raise SqlmapSyntaxException("something went wrong during command line parsing ('%s')" % getSafeExString(ex))
+                raise GensqlSyntaxException("something went wrong during command line parsing ('%s')" % getSafeExString(ex))
 
         longOptions = set(re.findall(r"\-\-([^= ]+?)=", parser.format_help()))
         longSwitches = set(re.findall(r"\-\-([^= ]+?)\s", parser.format_help()))

@@ -67,7 +67,7 @@ _DATA = None
 def _data():
     global _DATA
     if _DATA is None:
-        path = os.path.join(paths.SQLMAP_ROOT_PATH, "thirdparty", "identywaf", "data.json")
+        path = os.path.join(paths.GENSQL_ROOT_PATH, "thirdparty", "identywaf", "data.json")
         with open(path, "rb") as f:
             _DATA = json.loads(f.read().decode("utf-8"))
     return _DATA
@@ -143,7 +143,7 @@ def loadTamper(name):
     (or None if missing). Mirrors the loader in option._setTamperingFunctions, for runtime use.
     """
 
-    dirname = paths.SQLMAP_TAMPER_PATH
+    dirname = paths.GENSQL_TAMPER_PATH
     if dirname not in sys.path:
         sys.path.insert(0, dirname)
 

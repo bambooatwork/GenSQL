@@ -340,14 +340,14 @@ def _httpOracle(url, data=None, cookie=None, headers=None, string=None, code=Non
     the context, e.g. `id=1 AND [INFERENCE]`), else a single '*' is replaced with
     ` AND (<condition>)`.
 
-    True/false is decided by a reduced port of sqlmap's response differentiation - the
+    True/false is decided by a reduced port of gensql's response differentiation - the
     Pareto 80%: explicit --string/--code win; otherwise it CALIBRATES from
     two true (1=1) baselines + one false (1=2) and auto-picks the cheapest reliable
     signal - HTTP status code, else a stable text line present in true but not false,
-    else a difflib similarity ratio. Two noise-killers borrowed from sqlmap make it
+    else a difflib similarity ratio. Two noise-killers borrowed from gensql make it
     robust: DYNAMIC content (lines that differ between two identical true requests, e.g.
     timestamps/CSRF/nonces) is stripped, and the REFLECTED injected condition is removed
-    from the body so it can't skew the match (sqlmap's "reflective values ... filtering
+    from the body so it can't skew the match (gensql's "reflective values ... filtering
     out"). Not a replacement for checkBooleanExpression - just its high-value core."""
     import difflib
     try:                                                    # py3
@@ -508,7 +508,7 @@ def _safeterm(s):
 
 
 def _printTable(columns, rows):
-    """Render a bordered, column-aligned table (sqlmap-style) instead of raw ' | ' joins."""
+    """Render a bordered, column-aligned table (gensql-style) instead of raw ' | ' joins."""
     cells = [["NULL" if v is None else _safeterm(v) for v in row] for row in rows]
     widths = [max([len(columns[i])] + [len(r[i]) for r in cells]) for i in range(len(columns))]
     bar = "+" + "+".join("-" * (w + 2) for w in widths) + "+"
@@ -527,7 +527,7 @@ _HEX = set("0123456789abcdefABCDEF")
 
 def _previewFramed(partial):
     """A hex-framed row payload decoded into the value AS IT ARRIVES - including the in-progress
-    token's completed bytes - so the live line grows CHARACTER BY CHARACTER, like sqlmap. Handles
+    token's completed bytes - so the live line grows CHARACTER BY CHARACTER, like gensql. Handles
     BOTH grammars: length-framed `V<len>:<hex>;` / `N;` and the legacy `V<hex>` / `N` (','-sep).
     Returns None when `partial` isn't a framed payload."""
     if not partial or partial[0] not in "NV" or any(c not in _HEX and c not in ",:;NV" for c in partial):
@@ -576,7 +576,7 @@ def _report(esp, args):
     # scope schema/db lookups to -D, else the current database (and, for a specific table,
     # the schema it actually lives in) - WITHOUT this a table that ALSO exists in a system
     # schema (e.g. MySQL's mysql/information_schema 'users') merges columns and yields a
-    # garbage 0-row dump. mirrors the sqlmap handler's _scopeFor.
+    # garbage 0-row dump. mirrors the gensql handler's _scopeFor.
     scope = args.db
     if scope is None and (args.tables or args.columns or args.dump):
         dbexpr = esp.dialect.identity.get("database")
@@ -584,7 +584,7 @@ def _report(esp, args):
             r = esp.extractResult(dbexpr) if dbexpr else None
             # the scope name becomes a keyset bound / schema qualifier - a case/accent-ambiguous
             # spelling would mis-target (merge a system-schema table, yield a 0-row dump), so
-            # require a byte-exact read, exactly as the sqlmap handler's _safeExtract does.
+            # require a byte-exact read, exactly as the gensql handler's _safeExtract does.
             cur = r.value if (r and r.exact) else None
             if r and r.value and not r.exact:
                 print("[!] scope database name not byte-exact (%s) - not scoping" % r.integrity)
@@ -641,7 +641,7 @@ def _report(esp, args):
 
 
 def _banner():
-    # modest CLI identity, sqlmap-styled: a small globe (DBMS-agnostic/universal) + the Esperanto
+    # modest CLI identity, gensql-styled: a small globe (DBMS-agnostic/universal) + the Esperanto
     # green star. Colored only on a TTY; pure-ASCII (no coding header on this file); text columns
     # aligned at a fixed offset so the escape codes (zero display width) don't skew them.
     import sys as _sys
@@ -665,7 +665,7 @@ def main(argv=None):
 
     class _Formatter(argparse.HelpFormatter):
         # show the metavar ONCE ('-H, --header HEADER', not '-H HEADER, --header HEADER'),
-        # like sqlmap's own help, so option/help stays on a single line
+        # like gensql's own help, so option/help stays on a single line
         def __init__(self, prog):
             argparse.HelpFormatter.__init__(self, prog, max_help_position=28)
 
@@ -719,7 +719,7 @@ def main(argv=None):
     import sys as _sys
     _tty = _sys.stdout.isatty()
     def _charLive(partial, total):
-        # LIVE char-by-char on ONE rewriting line, exactly like sqlmap: the value grows in
+        # LIVE char-by-char on ONE rewriting line, exactly like gensql: the value grows in
         # place ([*] retrieved: e -> em -> ema -> ...) and is FINALIZED with a newline when
         # complete, so it can't collide with the next message. Framed rows preview as cells.
         shown = _previewFramed(partial)

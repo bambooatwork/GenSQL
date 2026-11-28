@@ -14,7 +14,7 @@ except ImportError:
 
 from lib.core.data import conf
 from lib.core.common import getSafeExString
-from lib.core.exception import SqlmapConnectionException
+from lib.core.exception import GensqlConnectionException
 from thirdparty.six.moves import http_client as _http_client
 from thirdparty.six.moves import urllib as _urllib
 
@@ -32,7 +32,7 @@ class HTTPSPKIAuthHandler(_urllib.request.HTTPSHandler):
             timeout = conf.timeout
 
         if not hasattr(_http_client, "HTTPSConnection"):
-            raise SqlmapConnectionException("HTTPS support is not available in this Python build")
+            raise GensqlConnectionException("HTTPS support is not available in this Python build")
 
         try:
             if ssl and hasattr(ssl, "SSLContext") and hasattr(ssl, "create_default_context"):
@@ -48,4 +48,4 @@ class HTTPSPKIAuthHandler(_urllib.request.HTTPSHandler):
         except (IOError, OSError) as ex:
             errMsg = "error occurred while using key "
             errMsg += "file '%s' ('%s')" % (self.auth_file, getSafeExString(ex))
-            raise SqlmapConnectionException(errMsg)
+            raise GensqlConnectionException(errMsg)

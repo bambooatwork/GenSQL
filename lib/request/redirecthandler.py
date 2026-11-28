@@ -23,7 +23,7 @@ from lib.core.enums import CUSTOM_LOGGING
 from lib.core.enums import HTTP_HEADER
 from lib.core.enums import HTTPMETHOD
 from lib.core.enums import REDIRECTION
-from lib.core.exception import SqlmapConnectionException
+from lib.core.exception import GensqlConnectionException
 from lib.core.settings import DEFAULT_COOKIE_DELIMITER
 from lib.core.settings import MAX_CONNECTION_READ_SIZE
 from lib.core.settings import MAX_CONNECTION_TOTAL_SIZE
@@ -231,4 +231,4 @@ class SmartRedirectHandler(_urllib.request.HTTPRedirectHandler):
         if hasattr(req, 'redirect_dict') and (req.redirect_dict.get(req.get_full_url(), 0) >= MAX_SINGLE_URL_REDIRECTIONS or len(req.redirect_dict) >= MAX_TOTAL_REDIRECTIONS):
             errMsg = "infinite redirect loop detected (%s). " % ", ".join(item for item in req.redirect_dict.keys())
             errMsg += "Please check all provided parameters and/or provide missing ones"
-            raise SqlmapConnectionException(errMsg)
+            raise GensqlConnectionException(errMsg)

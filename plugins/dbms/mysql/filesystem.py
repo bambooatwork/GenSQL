@@ -23,7 +23,7 @@ from lib.core.enums import DBMS
 from lib.core.enums import EXPECTED
 from lib.core.enums import PAYLOAD
 from lib.core.enums import PLACE
-from lib.core.exception import SqlmapNoneDataException
+from lib.core.exception import GensqlNoneDataException
 from lib.request import inject
 from lib.request.connect import Connect as Request
 from lib.techniques.union.use import unionUse
@@ -71,7 +71,7 @@ class Filesystem(GenericFilesystem):
                     logger.warning(warnMsg)
                 result = self.nonStackedReadFile(remoteFile)
             else:
-                raise SqlmapNoneDataException(warnMsg)
+                raise GensqlNoneDataException(warnMsg)
         else:
             length = int(length)
             chunkSize = 1024

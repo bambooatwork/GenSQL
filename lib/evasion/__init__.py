@@ -6,7 +6,7 @@ JeevSQL – lib/evasion package
 WAF evasion and anti-fingerprinting modules.
 
 Author  : Jeevraj
-Project : JeevSQL (Enhanced sqlmap fork)
+Project : JeevSQL (Enhanced gensql fork)
 License : GNU GPLv2
 """
 

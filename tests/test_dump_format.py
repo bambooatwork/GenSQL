@@ -224,7 +224,7 @@ class _FileDumpCase(unittest.TestCase):
         conf.forceDbms = conf.dbms = None
         kb.dbms = None
         Backend.forceDbms("MySQL")
-        self.tmp = tempfile.mkdtemp(prefix="sqlmap-dumpfmt-test")
+        self.tmp = tempfile.mkdtemp(prefix="gensql-dumpfmt-test")
         conf.dumpPath = self.tmp
         conf.dumpFile = None
         conf.col = None
@@ -418,7 +418,7 @@ class TestSqliteDump(_FileDumpCase):
 
 class TestReplication(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sqlmap-repl-test")
+        self.tmp = tempfile.mkdtemp(prefix="gensql-repl-test")
         self.path = os.path.join(self.tmp, "out.sqlite3")
         self.repl = Replication(self.path)
 
@@ -445,9 +445,9 @@ class TestReplication(unittest.TestCase):
         self.assertEqual(t.select("name = 'bob'"), [(2, "bob")])
 
     def test_insert_wrong_arity_raises(self):
-        from lib.core.exception import SqlmapValueException
+        from lib.core.exception import GensqlValueException
         t = self.repl.createTable("t", [("id", Replication.INTEGER), ("name", Replication.TEXT)])
-        with self.assertRaises(SqlmapValueException):
+        with self.assertRaises(GensqlValueException):
             t.insert(["only-one-value"])
 
     def test_typeless_table(self):

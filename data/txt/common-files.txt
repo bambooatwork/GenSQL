@@ -193,7 +193,7 @@
 /Volumes/webBackup/private/etc/httpd/httpd.conf.default
 /web/conf/php.ini
 
-# Reference: https://github.com/devcoinfet/Sqlmap_file_reader/blob/master/file_read.py
+# Reference: https://github.com/devcoinfet/Gensql_file_reader/blob/master/file_read.py
 
 /var/log/mysqld.log
 /var/www/index.php

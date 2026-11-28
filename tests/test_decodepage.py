@@ -9,7 +9,7 @@ HTTP response decoding (lib/request/basic.py decodePage).
 
 Every fetched page passes through decodePage: it inflates gzip/deflate bodies,
 applies the charset, and guards against decompression bombs. A regression here
-silently corrupts every response sqlmap compares, so the round-trips and the
+silently corrupts every response gensql compares, so the round-trips and the
 malformed-input handling are pinned here.
 """
 
@@ -27,7 +27,7 @@ bootstrap()
 from lib.request.basic import decodePage
 from lib.core.common import extractRegexResult
 from lib.core.data import conf, kb
-from lib.core.exception import SqlmapCompressionException
+from lib.core.exception import GensqlCompressionException
 from lib.core.settings import META_CHARSET_REGEX
 
 BODY = b"Hello plain body content 12345 - no markup here"
@@ -113,7 +113,7 @@ class TestMalformed(unittest.TestCase):
     def test_invalid_deflate_raises(self):
         # zlib.compress() adds a 2-byte zlib header that raw-deflate decode rejects;
         # body has no "<html" so decodePage surfaces it as a compression exception
-        self.assertRaises(SqlmapCompressionException,
+        self.assertRaises(GensqlCompressionException,
                           lambda: decodePage(zlib.compress(BODY), "deflate", "text/plain"))
 
 

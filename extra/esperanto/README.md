@@ -5,7 +5,7 @@ nothing but a boolean oracle.
 
 ## What this is
 
-Ordinary blind SQL injection retrieval needs to know the back-end first: sqlmap fingerprints the
+Ordinary blind SQL injection retrieval needs to know the back-end first: gensql fingerprints the
 DBMS, loads that dialect's `queries.xml` row, and extracts with it. When the DBMS cannot be
 identified - an unknown or heavily-firewalled target, an exotic engine, a fork that answers unlike
 its parent - that pipeline dead-ends.
@@ -16,23 +16,23 @@ target - it discovers the dialect from scratch (string concatenation, substring 
 character-code functions, the usable comparison operator, the catalog surface) and then extracts
 data character-by-character, without ever being told which DBMS is on the other end.
 
-The candidate SQL forms it probes are distilled from sqlmap's own `data/xml/queries.xml` across all
+The candidate SQL forms it probes are distilled from gensql's own `data/xml/queries.xml` across all
 supported DBMSes: rather than fingerprint-then-load-one-dialect, it reuses that accumulated knowledge
-as a single language it tries to speak at any backend. The engine is self-contained (no sqlmap
+as a single language it tries to speak at any backend. The engine is self-contained (no gensql
 imports) and runs unmodified on Python 2.7 and Python 3.
 
 ## Usage
 
-Inside sqlmap, via the `--esperanto` switch. sqlmap detects the boolean-blind injection as usual,
+Inside gensql, via the `--esperanto` switch. gensql detects the boolean-blind injection as usual,
 then hands the engine its own oracle (`checkBooleanExpression`, which rides the full request /
 comparison / WAF stack) instead of fingerprinting. The normal enumeration switches then work against
 an unidentified back-end:
 
 ```
-python sqlmap.py -u 'http://host/vuln?id=1' --esperanto --banner --tables --dump -T users
+python gensql_core.py -u 'http://host/vuln?id=1' --esperanto --banner --tables --dump -T users
 ```
 
-Standalone, straight from this directory (no sqlmap, no `PYTHONPATH`):
+Standalone, straight from this directory (no gensql, no `PYTHONPATH`):
 
 ```
 python run.py -u 'http://host/vuln?id=1*' --tables --dump -T users
@@ -85,8 +85,8 @@ esp.enumerate("table")           # keyset catalog walk
   transport or observation failure must raise (or return a non-boolean), which the engine treats as
   *undecided* rather than a definitive `False`. A wrong-dialect or unsupported probe is expected to be
   reported as `False` by the oracle itself.
-- `buildHandler()` is the sqlmap adapter (`--esperanto`), a `dbmsHandler` that maps sqlmap's
-  enumeration calls onto the engine. sqlmap-core imports are deferred inside it so the rest of the
+- `buildHandler()` is the gensql adapter (`--esperanto`), a `dbmsHandler` that maps gensql's
+  enumeration calls onto the engine. gensql-core imports are deferred inside it so the rest of the
   package stays dependency-free.
 - `strategy()` freezes the discovered dialect into an immutable `InferenceStrategy` of pure `render_*`
   methods (no oracle, no loop), and `hostExtract()` is a reference host loop that extracts using only
@@ -113,7 +113,7 @@ are byte-faithful). `EXACT` is claimed only when a byte-faithful witness backs t
 ## Scope and limitations
 
 This is a last-resort engine for targets a normal fingerprint cannot reach, not a replacement for
-sqlmap's native retrieval. Known boundaries:
+gensql's native retrieval. Known boundaries:
 
 - **Throughput.** Extraction is one boolean question per request, char-by-char; it is bounded by the
   information theory of a boolean oracle (about one bit per request) and by network latency. It is
@@ -145,4 +145,4 @@ strategy hand-off. The regression corpus lives in `tests/test_esperanto.py`.
 
 ---
 
-Part of [sqlmap](https://sqlmap.org). See the top-level `LICENSE` for copying permission.
+Part of GenSQL. See the top-level `LICENSE` for copying permission.

@@ -49,7 +49,7 @@ BENCH
         MSSQL       BC_MSSQL       default 127.0.0.1:11433:sa:Esp_pass123
         Oracle      BC_ORACLE      default 127.0.0.1:1521:system:oracle:FREEPDB1  (service_name in db slot)
 
-USAGE (from the sqlmap root)
+USAGE (from the gensql root)
         python extra/boundarycheck/boundarycheck.py
 """
 
@@ -201,7 +201,7 @@ def _env(name, default):
     return host, int(port), user, pwd, db
 
 
-# --- engine adapters: return (sqlmap_dbms, run_fn, contexts, cleanup_fn) or None to skip -------------
+# --- engine adapters: return (gensql_dbms, run_fn, contexts, cleanup_fn) or None to skip -------------
 
 def _mysql():
     try:

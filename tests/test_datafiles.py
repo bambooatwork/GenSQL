@@ -142,7 +142,7 @@ class TestXmlWellFormed(unittest.TestCase):
 
 
 class TestSourceAsciiSafety(unittest.TestCase):
-    # sqlmap source files carry NO coding header, so any non-ASCII byte breaks py2 parsing.
+    # gensql source files carry NO coding header, so any non-ASCII byte breaks py2 parsing.
     # This guards the exact regression introduced (and fixed) earlier this session.
     CODING_RE = re.compile(b"coding[:=]\\s*([-\\w.]+)")
 

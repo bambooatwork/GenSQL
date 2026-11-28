@@ -1,7 +1,7 @@
 # boundarycheck
 
 A live cross-DBMS validator for `data/xml/boundaries.xml`. For every reachable DBMS it builds the
-**real** injected value for each boundary (through sqlmap's own `agent.prefixQuery` / `suffixQuery` /
+**real** injected value for each boundary (through gensql's own `agent.prefixQuery` / `suffixQuery` /
 `cleanupPayload`, not a re-implementation) across representative host-query contexts, runs it against
 the engine, and classifies each boundary via three oracles:
 
@@ -76,7 +76,7 @@ Give MSSQL/Oracle time to finish initialising before running the tool (watch `do
 ### 3. Run
 
 ```bash
-python3 boundarycheck.py            # from anywhere; it locates the sqlmap root itself
+python3 boundarycheck.py            # from anywhere; it locates the gensql root itself
 ```
 
 ### 4. Override an endpoint (optional)

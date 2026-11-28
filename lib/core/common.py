@@ -95,17 +95,17 @@ from lib.core.enums import PLACE
 from lib.core.enums import POST_HINT
 from lib.core.enums import REFLECTIVE_COUNTER
 from lib.core.enums import SORT_ORDER
-from lib.core.exception import SqlmapBaseException
-from lib.core.exception import SqlmapDataException
-from lib.core.exception import SqlmapGenericException
-from lib.core.exception import SqlmapInstallationException
-from lib.core.exception import SqlmapMissingDependence
-from lib.core.exception import SqlmapNoneDataException
-from lib.core.exception import SqlmapSilentQuitException
-from lib.core.exception import SqlmapSyntaxException
-from lib.core.exception import SqlmapSystemException
-from lib.core.exception import SqlmapUserQuitException
-from lib.core.exception import SqlmapValueException
+from lib.core.exception import GensqlBaseException
+from lib.core.exception import GensqlDataException
+from lib.core.exception import GensqlGenericException
+from lib.core.exception import GensqlInstallationException
+from lib.core.exception import GensqlMissingDependence
+from lib.core.exception import GensqlNoneDataException
+from lib.core.exception import GensqlSilentQuitException
+from lib.core.exception import GensqlSyntaxException
+from lib.core.exception import GensqlSystemException
+from lib.core.exception import GensqlUserQuitException
+from lib.core.exception import GensqlValueException
 from lib.core.log import LOGGER_HANDLER
 from lib.core.optiondict import optDict
 from lib.core.settings import BANNER
@@ -667,7 +667,7 @@ def paramToDict(place, parameters=None):
                     except:
                         errMsg = "parameter '%s' does not contain " % parameter
                         errMsg += "valid Base64 encoded value ('%s')" % value
-                        raise SqlmapValueException(errMsg)
+                        raise GensqlValueException(errMsg)
 
                 testableParameters[parameter] = value
 
@@ -684,7 +684,7 @@ def paramToDict(place, parameters=None):
                         message = "are you really sure that you want to continue (GenSQL could have problems)? [y/N] "
 
                         if not readInput(message, default='N', boolean=True):
-                            raise SqlmapSilentQuitException
+                            raise GensqlSilentQuitException
                     elif not _:
                         warnMsg = "provided value for parameter '%s' is empty. " % parameter
                         warnMsg += "Please, always use only valid parameter values "
@@ -742,7 +742,7 @@ def paramToDict(place, parameters=None):
                                         del testableParameters[parameter]
                                         testableParameters.update(candidates)
                                     break
-                            except (KeyboardInterrupt, SqlmapUserQuitException):
+                            except (KeyboardInterrupt, GensqlUserQuitException):
                                 raise
                             except Exception:
                                 pass
@@ -1078,7 +1078,7 @@ def dataToTrafficFile(data):
     except IOError as ex:
         errMsg = "something went wrong while trying "
         errMsg += "to write to the traffic file '%s' ('%s')" % (conf.trafficFile, getSafeExString(ex))
-        raise SqlmapSystemException(errMsg)
+        raise GensqlSystemException(errMsg)
 
 def dataToDumpFile(dumpFile, data):
     try:
@@ -1122,11 +1122,11 @@ def dataToOutFile(filename, data):
                 else:
                     errMsg = "couldn't write to the "
                     errMsg += "output file ('%s')" % getSafeExString(ex)
-                    raise SqlmapGenericException(errMsg)
+                    raise GensqlGenericException(errMsg)
             except IOError as ex:
                 errMsg = "something went wrong while trying to write "
                 errMsg += "to the output file ('%s')" % getSafeExString(ex)
-                raise SqlmapGenericException(errMsg)
+                raise GensqlGenericException(errMsg)
             else:
                 break
 
@@ -1211,7 +1211,7 @@ def readInput(message, default=None, checkBatch=True, boolean=False):
                     pass
                 finally:
                     kb.prependFlag = True
-                    raise SqlmapUserQuitException
+                    raise GensqlUserQuitException
 
             finally:
                 logging._releaseLock()
@@ -1399,7 +1399,7 @@ def checkFile(filename, raiseOnError=True):
                 valid = False
 
     if not valid and raiseOnError:
-        raise SqlmapSystemException("unable to read file '%s'" % filename)
+        raise GensqlSystemException("unable to read file '%s'" % filename)
 
     return valid
 
@@ -1572,41 +1572,41 @@ def setPaths(rootPath):
     Sets absolute paths for project directories and files
     """
 
-    paths.SQLMAP_ROOT_PATH = rootPath
+    paths.GENSQL_ROOT_PATH = rootPath
 
-    # sqlmap paths
-    paths.SQLMAP_DATA_PATH = os.path.join(paths.SQLMAP_ROOT_PATH, "data")
-    paths.SQLMAP_EXTRAS_PATH = os.path.join(paths.SQLMAP_ROOT_PATH, "extra")
-    paths.SQLMAP_SETTINGS_PATH = os.path.join(paths.SQLMAP_ROOT_PATH, "lib", "core", "settings.py")
-    paths.SQLMAP_TAMPER_PATH = os.path.join(paths.SQLMAP_ROOT_PATH, "tamper")
+    # gensql paths
+    paths.GENSQL_DATA_PATH = os.path.join(paths.GENSQL_ROOT_PATH, "data")
+    paths.GENSQL_EXTRAS_PATH = os.path.join(paths.GENSQL_ROOT_PATH, "extra")
+    paths.GENSQL_SETTINGS_PATH = os.path.join(paths.GENSQL_ROOT_PATH, "lib", "core", "settings.py")
+    paths.GENSQL_TAMPER_PATH = os.path.join(paths.GENSQL_ROOT_PATH, "tamper")
 
-    paths.SQLMAP_PROCS_PATH = os.path.join(paths.SQLMAP_DATA_PATH, "procs")
-    paths.SQLMAP_SHELL_PATH = os.path.join(paths.SQLMAP_DATA_PATH, "shell")
-    paths.SQLMAP_TXT_PATH = os.path.join(paths.SQLMAP_DATA_PATH, "txt")
-    paths.SQLMAP_UDF_PATH = os.path.join(paths.SQLMAP_DATA_PATH, "udf")
-    paths.SQLMAP_XML_PATH = os.path.join(paths.SQLMAP_DATA_PATH, "xml")
-    paths.SQLMAP_XML_BANNER_PATH = os.path.join(paths.SQLMAP_XML_PATH, "banner")
-    paths.SQLMAP_XML_PAYLOADS_PATH = os.path.join(paths.SQLMAP_XML_PATH, "payloads")
+    paths.GENSQL_PROCS_PATH = os.path.join(paths.GENSQL_DATA_PATH, "procs")
+    paths.GENSQL_SHELL_PATH = os.path.join(paths.GENSQL_DATA_PATH, "shell")
+    paths.GENSQL_TXT_PATH = os.path.join(paths.GENSQL_DATA_PATH, "txt")
+    paths.GENSQL_UDF_PATH = os.path.join(paths.GENSQL_DATA_PATH, "udf")
+    paths.GENSQL_XML_PATH = os.path.join(paths.GENSQL_DATA_PATH, "xml")
+    paths.GENSQL_XML_BANNER_PATH = os.path.join(paths.GENSQL_XML_PATH, "banner")
+    paths.GENSQL_XML_PAYLOADS_PATH = os.path.join(paths.GENSQL_XML_PATH, "payloads")
 
-    # sqlmap files
-    paths.CATALOG_IDENTIFIERS = os.path.join(paths.SQLMAP_TXT_PATH, "catalog-identifiers.tx_")
-    paths.COMMON_COLUMNS = os.path.join(paths.SQLMAP_TXT_PATH, "common-columns.txt")
-    paths.COMMON_FILES = os.path.join(paths.SQLMAP_TXT_PATH, "common-files.txt")
-    paths.COMMON_TABLES = os.path.join(paths.SQLMAP_TXT_PATH, "common-tables.txt")
-    paths.COMMON_PARAMETERS = os.path.join(paths.SQLMAP_TXT_PATH, "common-params.txt")
-    paths.SQL_KEYWORDS = os.path.join(paths.SQLMAP_TXT_PATH, "keywords.txt")
-    paths.SMALL_DICT = os.path.join(paths.SQLMAP_TXT_PATH, "smalldict.txt")
-    paths.USER_AGENTS = os.path.join(paths.SQLMAP_TXT_PATH, "user-agents.txt")
-    paths.WORDLIST = os.path.join(paths.SQLMAP_TXT_PATH, "wordlist.tx_")
-    paths.BROTLI_DICTIONARY = os.path.join(paths.SQLMAP_TXT_PATH, "brotli-dictionary.tx_")
-    paths.ERRORS_XML = os.path.join(paths.SQLMAP_XML_PATH, "errors.xml")
-    paths.BOUNDARIES_XML = os.path.join(paths.SQLMAP_XML_PATH, "boundaries.xml")
-    paths.QUERIES_XML = os.path.join(paths.SQLMAP_XML_PATH, "queries.xml")
-    paths.GENERIC_XML = os.path.join(paths.SQLMAP_XML_BANNER_PATH, "generic.xml")
-    paths.MSSQL_XML = os.path.join(paths.SQLMAP_XML_BANNER_PATH, "mssql.xml")
-    paths.MYSQL_XML = os.path.join(paths.SQLMAP_XML_BANNER_PATH, "mysql.xml")
-    paths.ORACLE_XML = os.path.join(paths.SQLMAP_XML_BANNER_PATH, "oracle.xml")
-    paths.PGSQL_XML = os.path.join(paths.SQLMAP_XML_BANNER_PATH, "postgresql.xml")
+    # gensql files
+    paths.CATALOG_IDENTIFIERS = os.path.join(paths.GENSQL_TXT_PATH, "catalog-identifiers.tx_")
+    paths.COMMON_COLUMNS = os.path.join(paths.GENSQL_TXT_PATH, "common-columns.txt")
+    paths.COMMON_FILES = os.path.join(paths.GENSQL_TXT_PATH, "common-files.txt")
+    paths.COMMON_TABLES = os.path.join(paths.GENSQL_TXT_PATH, "common-tables.txt")
+    paths.COMMON_PARAMETERS = os.path.join(paths.GENSQL_TXT_PATH, "common-params.txt")
+    paths.SQL_KEYWORDS = os.path.join(paths.GENSQL_TXT_PATH, "keywords.txt")
+    paths.SMALL_DICT = os.path.join(paths.GENSQL_TXT_PATH, "smalldict.txt")
+    paths.USER_AGENTS = os.path.join(paths.GENSQL_TXT_PATH, "user-agents.txt")
+    paths.WORDLIST = os.path.join(paths.GENSQL_TXT_PATH, "wordlist.tx_")
+    paths.BROTLI_DICTIONARY = os.path.join(paths.GENSQL_TXT_PATH, "brotli-dictionary.tx_")
+    paths.ERRORS_XML = os.path.join(paths.GENSQL_XML_PATH, "errors.xml")
+    paths.BOUNDARIES_XML = os.path.join(paths.GENSQL_XML_PATH, "boundaries.xml")
+    paths.QUERIES_XML = os.path.join(paths.GENSQL_XML_PATH, "queries.xml")
+    paths.GENERIC_XML = os.path.join(paths.GENSQL_XML_BANNER_PATH, "generic.xml")
+    paths.MSSQL_XML = os.path.join(paths.GENSQL_XML_BANNER_PATH, "mssql.xml")
+    paths.MYSQL_XML = os.path.join(paths.GENSQL_XML_BANNER_PATH, "mysql.xml")
+    paths.ORACLE_XML = os.path.join(paths.GENSQL_XML_BANNER_PATH, "oracle.xml")
+    paths.PGSQL_XML = os.path.join(paths.GENSQL_XML_BANNER_PATH, "postgresql.xml")
 
     for path in paths.values():
         if any(path.endswith(_) for _ in (".txt", ".xml", ".tx_")):
@@ -1615,31 +1615,31 @@ def setPaths(rootPath):
     if IS_WIN:
         # Reference: https://pureinfotech.com/list-environment-variables-windows-10/
         if os.getenv("LOCALAPPDATA"):
-            paths.SQLMAP_HOME_PATH = os.path.expandvars("%LOCALAPPDATA%\\sqlmap")
+            paths.GENSQL_HOME_PATH = os.path.expandvars("%LOCALAPPDATA%\\gensql")
         elif os.getenv("USERPROFILE"):
-            paths.SQLMAP_HOME_PATH = os.path.expandvars("%USERPROFILE%\\Local Settings\\sqlmap")
+            paths.GENSQL_HOME_PATH = os.path.expandvars("%USERPROFILE%\\Local Settings\\gensql")
         else:
-            paths.SQLMAP_HOME_PATH = os.path.join(os.path.expandvars(os.path.expanduser("~")), "sqlmap")
+            paths.GENSQL_HOME_PATH = os.path.join(os.path.expandvars(os.path.expanduser("~")), "gensql")
     else:
-        paths.SQLMAP_HOME_PATH = os.path.join(os.path.expandvars(os.path.expanduser("~")), ".sqlmap")
+        paths.GENSQL_HOME_PATH = os.path.join(os.path.expandvars(os.path.expanduser("~")), ".gensql")
 
-        if not os.path.isdir(paths.SQLMAP_HOME_PATH):
+        if not os.path.isdir(paths.GENSQL_HOME_PATH):
             if "XDG_DATA_HOME" in os.environ:
-                paths.SQLMAP_HOME_PATH = os.path.join(os.environ["XDG_DATA_HOME"], "sqlmap")
+                paths.GENSQL_HOME_PATH = os.path.join(os.environ["XDG_DATA_HOME"], "gensql")
             else:
-                paths.SQLMAP_HOME_PATH = os.path.join(os.path.expandvars(os.path.expanduser("~")), ".local", "share", "sqlmap")
+                paths.GENSQL_HOME_PATH = os.path.join(os.path.expandvars(os.path.expanduser("~")), ".local", "share", "gensql")
 
-    paths.SQLMAP_OUTPUT_PATH = getUnicode(paths.get("SQLMAP_OUTPUT_PATH", os.path.join(paths.SQLMAP_HOME_PATH, "output")), encoding=sys.getfilesystemencoding() or UNICODE_ENCODING)
-    paths.SQLMAP_DUMP_PATH = os.path.join(paths.SQLMAP_OUTPUT_PATH, "%s", "dump")
-    paths.SQLMAP_FILES_PATH = os.path.join(paths.SQLMAP_OUTPUT_PATH, "%s", "files")
+    paths.GENSQL_OUTPUT_PATH = getUnicode(paths.get("GENSQL_OUTPUT_PATH", os.path.join(paths.GENSQL_HOME_PATH, "output")), encoding=sys.getfilesystemencoding() or UNICODE_ENCODING)
+    paths.GENSQL_DUMP_PATH = os.path.join(paths.GENSQL_OUTPUT_PATH, "%s", "dump")
+    paths.GENSQL_FILES_PATH = os.path.join(paths.GENSQL_OUTPUT_PATH, "%s", "files")
 
     # History files
-    paths.SQLMAP_HISTORY_PATH = getUnicode(os.path.join(paths.SQLMAP_HOME_PATH, "history"), encoding=sys.getfilesystemencoding() or UNICODE_ENCODING)
-    paths.API_SHELL_HISTORY = os.path.join(paths.SQLMAP_HISTORY_PATH, "api.hst")
-    paths.OS_SHELL_HISTORY = os.path.join(paths.SQLMAP_HISTORY_PATH, "os.hst")
-    paths.SQL_SHELL_HISTORY = os.path.join(paths.SQLMAP_HISTORY_PATH, "sql.hst")
-    paths.SQLMAP_SHELL_HISTORY = os.path.join(paths.SQLMAP_HISTORY_PATH, "sqlmap.hst")
-    paths.GITHUB_HISTORY = os.path.join(paths.SQLMAP_HISTORY_PATH, "github.hst")
+    paths.GENSQL_HISTORY_PATH = getUnicode(os.path.join(paths.GENSQL_HOME_PATH, "history"), encoding=sys.getfilesystemencoding() or UNICODE_ENCODING)
+    paths.API_SHELL_HISTORY = os.path.join(paths.GENSQL_HISTORY_PATH, "api.hst")
+    paths.OS_SHELL_HISTORY = os.path.join(paths.GENSQL_HISTORY_PATH, "os.hst")
+    paths.SQL_SHELL_HISTORY = os.path.join(paths.GENSQL_HISTORY_PATH, "sql.hst")
+    paths.GENSQL_SHELL_HISTORY = os.path.join(paths.GENSQL_HISTORY_PATH, "gensql.hst")
+    paths.GITHUB_HISTORY = os.path.join(paths.GENSQL_HISTORY_PATH, "github.hst")
 
 def weAreFrozen():
     """
@@ -1716,7 +1716,7 @@ def parseTargetDirect():
         errMsg = "invalid target details, valid syntax is for instance "
         errMsg += "'mysql://USER:PASSWORD@DBMS_IP:DBMS_PORT/DATABASE_NAME' "
         errMsg += "or 'access://DATABASE_FILEPATH'"
-        raise SqlmapSyntaxException(errMsg)
+        raise GensqlSyntaxException(errMsg)
 
     for dbmsName, data in DBMS_DICT.items():
         if dbmsName == conf.dbms or conf.dbms.lower() in data[0]:
@@ -1735,7 +1735,7 @@ def parseTargetDirect():
                     errMsg = "missing remote connection details (e.g. "
                     errMsg += "'mysql://USER:PASSWORD@DBMS_IP:DBMS_PORT/DATABASE_NAME' "
                     errMsg += "or 'access://DATABASE_FILEPATH')"
-                    raise SqlmapSyntaxException(errMsg)
+                    raise GensqlSyntaxException(errMsg)
 
                 if dbmsName in (DBMS.MSSQL, DBMS.SYBASE):
                     __import__("_mssql")
@@ -1745,7 +1745,7 @@ def parseTargetDirect():
                         errMsg = "'%s' third-party library must be " % data[1]
                         errMsg += "version >= 1.0.2 to work properly. "
                         errMsg += "Download from '%s'" % data[2]
-                        raise SqlmapMissingDependence(errMsg)
+                        raise GensqlMissingDependence(errMsg)
 
                 elif dbmsName == DBMS.MYSQL:
                     __import__("pymysql")
@@ -1759,7 +1759,7 @@ def parseTargetDirect():
                     __import__("pyodbc")
                 elif dbmsName == DBMS.FIREBIRD:
                     __import__("firebirdsql")
-            except (SqlmapSyntaxException, SqlmapMissingDependence):
+            except (GensqlSyntaxException, GensqlMissingDependence):
                 raise
             except:
                 if _sqlalchemy and data[3] and any(_ in _sqlalchemy.dialects.__all__ for _ in (data[3], data[3].split('+')[0])):
@@ -1772,7 +1772,7 @@ def parseTargetDirect():
                     errMsg += "'%s'. You can download it from '%s'" % (dbmsName, data[2])
                     errMsg += ". Alternative is to use a package 'python-sqlalchemy' "
                     errMsg += "with support for dialect '%s' installed" % data[3]
-                    raise SqlmapMissingDependence(errMsg)
+                    raise GensqlMissingDependence(errMsg)
 
 def parseTargetUrl():
     """
@@ -1796,7 +1796,7 @@ def parseTargetUrl():
     if re.search(r"://\[.+\]", conf.url) and not socket.has_ipv6:
         errMsg = "IPv6 communication is not supported "
         errMsg += "on this platform"
-        raise SqlmapGenericException(errMsg)
+        raise GensqlGenericException(errMsg)
 
     if not re.search(r"^(http|ws)s?://", conf.url, re.I):
         if re.search(r":443\b", conf.url):
@@ -1813,7 +1813,7 @@ def parseTargetUrl():
         errMsg = "invalid URL '%s' has been given ('%s'). " % (conf.url, getSafeExString(ex))
         errMsg += "Please be sure that you don't have any leftover characters (e.g. '[' or ']') "
         errMsg += "in the hostname part"
-        raise SqlmapGenericException(errMsg)
+        raise GensqlGenericException(errMsg)
 
     netloc = urlSplit.netloc
 
@@ -1847,14 +1847,14 @@ def parseTargetUrl():
 
     if any((invalid, re.search(r"\s", conf.hostname), '..' in conf.hostname, conf.hostname.startswith('.'), '\n' in originalUrl)):
         errMsg = "invalid target URL ('%s')" % originalUrl
-        raise SqlmapSyntaxException(errMsg)
+        raise GensqlSyntaxException(errMsg)
 
     if len(hostnamePort) == 2:
         try:
             conf.port = int(hostnamePort[1])
         except:
             errMsg = "invalid target URL"
-            raise SqlmapSyntaxException(errMsg)
+            raise GensqlSyntaxException(errMsg)
     elif conf.scheme in ("https", "wss"):
         conf.port = 443
     else:
@@ -1862,7 +1862,7 @@ def parseTargetUrl():
 
     if conf.port < 1 or conf.port > 65535:
         errMsg = "invalid target URL port (%d)" % conf.port
-        raise SqlmapSyntaxException(errMsg)
+        raise GensqlSyntaxException(errMsg)
 
     defaultPort = conf.port == 80 and conf.scheme in ("http", "ws") or conf.port == 443 and conf.scheme in ("https", "wss")
     conf.url = getUnicode("%s://%s%s%s" % (conf.scheme, ("[%s]" % conf.hostname) if conf.ipv6 else conf.hostname, (":%d" % conf.port) if not defaultPort else "", conf.path))
@@ -2222,7 +2222,7 @@ def safeFilepathEncode(filepath):
     """
     Returns filepath in (ASCII) format acceptable for OS handling (e.g. reading)
 
-    >>> 'sqlmap' in safeFilepathEncode(paths.SQLMAP_HOME_PATH)
+    >>> 'gensql' in safeFilepathEncode(paths.GENSQL_HOME_PATH)
     True
     """
 
@@ -2311,7 +2311,7 @@ def safeStringFormat(format_, params):
             if count > len(params) and count % len(params):
                 warnMsg = "wrong number of parameters during string formatting. "
                 warnMsg += "Please report by e-mail content \"%r | %r | %r\" to '%s'" % (format_, params, retVal, DEV_EMAIL_ADDRESS)
-                raise SqlmapValueException(warnMsg)
+                raise GensqlValueException(warnMsg)
 
     retVal = getText(retVal).replace(PARAMETER_PERCENTAGE_MARKER, '%')
 
@@ -2517,7 +2517,7 @@ def parseXmlFile(xmlFile, handler):
         errMsg = "something appears to be wrong with "
         errMsg += "the file '%s' ('%s'). Please make " % (xmlFile, getSafeExString(ex))
         errMsg += "sure that you haven't made any changes to it"
-        raise SqlmapInstallationException(errMsg)
+        raise GensqlInstallationException(errMsg)
 
 def getSQLSnippet(dbms, sfile, **variables):
     """
@@ -2532,7 +2532,7 @@ def getSQLSnippet(dbms, sfile, **variables):
     elif not sfile.endswith('.sql') and os.path.exists("%s.sql" % sfile):
         filename = "%s.sql" % sfile
     else:
-        filename = os.path.join(paths.SQLMAP_PROCS_PATH, DBMS_DIRECTORY_DICT[dbms], sfile if sfile.endswith('.sql') else "%s.sql" % sfile)
+        filename = os.path.join(paths.GENSQL_PROCS_PATH, DBMS_DIRECTORY_DICT[dbms], sfile if sfile.endswith('.sql') else "%s.sql" % sfile)
         checkFile(filename)
 
     retVal = readCachedFileContent(filename)
@@ -2586,7 +2586,7 @@ def readCachedFileContent(filename, mode='r'):
                 except (IOError, OSError, MemoryError) as ex:
                     errMsg = "something went wrong while trying "
                     errMsg += "to read the content of file '%s' ('%s')" % (filename, getSafeExString(ex))
-                    raise SqlmapSystemException(errMsg)
+                    raise GensqlSystemException(errMsg)
 
     return content
 
@@ -2645,7 +2645,7 @@ def initCommonOutputs():
     for key, path in (("Tables", paths.COMMON_TABLES), ("Columns", paths.COMMON_COLUMNS)):
         try:
             kb.commonOutputs[key] = set(getFileItems(path))
-        except SqlmapSystemException:
+        except GensqlSystemException:
             kb.commonOutputs[key] = set()
 
 def getFileItems(filename, commentPrefix='#', unicoded=True, lowercase=False, unique=False):
@@ -2686,7 +2686,7 @@ def getFileItems(filename, commentPrefix='#', unicoded=True, lowercase=False, un
     except (IOError, OSError, MemoryError) as ex:
         errMsg = "something went wrong while trying "
         errMsg += "to read the content of file '%s' ('%s')" % (filename, getSafeExString(ex))
-        raise SqlmapSystemException(errMsg)
+        raise GensqlSystemException(errMsg)
 
     return retVal if not unique else list(retVal.keys())
 
@@ -3655,7 +3655,7 @@ def getTechniqueData(technique=None):
 
 def isTechniqueAvailable(technique):
     """
-    Returns True if there is injection data which sqlmap could use for technique specified
+    Returns True if there is injection data which gensql could use for technique specified
 
     >>> pushValue(kb.injection.data)
     >>> kb.injection.data[PAYLOAD.TECHNIQUE.ERROR] = [test for test in getSortedInjectionTests() if "error" in test["title"].lower()][0]
@@ -3793,7 +3793,7 @@ def saveConfig(conf, filename):
         except IOError as ex:
             errMsg = "something went wrong while trying "
             errMsg += "to write to the configuration file '%s' ('%s')" % (filename, getSafeExString(ex))
-            raise SqlmapSystemException(errMsg)
+            raise GensqlSystemException(errMsg)
 
 def initTechnique(technique=None):
     """
@@ -3825,11 +3825,11 @@ def initTechnique(technique=None):
             warnMsg += "'%s'" % enumValueToNameLookup(PAYLOAD.TECHNIQUE, technique)
             logger.warning(warnMsg)
 
-    except SqlmapDataException:
+    except GensqlDataException:
         errMsg = "missing data in old session file(s). "
         errMsg += "Please use '--flush-session' to deal "
         errMsg += "with this error"
-        raise SqlmapNoneDataException(errMsg)
+        raise GensqlNoneDataException(errMsg)
 
 def arrayizeValue(value):
     """
@@ -4016,7 +4016,7 @@ def openFile(filename, mode='r', encoding=UNICODE_ENCODING, errors="reversible",
             errMsg = "there has been a file opening error for filename '%s'. " % filename
             errMsg += "Please check %s permissions on a file " % ("write" if mode and ('w' in mode or 'a' in mode or '+' in mode) else "read")
             errMsg += "and that it's not locked by another process"
-            raise SqlmapSystemException(errMsg)
+            raise GensqlSystemException(errMsg)
 
 def decodeIntToUnicode(value):
     """
@@ -4069,7 +4069,7 @@ def getDaysFromLastUpdate():
     if not paths:
         return
 
-    return int(time.time() - os.path.getmtime(paths.SQLMAP_SETTINGS_PATH)) // (3600 * 24)
+    return int(time.time() - os.path.getmtime(paths.GENSQL_SETTINGS_PATH)) // (3600 * 24)
 
 def unhandledExceptionMessage():
     """
@@ -4138,7 +4138,7 @@ def fetchRandomAgent():
         except IOError:
             errMsg = "unable to read HTTP User-Agent header "
             errMsg += "file '%s'" % paths.USER_AGENTS
-            raise SqlmapSystemException(errMsg)
+            raise GensqlSystemException(errMsg)
 
     return random.sample(kb.userAgents, 1)[0]
 
@@ -4641,7 +4641,7 @@ def expandMnemonics(mnemonics, parser, args):
 
         if pointer in (None, head):
             errMsg = "mnemonic '%s' can't be resolved to any parameter name" % name
-            raise SqlmapSyntaxException(errMsg)
+            raise GensqlSyntaxException(errMsg)
 
         elif len(pointer.current) > 1:
             options = {}
@@ -4684,7 +4684,7 @@ def expandMnemonics(mnemonics, parser, args):
                 setattr(args, found.dest, True)
             else:
                 errMsg = "mnemonic '%s' requires value of type '%s'" % (name, found.type)
-                raise SqlmapSyntaxException(errMsg)
+                raise GensqlSyntaxException(errMsg)
 
 def safeCSValue(value):
     """
@@ -4905,7 +4905,7 @@ def findPageForms(content, url, raiseException=False, addToTargets=False):
     if not content:
         errMsg = "can't parse forms as the page content appears to be blank"
         if raiseException:
-            raise SqlmapGenericException(errMsg)
+            raise GensqlGenericException(errMsg)
         else:
             logger.debug(errMsg)
 
@@ -4927,7 +4927,7 @@ def findPageForms(content, url, raiseException=False, addToTargets=False):
                 except:
                     errMsg = "no success"
                     if raiseException:
-                        raise SqlmapGenericException(errMsg)
+                        raise GensqlGenericException(errMsg)
                     else:
                         logger.debug(errMsg)
     except:
@@ -4954,7 +4954,7 @@ def findPageForms(content, url, raiseException=False, addToTargets=False):
             errMsg = "there has been a problem while "
             errMsg += "processing page forms ('%s')" % getSafeExString(ex)
             if raiseException:
-                raise SqlmapGenericException(errMsg)
+                raise GensqlGenericException(errMsg)
             else:
                 logger.debug(errMsg)
         else:
@@ -5010,7 +5010,7 @@ def findPageForms(content, url, raiseException=False, addToTargets=False):
     if not retVal and not conf.crawlDepth:
         errMsg = "there were no forms found at the given target URL"
         if raiseException:
-            raise SqlmapGenericException(errMsg)
+            raise GensqlGenericException(errMsg)
         else:
             logger.debug(errMsg)
 
@@ -5091,7 +5091,7 @@ def checkOldOptions(args):
             errMsg = "switch/option '%s' is obsolete" % _
             if OBSOLETE_OPTIONS[_]:
                 errMsg += " (hint: %s)" % OBSOLETE_OPTIONS[_]
-            raise SqlmapSyntaxException(errMsg)
+            raise GensqlSyntaxException(errMsg)
         elif _ in DEPRECATED_OPTIONS:
             warnMsg = "switch/option '%s' is deprecated" % _
             if DEPRECATED_OPTIONS[_]:
@@ -5133,7 +5133,7 @@ def evaluateCode(code, variables=None):
         raise
     except Exception as ex:
         errMsg = "an error occurred while evaluating provided code ('%s') " % getSafeExString(ex)
-        raise SqlmapGenericException(errMsg)
+        raise GensqlGenericException(errMsg)
 
 def serializeObject(object_):
     """
@@ -5375,12 +5375,12 @@ def resetCookieJar(cookieJar):
 
             if not cookieJar._cookies:
                 errMsg = "no valid cookies found"
-                raise SqlmapGenericException(errMsg)
+                raise GensqlGenericException(errMsg)
 
         except Exception as ex:
             errMsg = "there was a problem loading "
             errMsg += "cookies file ('%s')" % re.sub(r"(cookies) file '[^']+'", r"\g<1>", getSafeExString(ex))
-            raise SqlmapGenericException(errMsg)
+            raise GensqlGenericException(errMsg)
 
 def decloakToTemp(filename):
     """
@@ -5388,11 +5388,11 @@ def decloakToTemp(filename):
 
     NOTE: using in-memory decloak() in docTests because of the "problem" on Windows platform
 
-    >>> decloak(os.path.join(paths.SQLMAP_SHELL_PATH, "stagers", "stager.asp_")).startswith(b'<%')
+    >>> decloak(os.path.join(paths.GENSQL_SHELL_PATH, "stagers", "stager.asp_")).startswith(b'<%')
     True
-    >>> decloak(os.path.join(paths.SQLMAP_SHELL_PATH, "backdoors", "backdoor.asp_")).startswith(b'<%')
+    >>> decloak(os.path.join(paths.GENSQL_SHELL_PATH, "backdoors", "backdoor.asp_")).startswith(b'<%')
     True
-    >>> b'sys_eval' in decloak(os.path.join(paths.SQLMAP_UDF_PATH, "postgresql", "linux", "64", "11", "lib_postgresqludf_sys.so_"))
+    >>> b'sys_eval' in decloak(os.path.join(paths.GENSQL_UDF_PATH, "postgresql", "linux", "64", "11", "lib_postgresqludf_sys.so_"))
     True
     """
 
@@ -5755,7 +5755,7 @@ def parseRequestFile(reqFile, checkParams=True):
 
                 if not host:
                     errMsg = "invalid format of a request file"
-                    raise SqlmapSyntaxException(errMsg)
+                    raise GensqlSyntaxException(errMsg)
 
                 if not url.startswith("http"):
                     url = "%s://%s:%s%s" % (scheme or "http", host, port or "80", url)
@@ -5774,7 +5774,7 @@ def parseRequestFile(reqFile, checkParams=True):
             re.compile(conf.scope)
         except Exception as ex:
             errMsg = "invalid regular expression '%s' ('%s')" % (conf.scope, getSafeExString(ex))
-            raise SqlmapSyntaxException(errMsg)
+            raise GensqlSyntaxException(errMsg)
 
     for target in _parseBurpLog(content):
         yield target
@@ -5786,7 +5786,7 @@ def getSafeExString(ex, encoding=None):
     """
     Safe way how to get the proper exception represtation as a string
 
-    >>> getSafeExString(SqlmapBaseException('foobar')) == 'foobar'
+    >>> getSafeExString(GensqlBaseException('foobar')) == 'foobar'
     True
     >>> getSafeExString(OSError(0, 'foobar')) == 'OSError: foobar'
     True
@@ -5806,7 +5806,7 @@ def getSafeExString(ex, encoding=None):
 
     if retVal is None:
         retVal = str(ex)
-    elif not isinstance(ex, SqlmapBaseException):
+    elif not isinstance(ex, GensqlBaseException):
         retVal = "%s: %s" % (type(ex).__name__, retVal)
 
     return getUnicode(retVal or "", encoding=encoding).strip()
@@ -5917,7 +5917,7 @@ def isGitRepository():
     pip/tarball install)
     """
 
-    return os.path.isdir(os.path.join(paths.SQLMAP_ROOT_PATH, ".git"))
+    return os.path.isdir(os.path.join(paths.GENSQL_ROOT_PATH, ".git"))
 
 def codeIsModified():
     """
@@ -5934,7 +5934,7 @@ def codeIsModified():
 
     if isGitRepository():
         try:
-            process = subprocess.Popen("git diff-index --quiet HEAD --", shell=True, cwd=paths.SQLMAP_ROOT_PATH, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            process = subprocess.Popen("git diff-index --quiet HEAD --", shell=True, cwd=paths.GENSQL_ROOT_PATH, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             process.communicate()
             if process.returncode == 1:             # 0 == clean, 1 == modified (anything else == git error)
                 retVal = True

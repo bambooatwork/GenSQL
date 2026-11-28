@@ -77,10 +77,10 @@ try:
     from lib.core.data import kb
     from lib.core.datatype import OrderedSet
     from lib.core.enums import MKSTEMP_PREFIX
-    from lib.core.exception import SqlmapBaseException
-    from lib.core.exception import SqlmapShellQuitException
-    from lib.core.exception import SqlmapSilentQuitException
-    from lib.core.exception import SqlmapUserQuitException
+    from lib.core.exception import GensqlBaseException
+    from lib.core.exception import GensqlShellQuitException
+    from lib.core.exception import GensqlSilentQuitException
+    from lib.core.exception import GensqlUserQuitException
     from lib.core.option import init
     from lib.core.option import initOptions
     from lib.core.patch import dirtyPatches
@@ -151,16 +151,16 @@ def checkEnvironment():
         raise SystemExit
 
     # Patch for pip (import) environment
-    if "sqlmap.sqlmap" in sys.modules:
+    if "gensql.gensql" in sys.modules:
         for _ in ("cmdLineOptions", "conf", "kb"):
             globals()[_] = getattr(sys.modules["lib.core.data"], _)
 
-        for _ in ("SqlmapBaseException", "SqlmapShellQuitException", "SqlmapSilentQuitException", "SqlmapUserQuitException"):
+        for _ in ("GensqlBaseException", "GensqlShellQuitException", "GensqlSilentQuitException", "GensqlUserQuitException"):
             globals()[_] = getattr(sys.modules["lib.core.exception"], _)
 
 def main():
     """
-    Main function of sqlmap when running from command line.
+    Main function of gensql when running from command line.
     """
 
     try:
@@ -242,7 +242,7 @@ def main():
 
                                     crawl(target)
                                 except Exception as ex:
-                                    if target and not isinstance(ex, SqlmapUserQuitException):
+                                    if target and not isinstance(ex, GensqlUserQuitException):
                                         errMsg = "problem occurred while crawling '%s' ('%s')" % (target, getSafeExString(ex))
                                         logger.error(errMsg)
                                     else:
@@ -262,18 +262,18 @@ def main():
                         else:
                             raise
 
-    except SqlmapUserQuitException:
+    except GensqlUserQuitException:
         if not conf.batch:
             errMsg = "user quit"
             logger.error(errMsg)
 
-    except (SqlmapSilentQuitException, bdb.BdbQuit):
+    except (GensqlSilentQuitException, bdb.BdbQuit):
         pass
 
-    except SqlmapShellQuitException:
-        cmdLineOptions.sqlmapShell = False
+    except GensqlShellQuitException:
+        cmdLineOptions.gensqlShell = False
 
-    except SqlmapBaseException as ex:
+    except GensqlBaseException as ex:
         errMsg = getSafeExString(ex)
         logger.critical(errMsg)
 
@@ -523,7 +523,7 @@ def main():
             logger.critical(errMsg)
             raise SystemExit
 
-        elif all(_ in excMsg for _ in ("No such file", "sqlmap.conf", "Test")):
+        elif all(_ in excMsg for _ in ("No such file", "gensql.conf", "Test")):
             errMsg = "you are trying to run (hidden) development tests inside the production environment"
             logger.critical(errMsg)
             raise SystemExit
@@ -631,7 +631,7 @@ def main():
             try:
                 with openFile(conf.harFile, "w+") as f:
                     json.dump(conf.httpCollector.obtain(), fp=f, indent=4, separators=(',', ': '))
-            except SqlmapBaseException as ex:
+            except GensqlBaseException as ex:
                 errMsg = getSafeExString(ex)
                 logger.critical(errMsg)
 
@@ -646,7 +646,7 @@ def main():
         while threading.active_count() > 1 and (time.time() - _) < THREAD_FINALIZATION_TIMEOUT:
             time.sleep(0.01)
 
-        if cmdLineOptions.get("sqlmapShell"):
+        if cmdLineOptions.get("gensqlShell"):
             cmdLineOptions.clear()
             conf.clear()
             kb.clear()
@@ -672,8 +672,8 @@ else:
     # cancelling postponed imports (because of CI/CD checks)
     __import__("lib.controller.controller")
 
-    # exposing the programmatic library facade as 'sqlmap.scan()' / 'sqlmap.scanFromRequest()'
-    from lib.utils.library import scan, scanFromRequest, SqlmapError
+    # exposing the programmatic library facade as 'gensql.scan()' / 'gensql.scanFromRequest()'
+    from lib.utils.library import scan, scanFromRequest, GensqlError
 
 # public library API (also marks the re-exported names above as intentional for pyflakes)
-__all__ = ["scan", "scanFromRequest", "SqlmapError"]
+__all__ = ["scan", "scanFromRequest", "GensqlError"]

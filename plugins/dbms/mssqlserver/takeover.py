@@ -11,7 +11,7 @@ from lib.core.common import Backend
 from lib.core.compat import xrange
 from lib.core.convert import getBytes
 from lib.core.data import logger
-from lib.core.exception import SqlmapUnsupportedFeatureException
+from lib.core.exception import GensqlUnsupportedFeatureException
 from lib.request import inject
 from plugins.generic.takeover import Takeover as GenericTakeover
 
@@ -65,7 +65,7 @@ class Takeover(GenericTakeover):
             errMsg += "overflow because it does not have a valid return "
             errMsg += "code for the underlying operating system (Windows "
             errMsg += "%s Service Pack %d)" % (Backend.getOsVersion(), Backend.getOsServicePack())
-            raise SqlmapUnsupportedFeatureException(errMsg)
+            raise GensqlUnsupportedFeatureException(errMsg)
 
         shellcodeChar = ""
         hexStr = binascii.hexlify(getBytes(self.shellcodeString[:-1]))

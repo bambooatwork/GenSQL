@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
-  title: sqlmap REST API
+  title: gensql REST API
   version: "2.0.0"
   description: |
-    OpenAPI/Swagger specification for sqlmapapi.py, the sqlmap REST API server.
+    OpenAPI/Swagger specification for gensql_api.py, the gensql REST API server.
 
     This specification describes the API surface implemented by `lib/utils/api.py`.
     The API is expected to be protected with HTTP Basic authentication when started
@@ -11,23 +11,23 @@ info:
     for server/client usage.
 
     Notes for implementers:
-      * Most sqlmap options are represented as dynamic JSON object properties.
+      * Most gensql options are represented as dynamic JSON object properties.
       * API-level failures are commonly returned as HTTP 200 with `success: false`
         and a `message` field, matching the current server behavior.
-      * The API starts scans by spawning sqlmap in a separate process and storing
+      * The API starts scans by spawning gensql in a separate process and storing
         logs/data in the configured IPC database.
   license:
     name: GPL-2.0-only or commercial
     url: https://github.com/sqlmapproject/sqlmap/blob/master/LICENSE
   contact:
-    name: sqlmap project
+    name: gensql project
     url: https://sqlmap.org
 externalDocs:
-  description: sqlmap project repository
+  description: gensql project repository
   url: https://github.com/sqlmapproject/sqlmap
 servers:
   - url: http://127.0.0.1:8775
-    description: Default local sqlmapapi.py server
+    description: Default local gensql_api.py server
 security:
   - basicAuth: []
 tags:
@@ -50,8 +50,8 @@ paths:
       operationId: getVersion
       summary: Fetch server and API version
       description: >-
-        Returns the sqlmap version string and the API contract version (api_version), which follows
-        semantic versioning independently of the sqlmap version so clients can check compatibility.
+        Returns the gensql version string and the API contract version (api_version), which follows
+        semantic versioning independently of the gensql version so clients can check compatibility.
       responses:
         "200":
           description: Server and API version returned.
@@ -283,7 +283,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SqlmapOptions"
+              $ref: "#/components/schemas/GensqlOptions"
             examples:
               setCookie:
                 value:
@@ -325,7 +325,7 @@ paths:
       operationId: startScan
       summary: Launch a scan
       description: |
-        Applies the provided options to the task and starts sqlmap in a separate process.
+        Applies the provided options to the task and starts gensql in a separate process.
         The response contains the spawned engine process ID.
 
         Unsupported, read-only, and unknown options are rejected with `success: false`.
@@ -337,7 +337,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SqlmapOptions"
+              $ref: "#/components/schemas/GensqlOptions"
             examples:
               basicUrlScan:
                 value:
@@ -553,7 +553,7 @@ paths:
       operationId: downloadOutputFile
       summary: Download an output file
       description: |
-        Retrieves a file from sqlmap's output directory for the given task/target and
+        Retrieves a file from gensql's output directory for the given task/target and
         returns it as Base64 in JSON.
 
         Implementation note: `filename` is a Bottle `:path` parameter and may contain
@@ -609,7 +609,7 @@ components:
       scheme: basic
       description: |
         HTTP Basic authentication using the `--username` and `--password` values
-        supplied to sqlmapapi.py. Hardened builds should require both values.
+        supplied to gensql_api.py. Hardened builds should require both values.
 
   parameters:
     TaskId:
@@ -625,7 +625,7 @@ components:
       name: token
       in: path
       required: true
-      description: Server-generated admin token printed when sqlmapapi.py starts.
+      description: Server-generated admin token printed when gensql_api.py starts.
       schema:
         type: string
         pattern: "^[0-9a-fA-F]{32}$"
@@ -715,12 +715,12 @@ components:
           enum: [true]
         version:
           type: string
-          description: sqlmap version string without the `sqlmap/` prefix.
+          description: gensql version string without the `gensql/` prefix.
           example: "1.10.6.51#dev"
         api_version:
           type: integer
           description: >-
-            MAJOR API-contract version (integer), independent of the sqlmap version. Only the major
+            MAJOR API-contract version (integer), independent of the gensql version. Only the major
             is exposed at runtime because only a major bump breaks clients; the full semantic version
             is this document's info.version. Clients compare e.g. api_version == 2.
           example: 2
@@ -767,7 +767,7 @@ components:
         - terminated
 
     OptionValue:
-      description: Value accepted by sqlmap options. The exact type depends on the option.
+      description: Value accepted by gensql options. The exact type depends on the option.
       anyOf:
         - type: string
           nullable: true
@@ -779,11 +779,11 @@ components:
         - type: object
           additionalProperties: true
 
-    SqlmapOptions:
+    GensqlOptions:
       type: object
       description: |
-        Dynamic object containing sqlmap option names and values. Option names map to
-        sqlmap's internal option dictionary. Unsupported, read-only, and unknown
+        Dynamic object containing gensql option names and values. Option names map to
+        gensql's internal option dictionary. Unsupported, read-only, and unknown
         options are rejected by endpoints that accept this object.
       additionalProperties:
         $ref: "#/components/schemas/OptionValue"
@@ -801,7 +801,7 @@ components:
           type: boolean
           enum: [true]
         options:
-          $ref: "#/components/schemas/SqlmapOptions"
+          $ref: "#/components/schemas/GensqlOptions"
       additionalProperties: false
 
     OptionGetRequest:
@@ -822,7 +822,7 @@ components:
           type: boolean
           enum: [true]
         options:
-          $ref: "#/components/schemas/SqlmapOptions"
+          $ref: "#/components/schemas/GensqlOptions"
       additionalProperties: false
 
     ScanStartResponse:
@@ -834,7 +834,7 @@ components:
           enum: [true]
         engineid:
           type: integer
-          description: Process ID of the spawned sqlmap engine.
+          description: Process ID of the spawned gensql engine.
           example: 19720
       additionalProperties: false
 
@@ -864,7 +864,7 @@ components:
           example: 1
         type:
           type: integer
-          description: Numeric content type stored by sqlmap.
+          description: Numeric content type stored by gensql.
           example: 2
         type_name:
           type: string

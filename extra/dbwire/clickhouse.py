@@ -49,7 +49,7 @@ def _unescape(value):
     return bytes(out)
 
 def _decode_cell(value):
-    # keep text as str; hand back raw bytes only when a value is not valid UTF-8 (sqlmap then hex-encodes it)
+    # keep text as str; hand back raw bytes only when a value is not valid UTF-8 (gensql then hex-encodes it)
     if value is None:
         return None
     try:

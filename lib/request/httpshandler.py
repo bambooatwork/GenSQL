@@ -15,7 +15,7 @@ from lib.core.compat import xrange
 from lib.core.data import conf
 from lib.core.data import kb
 from lib.core.data import logger
-from lib.core.exception import SqlmapConnectionException
+from lib.core.exception import GensqlConnectionException
 from lib.core.settings import PYVERSION
 from thirdparty.six.moves import http_client as _http_client
 from thirdparty.six.moves import urllib as _urllib
@@ -139,12 +139,12 @@ class HTTPSConnection(_http_client.HTTPSConnection):
                 for _ in xrange(conf.retries):
                     try:
                         self.connect()
-                    except SqlmapConnectionException:
+                    except GensqlConnectionException:
                         pass
                     else:
                         return
 
-            raise SqlmapConnectionException(errMsg)
+            raise GensqlConnectionException(errMsg)
         else:
             kb.sslSuccess = True
 

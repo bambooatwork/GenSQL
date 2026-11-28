@@ -9,7 +9,7 @@ channel-detection probe (lib/techniques/dns/test.py dnsTest).
 
 DNS exfil is normally driven by a back-end DBMS that performs an actual DNS lookup
 of an attacker-controlled hostname (Oracle UTL_INADDR, MSSQL xp_dirtree, ...),
-encoding the queried data in the subdomain labels which then reach sqlmap's
+encoding the queried data in the subdomain labels which then reach gensql's
 in-process DNS server. That DBMS behaviour cannot be reproduced locally without a
 real DNS-emitting engine, so here we drive the REAL dnsUse()/dnsTest() logic + the
 REAL DNSServer (on a high port, no root) and emulate ONLY that one step: a mock
@@ -46,7 +46,7 @@ from lib.core.common import Backend
 from lib.core.data import conf, kb
 from lib.core.threads import getCurrentThreadData
 from lib.core.enums import DBMS
-from lib.core.exception import SqlmapNotVulnerableException
+from lib.core.exception import GensqlNotVulnerableException
 from lib.core.settings import DNS_BOUNDARIES_ALPHABET
 from lib.core.settings import MAX_DNS_LABEL
 from lib.request.connect import Connect
@@ -116,7 +116,7 @@ class _DnsCase(unittest.TestCase):
         self._saved_hdbR, self._saved_hdbW = dnsmod.hashDBRetrieve, dnsmod.hashDBWrite
         # the DNS exfil path prints its own "[INFO] retrieved: ..." progress straight to stdout
         # via dataToStdout() (it bypasses the logger, so the suite's log-level silencing can't
-        # catch it); suppress it through sqlmap's own per-thread stdout gate so the run stays clean
+        # catch it); suppress it through gensql's own per-thread stdout gate so the run stays clean
         self._saved_disableStdOut = getCurrentThreadData().disableStdOut
         getCurrentThreadData().disableStdOut = True
         for k, v in _CONF.items():
@@ -391,7 +391,7 @@ class TestDnsChannelDetection(_DnsCase):
         self._patch_known_int()
         conf.forceDns = True
         self._install_oracle(str(self.KNOWN), working=False)
-        self.assertRaises(SqlmapNotVulnerableException, dnstestmod.dnsTest, "%s AND %d=%d")
+        self.assertRaises(GensqlNotVulnerableException, dnstestmod.dnsTest, "%s AND %d=%d")
 
 
 if __name__ == "__main__":

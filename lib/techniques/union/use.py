@@ -49,8 +49,8 @@ from lib.core.dicts import FROM_DUMMY_TABLE
 from lib.core.enums import DBMS
 from lib.core.enums import HTTP_HEADER
 from lib.core.enums import PAYLOAD
-from lib.core.exception import SqlmapDataException
-from lib.core.exception import SqlmapSyntaxException
+from lib.core.exception import GensqlDataException
+from lib.core.exception import GensqlSyntaxException
 from lib.core.settings import JSON_AGG_CHUNK_ROWS
 from lib.core.settings import MAX_BUFFERED_PARTIAL_UNION_LENGTH
 from lib.core.settings import NULL
@@ -99,7 +99,7 @@ def _oneShotUnionUse(expression, unpack=True, limited=False):
         page, headers, _ = Request.queryPage(payload, content=True, raise404=False)
 
         if page and kb.chars.start.upper() in page and kb.chars.start not in page:
-            singleTimeWarnMessage("results seems to be upper-cased by force. sqlmap will automatically lower-case them")
+            singleTimeWarnMessage("results seems to be upper-cased by force. gensql will automatically lower-case them")
 
             page = page.lower()
 
@@ -156,7 +156,7 @@ def _oneShotUnionUse(expression, unpack=True, limited=False):
 
             # Detect a single-shot aggregate that was too large to return whole, so the caller can
             # switch to chunked (windowed) aggregation: either the response carries the leading
-            # marker but no trailing one (cut mid-aggregate by sqlmap's cap and/or a silent DBMS
+            # marker but no trailing one (cut mid-aggregate by gensql's cap and/or a silent DBMS
             # truncation, regardless of compression), or the DBMS refused it outright with a packet
             # size error (e.g. MySQL "Result of json_arrayagg() was larger than max_allowed_packet").
             if retVal is None and page and ((kb.chars.start in page and kb.chars.stop not in page) or "max_allowed_packet" in page):
@@ -236,14 +236,14 @@ def configUnion(char=None, columns=None):
             colsStart, colsStop = columns, columns
 
         if not isDigit(colsStart) or not isDigit(colsStop):
-            raise SqlmapSyntaxException("--union-cols must be a range of integers")
+            raise GensqlSyntaxException("--union-cols must be a range of integers")
 
         conf.uColsStart, conf.uColsStop = int(colsStart), int(colsStop)
 
         if conf.uColsStart > conf.uColsStop:
             errMsg = "--union-cols range has to represent lower to "
             errMsg += "higher number of columns"
-            raise SqlmapSyntaxException(errMsg)
+            raise GensqlSyntaxException(errMsg)
 
     _configUnionChar(char)
     _configUnionCols(conf.uCols or columns)
@@ -251,7 +251,7 @@ def configUnion(char=None, columns=None):
 def _chunkedJsonAggUse(expression, expressionFields, expressionFieldsList, count):
     """
     Fallback for when a full (single-shot) JSON-agg UNION table dump is too large to be returned
-    whole (DBMS packet limit / sqlmap response cap). Instead of dropping to the slow per-row UNION
+    whole (DBMS packet limit / gensql response cap). Instead of dropping to the slow per-row UNION
     path, rows are aggregated in bounded windows of K rows per request (JSON_ARRAYAGG over a
     LIMIT-windowed subquery), keeping near full-UNION throughput while staying well under the
     caps. K is halved adaptively if a chunk response still gets truncated. Returns a BigArray of
@@ -441,7 +441,7 @@ def unionUse(expression, unpack=True, dump=False):
                 except OverflowError:
                     errMsg = "boundary limits (%d,%d) are too large. Please rerun " % (startLimit, stopLimit)
                     errMsg += "with switch '--fresh-queries'"
-                    raise SqlmapDataException(errMsg)
+                    raise GensqlDataException(errMsg)
 
                 numThreads = min(conf.threads, (stopLimit - startLimit))
                 threadData.shared.value = BigArray()

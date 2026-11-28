@@ -17,7 +17,7 @@ from thirdparty.six.moves.urllib.parse import unquote
 
 # gRPC-Web body support (grpc-web-text / base64, unary only). A gRPC-Web message is a length-prefixed
 # protobuf frame; grpc-web-text is that frame base64-encoded. Because protobuf is length-prefixed and
-# sqlmap injects by appending, the body is decoded to a JSON view of its (heuristically-detected) string
+# gensql injects by appending, the body is decoded to a JSON view of its (heuristically-detected) string
 # fields so the existing JSON injection engine handles marking/placement, then re-encoded with corrected
 # length prefixes at send time (see connect.py). NOT supported (deliberately not detected, never
 # corrupted): binary application/grpc-web+proto, compression (grpc-encoding), and streaming.

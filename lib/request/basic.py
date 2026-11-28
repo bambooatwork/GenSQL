@@ -45,7 +45,7 @@ from lib.core.dicts import HTML_ENTITIES
 from lib.core.enums import DBMS
 from lib.core.enums import HTTP_HEADER
 from lib.core.enums import PLACE
-from lib.core.exception import SqlmapCompressionException
+from lib.core.exception import GensqlCompressionException
 from lib.core.settings import BLOCKED_IP_REGEX
 from lib.core.settings import DEFAULT_COOKIE_DELIMITER
 from lib.core.settings import EVENTVALIDATION_REGEX
@@ -348,7 +348,7 @@ def decodePage(page, contentEncoding, contentType, percentDecode=True):
                 singleTimeWarnMessage(warnMsg)
 
                 kb.pageCompress = False
-                raise SqlmapCompressionException
+                raise GensqlCompressionException
 
     if not conf.encoding:
         httpCharset, metaCharset = None, None

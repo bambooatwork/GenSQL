@@ -29,7 +29,7 @@ def tamper(payload, **kwargs):
     Notes:
         * Useful to bypass filtering of comparison operators altogether (>, <,
           >=, <=), as SIGN() needs none of them - only subtraction and '='.
-          sqlmap's blind inference always compares a numeric ordinal against an
+          gensql's blind inference always compares a numeric ordinal against an
           integer literal, so SIGN((A)-(B))=1 is an exact equivalent of A>B
           there (no NULL/decimal/date/collation/overflow concerns in that domain)
 

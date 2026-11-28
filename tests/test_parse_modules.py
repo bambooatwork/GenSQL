@@ -133,7 +133,7 @@ class TestMSSQLBannerHandlerServicePack(unittest.TestCase):
 
 class TestConfigFileParser(unittest.TestCase):
     def _write_cfg(self, body):
-        fd, path = tempfile.mkstemp(suffix=".ini", prefix="sqlmapcfg_")
+        fd, path = tempfile.mkstemp(suffix=".ini", prefix="gensqlcfg_")
         os.close(fd)
         with open(path, "w") as f:
             f.write(body)
@@ -162,10 +162,10 @@ class TestConfigFileParser(unittest.TestCase):
 
     def test_missing_target_section_raises(self):
         from lib.parse.configfile import configFileParser
-        from lib.core.exception import SqlmapMissingMandatoryOptionException
+        from lib.core.exception import GensqlMissingMandatoryOptionException
         path = self._write_cfg("[Request]\nthreads = 1\n")
         try:
-            self.assertRaises(SqlmapMissingMandatoryOptionException,
+            self.assertRaises(GensqlMissingMandatoryOptionException,
                               configFileParser, path)
         finally:
             os.remove(path)

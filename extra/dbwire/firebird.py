@@ -10,8 +10,8 @@ Minimal pure-python Firebird wire-protocol client (stdlib only, no firebirdsql).
 
 Speaks the Firebird v13-17 protocol (Firebird 3/4/5): op_connect, SRP-256 authentication, ChaCha20 (or
 Arc4) wire encryption - which Firebird 4+ requires by default - then attach / transaction / prepare /
-execute / fetch with XSQLDA column description and row decoding. Read-oriented for sqlmap: execute() takes
-a fully-formed query string, binary/blob values come back as bytes (sqlmap hex-encodes them).
+execute / fetch with XSQLDA column description and row decoding. Read-oriented for gensql: execute() takes
+a fully-formed query string, binary/blob values come back as bytes (gensql hex-encodes them).
 """
 
 import datetime
@@ -676,13 +676,13 @@ class Connection(object):
             return "%s %s" % (_decode_date(raw[:4]), _decode_time(raw[4:]))
         if t == _SQL_BLOB:
             return self._read_blob(raw, col.subtype)
-        return raw  # unknown/decimal-float type -> raw bytes (sqlmap hex-encodes)
+        return raw  # unknown/decimal-float type -> raw bytes (gensql hex-encodes)
 
     def _decode_text(self, raw, rstrip):
         try:
             s = raw.decode("utf-8")
         except UnicodeDecodeError:
-            return raw  # OCTETS / binary text -> bytes (sqlmap hex-encodes)
+            return raw  # OCTETS / binary text -> bytes (gensql hex-encodes)
         return s.rstrip(" ") if rstrip else s
 
     def _read_blob(self, blob_id, subtype):
@@ -859,7 +859,7 @@ def _attach(connection, wire, user):
     ub = user.encode("utf-8")
     dpb += bytearray([_isc_dpb_user_name, len(ub)]) + bytearray(ub)
     dpb += bytearray([_isc_dpb_process_id, 4]) + bytearray(struct.pack("<i", os.getpid() & 0x7fffffff))
-    name = b"sqlmap"
+    name = b"gensql"
     dpb += bytearray([_isc_dpb_process_name, len(name)]) + bytearray(name)
     wire.send(_pack_int(_op_attach) + _pack_int(0) + _pack_bytes(connection._filename) + _pack_bytes(bytes(dpb)))
     connection._db_handle = connection._response()[0]

@@ -1558,7 +1558,7 @@ def _quote_target_component(value, safe):
 
 
 def proxy_tuple(proxy, cred=None):
-    """Convert a sqlmap '--proxy' value into the (host, port, cred) tuple the `proxy` parameter of this
+    """Convert a gensql '--proxy' value into the (host, port, cred) tuple the `proxy` parameter of this
     client expects. Returns None when unset. SOCKS is not supported by the native client, so it raises
     ValueError and leaves it to the caller to decide how to surface that (hard error / skip the feature).
 

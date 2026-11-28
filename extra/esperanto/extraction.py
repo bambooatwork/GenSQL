@@ -281,8 +281,8 @@ class _Extraction(object):
         # if `tmpl` hex-encodes a char, return the codec that decodes it (utf-8 /
         # utf-16-be / utf-16-le), else None. 'q'(0x71) must map to that codec's form
         # AND track the char (a DIFFERENT value for 'p'), so a constant can't match.
-        hq = tmpl.format(expr=self._sub("'sqlmap'", 2, 1))     # 'q'
-        hp = tmpl.format(expr=self._sub("'sqlmap'", 6, 1))     # 'p'
+        hq = tmpl.format(expr=self._sub("'sqlzap'", 2, 1))     # 'q'
+        hp = tmpl.format(expr=self._sub("'sqlzap'", 6, 1))     # 'p'
         cf = self._codeCharTmpl()
         for form, enc in _HEX_Q_ENCODINGS:
             if not (self._ask("%s='%s'" % (hq, form)) and not self._ask("%s='%s'" % (hp, form))):

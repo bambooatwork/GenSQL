@@ -15,7 +15,7 @@ import logging
 from lib.core.common import getSafeExString
 from lib.core.data import conf
 from lib.core.data import logger
-from lib.core.exception import SqlmapConnectionException
+from lib.core.exception import GensqlConnectionException
 from plugins.generic.connector import Connector as GenericConnector
 
 class Connector(GenericConnector):
@@ -32,7 +32,7 @@ class Connector(GenericConnector):
         try:
             self.connector = vertica_python.connect(host=self.hostname, user=self.user, password=self.password, database=self.db, port=self.port, connection_timeout=conf.timeout)
         except vertica_python.OperationalError as ex:
-            raise SqlmapConnectionException(getSafeExString(ex))
+            raise GensqlConnectionException(getSafeExString(ex))
 
         self.initCursor()
         self.printConnected()
@@ -50,7 +50,7 @@ class Connector(GenericConnector):
         except (vertica_python.OperationalError, vertica_python.ProgrammingError) as ex:
             logger.log(logging.WARN if conf.dbmsHandler else logging.DEBUG, "(remote) %s" % getSafeExString(ex))
         except vertica_python.InternalError as ex:
-            raise SqlmapConnectionException(getSafeExString(ex))
+            raise GensqlConnectionException(getSafeExString(ex))
 
         # commit non-SELECT (DML) here; select() commits only AFTER fetchall() because vertica_python shares one
         # cursor per connection and commit() runs COMMIT through it, discarding the unfetched result set

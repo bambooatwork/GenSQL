@@ -9,8 +9,8 @@ import zipfile
 
 from lib.core.common import getSafeExString
 from lib.core.common import isZipFile
-from lib.core.exception import SqlmapDataException
-from lib.core.exception import SqlmapInstallationException
+from lib.core.exception import GensqlDataException
+from lib.core.exception import GensqlInstallationException
 from thirdparty import six
 
 class Wordlist(six.Iterator):
@@ -55,10 +55,10 @@ class Wordlist(six.Iterator):
                     errMsg = "something appears to be wrong with "
                     errMsg += "the file '%s' ('%s'). Please make " % (self.current, getSafeExString(ex))
                     errMsg += "sure that you haven't made any changes to it"
-                    raise SqlmapInstallationException(errMsg)
+                    raise GensqlInstallationException(errMsg)
                 if len(self.zip_file.namelist()) == 0:
                     errMsg = "no file(s) inside '%s'" % self.current
-                    raise SqlmapDataException(errMsg)
+                    raise GensqlDataException(errMsg)
                 self.fp = self.zip_file.open(self.zip_file.namelist()[0])
             else:
                 self.fp = open(self.current, "rb")
@@ -85,7 +85,7 @@ class Wordlist(six.Iterator):
                 errMsg = "something appears to be wrong with "
                 errMsg += "the file '%s' ('%s'). Please make " % (self.current, getSafeExString(ex))
                 errMsg += "sure that you haven't made any changes to it"
-                raise SqlmapInstallationException(errMsg)
+                raise GensqlInstallationException(errMsg)
             except StopIteration:
                 if self.index > len(self.filenames):  # Note: no more sources (filenames + custom) to switch to
                     raise

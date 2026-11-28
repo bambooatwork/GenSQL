@@ -7,7 +7,7 @@ See the file 'LICENSE' for copying permission
 Common table/column names for the brute-force fallback used when the system catalog
 is unreadable or unknown (permission wall, exotic/Frankenstein engine, CTF). This is
 the "know nothing about the schema, guess the usual names" path - the equivalent of
-sqlmap's --common-tables / --common-columns. sqlmap's own (much larger) wordlists are
+gensql's --common-tables / --common-columns. gensql's own (much larger) wordlists are
 preferred when this package runs inside the repo; the bundled curated lists below are
 the self-contained fallback so the standalone CLI works with no external files.
 """
@@ -16,7 +16,7 @@ import os
 
 
 # curated, most-common first; kept deliberately small so brute-forcing stays practical
-# over a slow blind oracle (sqlmap's full lists are used instead when available)
+# over a slow blind oracle (gensql's full lists are used instead when available)
 _BUNDLED_TABLES = (
     "users", "user", "admin", "administrator", "accounts", "account", "members",
     "member", "customers", "customer", "clients", "client", "people", "persons",
@@ -56,7 +56,7 @@ _BUNDLED_COLUMNS = (
 
 
 def _fromFile(fname):
-    # sqlmap's own wordlist when this runs inside the repo (data/txt/<fname>).
+    # gensql's own wordlist when this runs inside the repo (data/txt/<fname>).
     # located relative to this file: extra/esperanto/ -> ../../data/txt/
     path = os.path.join(os.path.dirname(__file__), "..", "..", "data", "txt", fname)
     try:
@@ -68,10 +68,10 @@ def _fromFile(fname):
 
 
 def commonTables():
-    """Candidate table names, most-common first. sqlmap's list if present, else bundled."""
+    """Candidate table names, most-common first. gensql's list if present, else bundled."""
     return _fromFile("common-tables.txt") or list(_BUNDLED_TABLES)
 
 
 def commonColumns():
-    """Candidate column names, most-common first. sqlmap's list if present, else bundled."""
+    """Candidate column names, most-common first. gensql's list if present, else bundled."""
     return _fromFile("common-columns.txt") or list(_BUNDLED_COLUMNS)

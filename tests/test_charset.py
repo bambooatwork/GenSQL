@@ -6,9 +6,9 @@ See the file 'LICENSE' for copying permission
 
 Response charset / meta detection and parameter parsing.
 
-checkCharEncoding canonicalizes the encoding sqlmap will decode a page with;
+checkCharEncoding canonicalizes the encoding gensql will decode a page with;
 META_CHARSET_REGEX / HTML_TITLE_REGEX / META_REFRESH_REGEX pull structural hints
-out of the body; paramToDict splits the parameters sqlmap will inject into.
+out of the body; paramToDict splits the parameters gensql will inject into.
 These feed decodePage and the comparison engine, so the canonical/None results
 are pinned here.
 """

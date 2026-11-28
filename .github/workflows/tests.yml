@@ -95,7 +95,7 @@ jobs:
           PY
 
       - name: Basic import test
-        run: python -c "import sqlmap; import sqlmapapi"
+        run: python -c "import gensql; import gensqlapi"
 
       - name: Install optional test deps (lxml, jinja2)
         # lxml has no PyPy-2.7 wheel and 5.x is Py3-only, so it cannot be pip-installed there. The
@@ -122,19 +122,19 @@ jobs:
         run: |
           python -m pip install coverage
           python -m coverage run --source=lib,plugins,tamper -m unittest discover -s tests -p "test_*.py"
-          python -m coverage run -a --source=lib,plugins,tamper sqlmap.py --doc-test
+          python -m coverage run -a --source=lib,plugins,tamper gensql_core.py --doc-test
           python -m coverage report --fail-under=50
 
       - name: Smoke test
-        run: python sqlmap.py --smoke-test
+        run: python gensql_core.py --smoke-test
 
       - name: Payload lint
         # offline: emulates blind + UNION enumeration across all DBMSes and checks
         # every payload agent.py builds with lib/utils/sqllint (structural sanity)
-        run: python sqlmap.py --payload-lint
+        run: python gensql_core.py --payload-lint
 
       - name: Vuln test
-        run: python sqlmap.py --vuln-test
+        run: python gensql_core.py --vuln-test
 
       - name: API test
-        run: python sqlmap.py --api-test
+        run: python gensql_core.py --api-test

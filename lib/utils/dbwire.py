@@ -13,12 +13,12 @@ import extra.dbwire
 from lib.core.common import getSafeExString
 from lib.core.data import conf
 from lib.core.data import logger
-from lib.core.exception import SqlmapConnectionException
+from lib.core.exception import GensqlConnectionException
 from plugins.generic.connector import Connector as GenericConnector
 
 class Connector(GenericConnector):
     """
-    Adapter exposing sqlmap's connector interface over a dependency-free 'extra/dbwire' pure-python
+    Adapter exposing gensql's connector interface over a dependency-free 'extra/dbwire' pure-python
     wire-protocol client. Used for '-d' when neither a native driver nor SQLAlchemy is available.
     """
 
@@ -32,7 +32,7 @@ class Connector(GenericConnector):
         try:
             self.connector = self._driver.connect(host=self.hostname, port=self.port, user=self.user, password=self.password, database=self.db, connect_timeout=conf.timeout)
         except extra.dbwire.Error as ex:
-            raise SqlmapConnectionException(getSafeExString(ex))
+            raise GensqlConnectionException(getSafeExString(ex))
 
         self.initCursor()
         self.printConnected()

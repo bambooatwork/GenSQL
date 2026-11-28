@@ -41,7 +41,7 @@ from lib.core.enums import HTTP_HEADER
 from lib.core.enums import PAYLOAD
 from lib.core.enums import PLACE
 from lib.core.enums import POST_HINT
-from lib.core.exception import SqlmapNoneDataException
+from lib.core.exception import GensqlNoneDataException
 from lib.core.settings import BOUNDED_BASE64_MARKER
 from lib.core.settings import BOUNDARY_BACKSLASH_MARKER
 from lib.core.settings import BOUNDED_INJECTION_MARKER
@@ -401,7 +401,7 @@ class Agent(object):
             elif not kb.testMode:
                 errMsg = "invalid usage of inference payload without "
                 errMsg += "knowledge of underlying DBMS"
-                raise SqlmapNoneDataException(errMsg)
+                raise GensqlNoneDataException(errMsg)
 
         return payload
 

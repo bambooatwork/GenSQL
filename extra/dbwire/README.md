@@ -1,11 +1,11 @@
 # dbwire
 
-Minimal, dependency-free database wire-protocol clients used as a fallback for sqlmap's direct
+Minimal, dependency-free database wire-protocol clients used as a fallback for gensql's direct
 (`-d`) connection mode.
 
 ## What this is
 
-sqlmap's `-d` mode talks to a database server directly instead of through an injection point. It
+gensql's `-d` mode talks to a database server directly instead of through an injection point. It
 normally does so via a native driver (`psycopg2`, `pymysql`, `pymssql`, ...) or, if one is missing,
 via SQLAlchemy. When neither is installed, `dbwire` provides a small pure-python client so that `-d`
 still works out of the box.
@@ -44,9 +44,9 @@ Each module exposes a small [PEP 249](https://peps.python.org/pep-0249/) (DB-API
   `OperationalError` / `DataError` / `IntegrityError` / `ProgrammingError` / `InternalError` /
   `NotSupportedError`)
 
-It is deliberately read-oriented for sqlmap's use: `execute()` takes a fully-formed query string
+It is deliberately read-oriented for gensql's use: `execute()` takes a fully-formed query string
 (no parameter binding), statements auto-commit, and binary column values are returned as `bytes` so
-that sqlmap renders them as hex.
+that gensql renders them as hex.
 
 ## Scope and limitations
 

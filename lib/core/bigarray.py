@@ -15,7 +15,7 @@ import zlib
 
 from lib.core.compat import xrange
 from lib.core.enums import MKSTEMP_PREFIX
-from lib.core.exception import SqlmapSystemException
+from lib.core.exception import GensqlSystemException
 from lib.core.settings import BIGARRAY_CHUNK_SIZE
 from lib.core.settings import BIGARRAY_COMPRESS_LEVEL
 
@@ -160,7 +160,7 @@ class BigArray(list):
                     except IOError as ex:
                         errMsg = "exception occurred while retrieving data "
                         errMsg += "from a temporary file ('%s')" % ex
-                        raise SqlmapSystemException(errMsg)
+                        raise GensqlSystemException(errMsg)
 
                 try:
                     self._os_remove(filename)
@@ -217,7 +217,7 @@ class BigArray(list):
             errMsg += "make sure that there is enough disk space left. If the problem persists, "
             errMsg += "try to set environment variable 'TEMP' to a location "
             errMsg += "writable by the current user"
-            raise SqlmapSystemException(errMsg)
+            raise GensqlSystemException(errMsg)
 
     def _checkcache(self, index):
         if self.cache is not None and not isinstance(self.cache, Cache):
@@ -245,7 +245,7 @@ class BigArray(list):
             except Exception as ex:
                 errMsg = "exception occurred while retrieving data "
                 errMsg += "from a temporary file ('%s')" % ex
-                raise SqlmapSystemException(errMsg)
+                raise GensqlSystemException(errMsg)
 
     def __getstate__(self):
         with self._lock:
@@ -293,7 +293,7 @@ class BigArray(list):
                 else:
                     errMsg = "exception occurred while restoring BigArray chunk "
                     errMsg += "from file '%s'" % chunk
-                    raise SqlmapSystemException(errMsg)
+                    raise GensqlSystemException(errMsg)
             else:
                 self.chunks.append(chunk)
 
@@ -366,7 +366,7 @@ class BigArray(list):
                 except Exception as ex:
                     errMsg = "exception occurred while retrieving data "
                     errMsg += "from a temporary file ('%s')" % ex
-                    raise SqlmapSystemException(errMsg)
+                    raise GensqlSystemException(errMsg)
 
                 for item in data:
                     yield item

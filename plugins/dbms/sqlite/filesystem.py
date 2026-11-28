@@ -12,7 +12,7 @@ from lib.core.decorators import cachedmethod
 from lib.core.enums import CHARSET_TYPE
 from lib.core.enums import EXPECTED
 from lib.core.enums import PLACE
-from lib.core.exception import SqlmapUnsupportedFeatureException
+from lib.core.exception import GensqlUnsupportedFeatureException
 from lib.request import inject
 from plugins.generic.filesystem import Filesystem as GenericFilesystem
 
@@ -33,7 +33,7 @@ class Filesystem(GenericFilesystem):
             errMsg = "on SQLite it is not possible to read files without "
             errMsg += "the 'fileio' extension function 'readfile' being "
             errMsg += "available inside the back-end DBMS"
-            raise SqlmapUnsupportedFeatureException(errMsg)
+            raise GensqlUnsupportedFeatureException(errMsg)
 
         if not kb.bruteMode:
             infoMsg = "fetching file: '%s'" % remoteFile
@@ -49,7 +49,7 @@ class Filesystem(GenericFilesystem):
             errMsg = "on SQLite it is not possible to write files without "
             errMsg += "the 'fileio' extension function 'writefile' being "
             errMsg += "available inside the back-end DBMS"
-            raise SqlmapUnsupportedFeatureException(errMsg)
+            raise GensqlUnsupportedFeatureException(errMsg)
 
         logger.debug("encoding file to its hexadecimal string value")
 
@@ -68,7 +68,7 @@ class Filesystem(GenericFilesystem):
         logger.debug(debugMsg)
 
         # Note: 'unhex' (SQLite >= 3.41.0) keeps the write binary-safe; the hex
-        # string survives sqlmap's string escaping (it becomes CHAR(...) of the
+        # string survives gensql's string escaping (it becomes CHAR(...) of the
         # ASCII hex digits, which 'unhex' decodes back to the original bytes)
         if self._checkFunction("unhex"):
             content = "unhex('%s')" % fcEncodedStr

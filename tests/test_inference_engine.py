@@ -7,7 +7,7 @@ See the file 'LICENSE' for copying permission
 The blind-SQLi extraction engine (lib/techniques/blind/inference.py bisection).
 
 This is the actual algorithm that pulls data out one character at a time over a
-boolean/blind oracle - the heart of sqlmap. It is normally network-coupled, so
+boolean/blind oracle - the heart of gensql. It is normally network-coupled, so
 here we drive the REAL bisection() against a mock oracle: Request.queryPage is
 replaced with a function that decodes the forged payload (we control the payload
 template, so it is trivially parseable) and answers the comparison against a
@@ -125,7 +125,7 @@ class TestUnicodeExpansion(_EngineCase):
     reach higher code points. This test exercises the FIRST expansion step (code points
     128..1023) via Latin-1 chars, where the per-byte oracle model is exact.
 
-    NOTE: kb.disableShiftTable is an INTENTIONAL session-level safety latch (sqlmap author's
+    NOTE: kb.disableShiftTable is an INTENTIONAL session-level safety latch (gensql author's
     design): once expansion runs all the way to the top - only reachable by a code point above
     0xFFFFF, or by a misbehaving always-TRUE oracle - it disables further expansion to prevent
     runaway / erroneous extraction. That is deliberate, so this test does NOT assert that

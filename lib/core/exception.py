@@ -5,74 +5,74 @@ Copyright (c) 2006-2026 sqlmap developers (https://sqlmap.org)
 See the file 'LICENSE' for copying permission
 """
 
-class SqlmapBaseException(Exception):
+class GensqlBaseException(Exception):
     pass
 
-class SqlmapCompressionException(SqlmapBaseException):
+class GensqlCompressionException(GensqlBaseException):
     pass
 
-class SqlmapConnectionException(SqlmapBaseException):
+class GensqlConnectionException(GensqlBaseException):
     pass
 
-class SqlmapDataException(SqlmapBaseException):
+class GensqlDataException(GensqlBaseException):
     pass
 
-class SqlmapFilePathException(SqlmapBaseException):
+class GensqlFilePathException(GensqlBaseException):
     pass
 
-class SqlmapGenericException(SqlmapBaseException):
+class GensqlGenericException(GensqlBaseException):
     pass
 
-class SqlmapInstallationException(SqlmapBaseException):
+class GensqlInstallationException(GensqlBaseException):
     pass
 
-class SqlmapMissingDependence(SqlmapBaseException):
+class GensqlMissingDependence(GensqlBaseException):
     pass
 
-class SqlmapMissingMandatoryOptionException(SqlmapBaseException):
+class GensqlMissingMandatoryOptionException(GensqlBaseException):
     pass
 
-class SqlmapMissingPrivileges(SqlmapBaseException):
+class GensqlMissingPrivileges(GensqlBaseException):
     pass
 
-class SqlmapNoneDataException(SqlmapBaseException):
+class GensqlNoneDataException(GensqlBaseException):
     pass
 
-class SqlmapNotVulnerableException(SqlmapBaseException):
+class GensqlNotVulnerableException(GensqlBaseException):
     pass
 
-class SqlmapSilentQuitException(SqlmapBaseException):
+class GensqlSilentQuitException(GensqlBaseException):
     pass
 
-class SqlmapUserQuitException(SqlmapBaseException):
+class GensqlUserQuitException(GensqlBaseException):
     pass
 
-class SqlmapShellQuitException(SqlmapBaseException):
+class GensqlShellQuitException(GensqlBaseException):
     pass
 
-class SqlmapSkipTargetException(SqlmapBaseException):
+class GensqlSkipTargetException(GensqlBaseException):
     pass
 
-class SqlmapSyntaxException(SqlmapBaseException):
+class GensqlSyntaxException(GensqlBaseException):
     pass
 
-class SqlmapSystemException(SqlmapBaseException):
+class GensqlSystemException(GensqlBaseException):
     pass
 
-class SqlmapThreadException(SqlmapBaseException):
+class GensqlThreadException(GensqlBaseException):
     pass
 
-class SqlmapTokenException(SqlmapBaseException):
+class GensqlTokenException(GensqlBaseException):
     pass
 
-class SqlmapUndefinedMethod(SqlmapBaseException):
+class GensqlUndefinedMethod(GensqlBaseException):
     pass
 
-class SqlmapUnsupportedDBMSException(SqlmapBaseException):
+class GensqlUnsupportedDBMSException(GensqlBaseException):
     pass
 
-class SqlmapUnsupportedFeatureException(SqlmapBaseException):
+class GensqlUnsupportedFeatureException(GensqlBaseException):
     pass
 
-class SqlmapValueException(SqlmapBaseException):
+class GensqlValueException(GensqlBaseException):
     pass

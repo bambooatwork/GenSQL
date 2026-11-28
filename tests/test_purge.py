@@ -43,7 +43,7 @@ class _RecordingLogger(object):
 
 class TestPurge(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sqlmap_purge_")
+        self.tmp = tempfile.mkdtemp(prefix="gensql_purge_")
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)

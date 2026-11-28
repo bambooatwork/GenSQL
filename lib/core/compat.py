@@ -378,7 +378,7 @@ class MixedWriteTextIO(object):
 
 def _codecs_open(filename, mode="r", encoding=None, errors="strict", buffering=-1):
     """
-    Replacement for deprecated codecs.open() entry point with sqlmap-friendly behavior.
+    Replacement for deprecated codecs.open() entry point with gensql-friendly behavior.
 
     - If encoding is None: return io.open(...) as-is.
     - If encoding is set: force underlying binary mode and wrap via StreamReaderWriter

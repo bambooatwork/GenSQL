@@ -5,7 +5,7 @@ Copyright (c) 2006-2026 sqlmap developers (https://sqlmap.org)
 See the file 'LICENSE' for copying permission
 
 Tests for lib/utils/har.py -- HAR (HTTP Archive) collector and HTTP
-request/response parsing used by sqlmap's --har-file feature.
+request/response parsing used by gensql's --har-file feature.
 """
 
 import os
@@ -46,7 +46,7 @@ class TestHTTPCollector(unittest.TestCase):
         result = c.obtain()
         log = result["log"]
         self.assertEqual(log["version"], "1.2")
-        self.assertEqual(log["creator"]["name"], "sqlmap")
+        self.assertEqual(log["creator"]["name"], "gensql")
         entries = log["entries"]
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]["request"]["method"], "GET")

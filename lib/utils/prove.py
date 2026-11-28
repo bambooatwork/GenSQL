@@ -465,11 +465,11 @@ def proveExploitation():
         fields.extend(block)
 
     if proven == len(injections):
-        header = "sqlmap proved exploitation of the following injection point(s)"
+        header = "gensql proved exploitation of the following injection point(s)"
     elif proven:
-        header = "sqlmap proved exploitation of %d of %d reported injection point(s)" % (proven, len(injections))
+        header = "gensql proved exploitation of %d of %d reported injection point(s)" % (proven, len(injections))
     else:
-        header = "sqlmap could NOT prove exploitation of the reported injection point(s)"
+        header = "gensql could NOT prove exploitation of the reported injection point(s)"
 
     data = "\n".join(fields)
     conf.dumper.string(header, data)

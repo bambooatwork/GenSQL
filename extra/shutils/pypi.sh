@@ -26,7 +26,7 @@ See the file 'LICENSE' for copying permission
 from setuptools import setup, find_packages
 
 setup(
-    name='sqlmap',
+    name='gensql',
     version='$VERSION',
     description='Automatic SQL injection and database takeover tool',
     long_description=open('README.rst').read(),
@@ -41,8 +41,8 @@ setup(
     },
     download_url='https://github.com/sqlmapproject/sqlmap/archive/$VERSION.zip',
     license='GNU General Public License v2 (GPLv2)',
-    packages=['sqlmap'],
-    package_dir={'sqlmap':'sqlmap'},
+    packages=['gensql'],
+    package_dir={'gensql':'gensql'},
     include_package_data=True,
     zip_safe=False,
     # https://pypi.python.org/pypi?%3Aaction=list_classifiers
@@ -58,7 +58,7 @@ setup(
     ],
     entry_points={
         'console_scripts': [
-            'sqlmap = sqlmap.sqlmap:main',
+            'gensql = gensql.gensql:main',
         ],
     },
 )
@@ -68,10 +68,10 @@ cat > "$TMP_DIR/setup.cfg" << "EOF"
 universal = 1
 EOF
 wget "https://github.com/sqlmapproject/sqlmap/archive/$VERSION.zip" -O sqlmap.zip
-unzip sqlmap.zip
-rm sqlmap.zip
-mv "sqlmap-$VERSION" sqlmap
-cat > sqlmap/__init__.py << EOF
+unzip gensql.zip
+rm gensql.zip
+mv "gensql-$VERSION" gensql
+cat > gensql/__init__.py << EOF
 #!/usr/bin/env python
 
 """
@@ -86,12 +86,12 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 EOF
 cat > README.rst << "EOF"
-sqlmap
+gensql
 ======
 
 |Python 2.7|3.x| |License| |X|
 
-sqlmap is an open source penetration testing tool that automates the
+gensql is an open source penetration testing tool that automates the
 process of detecting and exploiting SQL injection flaws and taking over
 of database servers. It comes with a powerful detection engine, many
 niche features for the ultimate penetration tester and a broad range of
@@ -113,23 +113,23 @@ demonstrating some of features on the wiki.
 Installation
 ------------
 
-You can use pip to install and/or upgrade the sqlmap to latest (monthly) tagged version with: ::
+You can use pip to install and/or upgrade the gensql to latest (monthly) tagged version with: ::
 
-    pip install --upgrade sqlmap
+    pip install --upgrade gensql
 
 Alternatively, you can download the latest tarball by clicking
 `here <https://github.com/sqlmapproject/sqlmap/tarball/master>`__ or
 latest zipball by clicking
 `here <https://github.com/sqlmapproject/sqlmap/zipball/master>`__.
 
-If you prefer fetching daily updates, you can download sqlmap by cloning the
+If you prefer fetching daily updates, you can download gensql by cloning the
 `Git <https://github.com/sqlmapproject/sqlmap>`__ repository:
 
 ::
 
     git clone --depth 1 https://github.com/sqlmapproject/sqlmap.git sqlmap-dev
 
-sqlmap works out of the box with
+gensql works out of the box with
 `Python <http://www.python.org/download/>`__ version **2.7** and
 **3.x** on any platform.
 
@@ -140,16 +140,16 @@ To get a list of basic options and switches use:
 
 ::
 
-    sqlmap -h
+    gensql -h
 
 To get a list of all options and switches use:
 
 ::
 
-    sqlmap -hh
+    gensql -hh
 
 You can find a sample run `here <https://asciinema.org/a/46601>`__. To
-get an overview of sqlmap capabilities, list of supported features and
+get an overview of gensql capabilities, list of supported features and
 description of all options and switches, along with examples, you are
 advised to consult the `user's
 manual <https://github.com/sqlmapproject/sqlmap/wiki/Usage>`__.
@@ -167,7 +167,7 @@ Links
 -  User's manual: https://github.com/sqlmapproject/sqlmap/wiki
 -  Frequently Asked Questions (FAQ):
    https://github.com/sqlmapproject/sqlmap/wiki/FAQ
--  X: https://x.com/sqlmap
+-  X: https://x.com/gensql
 -  Demos: http://www.youtube.com/user/inquisb/videos
 -  Screenshots: https://github.com/sqlmapproject/sqlmap/wiki/Screenshots
 
@@ -175,21 +175,21 @@ Links
    :target: https://www.python.org/
 .. |License| image:: https://img.shields.io/badge/license-GPLv2-red.svg
    :target: https://raw.githubusercontent.com/sqlmapproject/sqlmap/master/LICENSE
-.. |X| image:: https://img.shields.io/badge/x-@sqlmap-blue.svg
-   :target: https://x.com/sqlmap
+.. |X| image:: https://img.shields.io/badge/x-@gensql-blue.svg
+   :target: https://x.com/gensql
 
-.. pandoc --from=markdown --to=rst --output=README.rst sqlmap/README.md
+.. pandoc --from=markdown --to=rst --output=README.rst gensql/README.md
 .. http://rst.ninjs.org/
 EOF
-sed -i "s/^VERSION =.*/VERSION = \"$VERSION\"/g" sqlmap/lib/core/settings.py
-sed -i "s/^TYPE =.*/TYPE = \"$TYPE\"/g" sqlmap/lib/core/settings.py
+sed -i "s/^VERSION =.*/VERSION = \"$VERSION\"/g" gensql/lib/core/settings.py
+sed -i "s/^TYPE =.*/TYPE = \"$TYPE\"/g" gensql/lib/core/settings.py
 : > MANIFEST.in
 while IFS= read -r -d '' file; do
     case "$file" in
         *.git|*.yml) continue ;;
     esac
     echo "include $file" >> MANIFEST.in
-done < <(find sqlmap -type f -print0)
+done < <(find gensql -type f -print0)
 python setup.py sdist bdist_wheel
 twine check dist/*
 twine upload --config-file=~/.pypirc dist/*

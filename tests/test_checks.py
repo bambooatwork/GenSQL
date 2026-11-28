@@ -139,7 +139,7 @@ class _ChecksTestBase(unittest.TestCase):
         """Like _contentQuery, but mirrors the real connection layer's
         error-detection seam: it advances the request UID and runs the REAL
         htmlParser() over the page (exactly as Connect.getPage() does), so the
-        page is classified by sqlmap's genuine error regexes. The unstubbed
+        page is classified by gensql's genuine error regexes. The unstubbed
         wasLastResponseDBMSError() then reads the threadData.lastErrorPage this
         leaves behind - the heuristic verdict is the detector's, not the stub's."""
         def _fn(*args, **kwargs):
@@ -192,7 +192,7 @@ class TestHeuristicCheckSqlInjection(_ChecksTestBase):
         self.assertIsNone(checks.heuristicCheckSqlInjection(PLACE.GET, "id"))
 
     def test_positive_on_dbms_error(self):
-        # Feed a GENUINE MySQL error page (matches sqlmap's real error regex in
+        # Feed a GENUINE MySQL error page (matches gensql's real error regex in
         # data/xml/errors.xml) through the detecting stub and let the UNSTUBBED
         # wasLastResponseDBMSError() classify it. The POSITIVE verdict is then
         # the real detector's, not a hard-coded True.
@@ -204,7 +204,7 @@ class TestHeuristicCheckSqlInjection(_ChecksTestBase):
         self.assertEqual(kb.heuristicTest, HEURISTIC_TEST.POSITIVE)
 
     def test_negative_on_clean_page(self):
-        # A clean page matches none of sqlmap's error regexes, so the unstubbed
+        # A clean page matches none of gensql's error regexes, so the unstubbed
         # wasLastResponseDBMSError() returns false -> NEGATIVE verdict.
         self._patchQueryPage(self._detectingContentQuery("a perfectly ordinary page"))
         result = checks.heuristicCheckSqlInjection(PLACE.GET, "id")

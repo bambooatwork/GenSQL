@@ -71,7 +71,7 @@ def hostExtract(oracle, strategy, expr, maxlen=4096):
     """Reference HOST inference loop driven ONLY by an InferenceStrategy + oracle.
 
     Proof that the strategy is a sufficient hand-off: it reproduces char-by-char
-    extraction with zero dependency on Esperanto's own retrieval code - what sqlmap's
+    extraction with zero dependency on Esperanto's own retrieval code - what gensql's
     `bisection()`/`queryOutputLength()` would do instead. EVERY numeric compare renders
     through strategy.renderGt (the discovered comparator), so it survives a WAF that
     strips '>' exactly as the engine does, and length is measured via the length fn OR,

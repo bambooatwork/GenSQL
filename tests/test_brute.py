@@ -123,7 +123,7 @@ class TestBrute(DbmsStateMixin, unittest.TestCase):
 
         def _cbe(expression, expectingNone=True):
             # initial sanity probe (random table) -> must be False, otherwise the
-            # function raises SqlmapDataException; then only "users" exists.
+            # function raises GensqlDataException; then only "users" exists.
             return "users" in expression
         brute.inject.checkBooleanExpression = _cbe
 
@@ -136,20 +136,20 @@ class TestBrute(DbmsStateMixin, unittest.TestCase):
         self.assertIn((None, "users"), kb.brute.tables)
 
     def test_table_exists_invalid_results_raises(self):
-        from lib.core.exception import SqlmapDataException
+        from lib.core.exception import GensqlDataException
         set_dbms(DBMS.MYSQL)
         # the initial random-table probe returns True -> "invalid results" guard
         brute.inject.checkBooleanExpression = lambda *a, **k: True
-        with self.assertRaises(SqlmapDataException):
+        with self.assertRaises(GensqlDataException):
             brute.tableExists("/nonexistent/tables.txt")
 
     def test_column_exists_requires_table(self):
-        from lib.core.exception import SqlmapMissingMandatoryOptionException
+        from lib.core.exception import GensqlMissingMandatoryOptionException
         set_dbms(DBMS.MYSQL)
         conf.tbl = None
         # the sanity probe is False so we reach the missing-table guard
         brute.inject.checkBooleanExpression = lambda *a, **k: False
-        with self.assertRaises(SqlmapMissingMandatoryOptionException):
+        with self.assertRaises(GensqlMissingMandatoryOptionException):
             brute.columnExists("/nonexistent/columns.txt")
 
     def test_column_exists_collects_and_types(self):

@@ -11,16 +11,16 @@ against a mock oracle that returns a simulated RESPONSE DURATION (base + jitter 
 true) instead of a boolean - so the whole time-based decision stack runs under controlled network
 jitter, with NO real sleeping (thousands of extractions per second, fully deterministic per seed).
 The delimiter-wrapped template is what lets validateChar's per-char '!=' re-check actually fire (it is
-sqlmap's main defense against a single spike faking one bit); without it the harness is far too harsh.
+gensql's main defense against a single spike faking one bit); without it the harness is far too harsh.
 
 Two tiers:
   * TestJitterRegression   - ALWAYS runs. Low/mild jitter MUST extract perfectly, and a spike in the
                              baseline model MUST NOT hide genuine delays. Deterministic, fast, non-flaky.
-  * TestJitterStressSweep  - OPT-IN (set env SQLMAP_JITTER_STRESS=1). Adversarial sweeps (Gaussian
+  * TestJitterStressSweep  - OPT-IN (set env GENSQL_JITTER_STRESS=1). Adversarial sweeps (Gaussian
                              sigma, heavy-tailed spikes) mapping where extraction finally degrades.
                              Informational + loose bounds only; kept out of normal CI (slow/noisy).
 
-Run the sweep on demand:  SQLMAP_JITTER_STRESS=1 python -m unittest tests.test_jitter_stress -v
+Run the sweep on demand:  GENSQL_JITTER_STRESS=1 python -m unittest tests.test_jitter_stress -v
 """
 
 import os
@@ -43,13 +43,13 @@ import lib.techniques.blind.inference as inf
 
 # The comparison must sit BETWEEN PAYLOAD_DELIMITERs: validateChar (inference.py) rewrites '>' to '!='
 # with a regex anchored on the delimiters, and without them that per-char re-validation silently
-# no-ops (defeating sqlmap's main per-request-spike defense and making this harness far too pessimistic).
+# no-ops (defeating gensql's main per-request-spike defense and making this harness far too pessimistic).
 _TEMPLATE = "%sEXPR=%%s IDX=%%d CMP>%%d%s" % (PAYLOAD_DELIMITER, PAYLOAD_DELIMITER)
 _PARSE = re.compile(r"IDX=(\d+) CMP(!=|=|>)(\d+)")   # bisection '>'/'=' plus validateChar's '!='
 _TIMESEC = 5.0
 _BASE = 0.10          # base (non-delay) round-trip latency, seconds
 _QUERY_COST = 2.0     # what the injected subquery itself costs (e.g. COUNT(*) over a large table)
-_STRESS = os.environ.get("SQLMAP_JITTER_STRESS")
+_STRESS = os.environ.get("GENSQL_JITTER_STRESS")
 
 
 def _timeVector():
@@ -251,7 +251,7 @@ class TestTimeModelSaturation(_JitterBase):
         self.assertEqual(value, self.SECRET)
 
 
-@unittest.skipUnless(_STRESS, "adversarial jitter sweep is opt-in (set SQLMAP_JITTER_STRESS=1)")
+@unittest.skipUnless(_STRESS, "adversarial jitter sweep is opt-in (set GENSQL_JITTER_STRESS=1)")
 class TestJitterStressSweep(_JitterBase):
     """Opt-in failure-surface map. Prints correctness vs jitter and asserts only loose, non-flaky
     invariants (clean case perfect). Use to evaluate hardening changes."""

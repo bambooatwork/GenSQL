@@ -85,7 +85,7 @@ _SINGLE_CLAUSE_KEYWORDS = frozenset(("WHERE", "HAVING"))
 # the current scope ('a WHERE x UNION b WHERE y' is legal; two WHEREs are not).
 _SET_OPERATORS = frozenset(("UNION", "EXCEPT", "INTERSECT", "MINUS"))
 
-# sqlmap's own templating markers. If any survives into a *final* outbound payload
+# gensql's own templating markers. If any survives into a *final* outbound payload
 # a substitution failed upstream (agent.py / cleanupPayload / queries.xml) - always
 # a bug. Matched on the raw payload because a marker can leak anywhere (bare, inside
 # a string, or where the lexer would otherwise read it as an MSSQL [identifier]).

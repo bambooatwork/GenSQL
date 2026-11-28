@@ -147,7 +147,7 @@ def _replaceSegment(place, parameter, value):
 
 def _send(place, parameter, value):
     """Issue a single HTTP request with the target parameter set to `value`.
-    Temporarily mutates conf.parameters so sqlmap's normal request machinery
+    Temporarily mutates conf.parameters so gensql's normal request machinery
     (URL construction, cookies, headers, encodings) is fully preserved."""
 
     if conf.delay:
@@ -166,7 +166,7 @@ def _send(place, parameter, value):
         # true/false differential, and even the XPath-only confirm battery, without a single expression
         # ever being evaluated. That reported XSLT (and plain reflective) endpoints as XPath-injectable.
         # On a genuinely blind target the payload is not in the page, so this is a no-op.
-        # Two layers on purpose: sqlmap's scan-wide heuristic (which can switch itself off) AND a plain
+        # Two layers on purpose: gensql's scan-wide heuristic (which can switch itself off) AND a plain
         # deterministic strip that cannot. See stripReflection().
         page = stripReflection(removeReflectiveValues(page, value, suppressWarning=True), value)
         # A transport failure or a BLOCKED/ERROR status (5xx, 403/429 WAF/rate-limit) is NOT a usable
@@ -185,7 +185,7 @@ def _send(place, parameter, value):
 
 def _isError(page):
     # an XPath parser error OR a recognized SQL/DBMS error marks a response as NOT a valid boolean
-    # template. The SQL/DBMS guard (reusing sqlmap's errors.xml via htmlParser + the generic
+    # template. The SQL/DBMS guard (reusing gensql's errors.xml via htmlParser + the generic
     # `SQL (warning|error|syntax)` marker) is essential: a break-out like `*` or `') or ...` trips a
     # DBMS syntax error on a SQL-injectable parameter, and that error page merely differs from a
     # normal page - which would otherwise fake a boolean oracle and misreport SQLi as XPath.

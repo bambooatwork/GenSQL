@@ -181,7 +181,7 @@ class InferenceStrategy(object):
     """An immutable, host-consumable rendering of a discovered dialect.
 
     This is the crystallization esperanto is really for: the discovery half produces
-    ONE frozen strategy, and a host inference engine (ideally sqlmap's existing
+    ONE frozen strategy, and a host inference engine (ideally gensql's existing
     bisection - which already owns threading, hashDB resume, prediction, and the
     known-answer reliability litmus) drives the loop by calling these PURE render_*
     methods. No oracle here, no retrieval loop - just SQL construction from the
@@ -198,7 +198,7 @@ class InferenceStrategy(object):
     carry every discovered semantic (hex-encoding confidence, IN support, wildcard
     semantics, substring/length units, cast bounds). Those modes/semantics must be added
     - or the claim narrowed - before this can be called a complete interface; the
-    long-term direction is predicate renderers driven by sqlmap's own inference engine.
+    long-term direction is predicate renderers driven by gensql's own inference engine.
     """
 
     _FIELDS = ("product", "family", "compare_mode", "catalog", "dual", "notes",
@@ -284,8 +284,8 @@ class InferenceStrategy(object):
         return "%s%s%s" % (o, name.replace(c, c * 2), c)
 
     def asQueriesRow(self):
-        """The sqlmap queries.xml-shaped mapping - the concrete integration hook.
-        These four templates are what sqlmap's inference/error/union machinery reads
+        """The gensql queries.xml-shaped mapping - the concrete integration hook.
+        These four templates are what gensql's inference/error/union machinery reads
         from queries[Backend.getIdentifiedDbms()]. The `inference` template renders the
         char-code comparison through the DISCOVERED comparator, so a strategy that survives
         a '>'-stripping WAF natively is NOT turned back into a blocked '>' here. Membership

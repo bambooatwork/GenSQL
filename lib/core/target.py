@@ -45,12 +45,12 @@ from lib.core.enums import HTTPMETHOD
 from lib.core.enums import MKSTEMP_PREFIX
 from lib.core.enums import PLACE
 from lib.core.enums import POST_HINT
-from lib.core.exception import SqlmapFilePathException
-from lib.core.exception import SqlmapGenericException
-from lib.core.exception import SqlmapMissingPrivileges
-from lib.core.exception import SqlmapNoneDataException
-from lib.core.exception import SqlmapSystemException
-from lib.core.exception import SqlmapUserQuitException
+from lib.core.exception import GensqlFilePathException
+from lib.core.exception import GensqlGenericException
+from lib.core.exception import GensqlMissingPrivileges
+from lib.core.exception import GensqlNoneDataException
+from lib.core.exception import GensqlSystemException
+from lib.core.exception import GensqlUserQuitException
 from lib.core.option import _setAuthCred
 from lib.core.option import _setDBMS
 from lib.core.option import _setKnowledgeBaseAttributes
@@ -149,7 +149,7 @@ def _setRequestParams():
             choice = readInput(message, default='Y').upper()
 
             if choice == 'Q':
-                raise SqlmapUserQuitException
+                raise GensqlUserQuitException
             else:
                 kb.processUserMarks = choice == 'Y'
 
@@ -164,7 +164,7 @@ def _setRequestParams():
             choice = readInput(message, default='Y').upper()
 
             if choice == 'Q':
-                raise SqlmapUserQuitException
+                raise GensqlUserQuitException
             elif choice == 'Y':
                 kb.postHint = POST_HINT.GRPC_WEB if _grpcSkeleton else POST_HINT.JSON
                 if _grpcSkeleton:
@@ -198,7 +198,7 @@ def _setRequestParams():
             choice = readInput(message, default='Y').upper()
 
             if choice == 'Q':
-                raise SqlmapUserQuitException
+                raise GensqlUserQuitException
             elif choice == 'Y':
                 kb.postHint = POST_HINT.JSON_LIKE
                 if not (kb.processUserMarks and kb.customInjectionMark in conf.data):
@@ -217,7 +217,7 @@ def _setRequestParams():
             choice = readInput(message, default='Y').upper()
 
             if choice == 'Q':
-                raise SqlmapUserQuitException
+                raise GensqlUserQuitException
             elif choice == 'Y':
                 kb.postHint = POST_HINT.ARRAY_LIKE
                 if not (kb.processUserMarks and kb.customInjectionMark in conf.data):
@@ -230,7 +230,7 @@ def _setRequestParams():
             choice = readInput(message, default='Y').upper()
 
             if choice == 'Q':
-                raise SqlmapUserQuitException
+                raise GensqlUserQuitException
             elif choice == 'Y':
                 kb.postHint = POST_HINT.SOAP if "soap" in conf.data.lower() else POST_HINT.XML
                 if not (kb.processUserMarks and kb.customInjectionMark in conf.data):
@@ -260,7 +260,7 @@ def _setRequestParams():
             choice = readInput(message, default='Y').upper()
 
             if choice == 'Q':
-                raise SqlmapUserQuitException
+                raise GensqlUserQuitException
             elif choice == 'Y':
                 kb.postHint = POST_HINT.MULTIPART
                 if not (kb.processUserMarks and kb.customInjectionMark in conf.data):
@@ -304,7 +304,7 @@ def _setRequestParams():
         choice = readInput(message, default='Y').upper()
 
         if choice == 'Q':
-            raise SqlmapUserQuitException
+            raise GensqlUserQuitException
         elif choice == 'Y':
             conf.url = "%s%s" % (conf.url, kb.customInjectionMark)
             kb.processUserMarks = True
@@ -322,7 +322,7 @@ def _setRequestParams():
                 choice = readInput(message, default='Y').upper()
 
                 if choice == 'Q':
-                    raise SqlmapUserQuitException
+                    raise GensqlUserQuitException
                 else:
                     kb.processUserMarks = choice == 'Y'
 
@@ -449,18 +449,18 @@ def _setRequestParams():
     if not conf.parameters:
         errMsg = "you did not provide any GET, POST and Cookie "
         errMsg += "parameter, neither an User-Agent, Referer or Host header value"
-        raise SqlmapGenericException(errMsg)
+        raise GensqlGenericException(errMsg)
 
     elif not testableParameters:
         errMsg = "all testable parameters you provided are not present "
         errMsg += "within the given request data"
-        raise SqlmapGenericException(errMsg)
+        raise GensqlGenericException(errMsg)
 
     if conf.csrfToken:
         if not any(re.search(conf.csrfToken, ' '.join(_), re.I) for _ in (conf.paramDict.get(PLACE.GET, {}), conf.paramDict.get(PLACE.POST, {}), conf.paramDict.get(PLACE.COOKIE, {}))) and not re.search(r"\b%s\b" % conf.csrfToken, conf.data or "") and conf.csrfToken not in set(_[0].lower() for _ in conf.httpHeaders) and conf.csrfToken not in conf.paramDict.get(PLACE.COOKIE, {}) and not any(re.search(conf.csrfToken, _, re.I) for _ in conf.paramDict.get(PLACE.URI, {}).values()):
             errMsg = "anti-CSRF token parameter '%s' not " % conf.csrfToken._original
             errMsg += "found in provided GET, POST, Cookie or header values"
-            raise SqlmapGenericException(errMsg)
+            raise GensqlGenericException(errMsg)
     else:
         for place in (PLACE.GET, PLACE.POST, PLACE.COOKIE):
             if conf.csrfToken:
@@ -496,7 +496,7 @@ def _setHashDB():
                 logger.info("flushing session file")
             except OSError as ex:
                 errMsg = "unable to flush the session file ('%s')" % getSafeExString(ex)
-                raise SqlmapFilePathException(errMsg)
+                raise GensqlFilePathException(errMsg)
 
         for suffix in ("-shm", "-wal"):
             leftover = conf.hashDBFile + suffix
@@ -554,7 +554,7 @@ def _resumeDBMS():
             errMsg = "unable to continue in offline mode "
             errMsg += "because of lack of usable "
             errMsg += "session data"
-            raise SqlmapNoneDataException(errMsg)
+            raise GensqlNoneDataException(errMsg)
         else:
             return
 
@@ -633,7 +633,7 @@ def _setResultsFile():
         return
 
     if not conf.resultsFP:
-        conf.resultsFile = conf.resultsFile or os.path.join(paths.SQLMAP_OUTPUT_PATH, time.strftime(RESULTS_FILE_FORMAT).lower())
+        conf.resultsFile = conf.resultsFile or os.path.join(paths.GENSQL_OUTPUT_PATH, time.strftime(RESULTS_FILE_FORMAT).lower())
         found = os.path.exists(conf.resultsFile)
 
         try:
@@ -651,7 +651,7 @@ def _setResultsFile():
                 errMsg += "Please make sure that your disk is not full and "
                 errMsg += "that you have sufficient write permissions to "
                 errMsg += "create temporary files and/or directories"
-                raise SqlmapSystemException(errMsg)
+                raise GensqlSystemException(errMsg)
 
         if not found:
             conf.resultsFP.writelines("Target URL,Place,Parameter,Technique(s),Note(s)%s" % os.linesep)
@@ -667,13 +667,13 @@ def _createFilesDir():
         return
 
     # Note: normalize the hostname consistently with conf.outputPath / conf.dumpPath (see _createDumpDir)
-    conf.filePath = paths.SQLMAP_FILES_PATH % normalizeUnicode(getUnicode(conf.hostname))
+    conf.filePath = paths.GENSQL_FILES_PATH % normalizeUnicode(getUnicode(conf.hostname))
 
     if not os.path.isdir(conf.filePath):
         try:
             os.makedirs(conf.filePath)
         except OSError as ex:
-            tempDir = tempfile.mkdtemp(prefix="sqlmapfiles")
+            tempDir = tempfile.mkdtemp(prefix="gensqlfiles")
             warnMsg = "unable to create files directory "
             warnMsg += "'%s' (%s). " % (conf.filePath, getUnicode(ex))
             warnMsg += "Using temporary directory '%s' instead" % getUnicode(tempDir)
@@ -691,13 +691,13 @@ def _createDumpDir():
 
     # Note: normalize the hostname the same way _createTargetDirs() builds conf.outputPath, so a
     # non-ASCII (IDN) target keeps its dump under the same per-host tree as the session/log/target.txt
-    conf.dumpPath = safeStringFormat(paths.SQLMAP_DUMP_PATH, normalizeUnicode(getUnicode(conf.hostname)))
+    conf.dumpPath = safeStringFormat(paths.GENSQL_DUMP_PATH, normalizeUnicode(getUnicode(conf.hostname)))
 
     if not os.path.isdir(conf.dumpPath):
         try:
             os.makedirs(conf.dumpPath)
         except Exception as ex:
-            tempDir = tempfile.mkdtemp(prefix="sqlmapdump")
+            tempDir = tempfile.mkdtemp(prefix="gensqldump")
             warnMsg = "unable to create dump directory "
             warnMsg += "'%s' (%s). " % (conf.dumpPath, getUnicode(ex))
             warnMsg += "Using temporary directory '%s' instead" % getUnicode(tempDir)
@@ -714,13 +714,13 @@ def _createTargetDirs():
     Create the output directory.
     """
 
-    conf.outputPath = os.path.join(getUnicode(paths.SQLMAP_OUTPUT_PATH), normalizeUnicode(getUnicode(conf.hostname)))
+    conf.outputPath = os.path.join(getUnicode(paths.GENSQL_OUTPUT_PATH), normalizeUnicode(getUnicode(conf.hostname)))
 
     try:
         if not os.path.isdir(conf.outputPath):
             os.makedirs(conf.outputPath)
     except (OSError, IOError, TypeError) as ex:
-        tempDir = tempfile.mkdtemp(prefix="sqlmapoutput")
+        tempDir = tempfile.mkdtemp(prefix="gensqloutput")
         warnMsg = "unable to create output directory "
         warnMsg += "'%s' (%s). " % (conf.outputPath, getUnicode(ex))
         warnMsg += "Using temporary directory '%s' instead" % getUnicode(tempDir)
@@ -742,9 +742,9 @@ def _createTargetDirs():
             errMsg = "you don't have enough permissions "
         else:
             errMsg = "something went wrong while trying "
-        errMsg += "to write to the output directory '%s' (%s)" % (paths.SQLMAP_OUTPUT_PATH, getSafeExString(ex))
+        errMsg += "to write to the output directory '%s' (%s)" % (paths.GENSQL_OUTPUT_PATH, getSafeExString(ex))
 
-        raise SqlmapMissingPrivileges(errMsg)
+        raise GensqlMissingPrivileges(errMsg)
     except UnicodeError as ex:
         warnMsg = "something went wrong while saving target data ('%s')" % getSafeExString(ex)
         logger.warning(warnMsg)

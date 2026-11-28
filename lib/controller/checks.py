@@ -66,12 +66,12 @@ from lib.core.enums import PAYLOAD
 from lib.core.enums import PLACE
 from lib.core.enums import REDIRECTION
 from lib.core.enums import WEB_PLATFORM
-from lib.core.exception import SqlmapConnectionException
-from lib.core.exception import SqlmapDataException
-from lib.core.exception import SqlmapNoneDataException
-from lib.core.exception import SqlmapSilentQuitException
-from lib.core.exception import SqlmapSkipTargetException
-from lib.core.exception import SqlmapUserQuitException
+from lib.core.exception import GensqlConnectionException
+from lib.core.exception import GensqlDataException
+from lib.core.exception import GensqlNoneDataException
+from lib.core.exception import GensqlSilentQuitException
+from lib.core.exception import GensqlSkipTargetException
+from lib.core.exception import GensqlUserQuitException
 from lib.core.settings import BOUNDED_INJECTION_MARKER
 from lib.core.settings import CANDIDATE_SENTENCE_MIN_LENGTH
 from lib.core.settings import CHECK_INTERNET_ADDRESS
@@ -694,7 +694,7 @@ def checkSqlInjection(place, parameter, value):
 
                                         injectable = True
 
-                            except SqlmapConnectionException as ex:
+                            except GensqlConnectionException as ex:
                                 debugMsg = "problem occurred most likely because the "
                                 debugMsg += "server hasn't recovered as expected from the "
                                 debugMsg += "used error-based payload ('%s')" % getSafeExString(ex)
@@ -863,7 +863,7 @@ def checkSqlInjection(place, parameter, value):
 
             if choice == 'X':
                 if conf.multipleTargets:
-                    raise SqlmapSkipTargetException
+                    raise GensqlSkipTargetException
             elif choice == 'C':
                 choice = None
                 while not ((choice or "").isdigit() and 0 <= int(choice) <= 6):
@@ -882,7 +882,7 @@ def checkSqlInjection(place, parameter, value):
             elif choice == 'E':
                 kb.endDetection = True
             elif choice == 'Q':
-                raise SqlmapUserQuitException
+                raise GensqlUserQuitException
 
         finally:
             # Reset forced back-end DBMS value
@@ -1363,7 +1363,7 @@ def checkDynParam(place, parameter, value):
     try:
         payload = agent.payload(place, parameter, value, getUnicode(randInt))
         dynResult = Request.queryPage(payload, place, raise404=False)
-    except SqlmapConnectionException:
+    except GensqlConnectionException:
         pass
 
     result = None if dynResult is None else not dynResult
@@ -1500,7 +1500,7 @@ def checkStability():
         choice = readInput(message, default='C').upper()
 
         if choice == 'Q':
-            raise SqlmapUserQuitException
+            raise GensqlUserQuitException
 
         elif choice == 'S':
             showStaticWords(firstPage, secondPage)
@@ -1519,7 +1519,7 @@ def checkStability():
                     kb.nullConnection = None
             else:
                 errMsg = "Empty value supplied"
-                raise SqlmapNoneDataException(errMsg)
+                raise GensqlNoneDataException(errMsg)
 
         elif choice == 'R':
             message = "please enter value for parameter 'regex': "
@@ -1536,7 +1536,7 @@ def checkStability():
                     kb.nullConnection = None
             else:
                 errMsg = "Empty value supplied"
-                raise SqlmapNoneDataException(errMsg)
+                raise GensqlNoneDataException(errMsg)
 
         else:
             checkDynamicContent(firstPage, secondPage)
@@ -1595,7 +1595,7 @@ def checkWaf():
 
     try:
         retVal = (Request.queryPage(place=place, value=value, getRatioValue=True, noteResponseTime=False, silent=True, raise404=False, disableTampering=True)[1] or 0) < IPS_WAF_CHECK_RATIO
-    except SqlmapConnectionException:
+    except GensqlConnectionException:
         retVal = True
     finally:
         kb.matchRatio = None
@@ -1619,7 +1619,7 @@ def checkWaf():
         choice = readInput(message, default='Y', boolean=True)
 
         if not choice:
-            raise SqlmapUserQuitException
+            raise GensqlUserQuitException
         else:
             if not conf.tamper and not kb.tamperFunctions:
                 message = "do you want GenSQL to try to automatically bypass the WAF/IPS during "
@@ -1735,7 +1735,7 @@ def checkNullConnection():
                         debugMsg += "response (%d B) is too small for it to outweigh the per-request reconnect cost" % length
                         logger.debug(debugMsg)
 
-        except SqlmapConnectionException:
+        except GensqlConnectionException:
             pass
 
         finally:
@@ -1756,15 +1756,15 @@ def checkConnection(suppressOutput=False):
                 socket.getaddrinfo(conf.hostname, None)
             except socket.gaierror:
                 errMsg = "host '%s' does not exist" % conf.hostname
-                raise SqlmapConnectionException(errMsg)
+                raise GensqlConnectionException(errMsg)
             except socket.error as ex:
                 errMsg = "problem occurred while "
                 errMsg += "resolving a host name '%s' ('%s')" % (conf.hostname, getSafeExString(ex))
-                raise SqlmapConnectionException(errMsg)
+                raise GensqlConnectionException(errMsg)
             except UnicodeError as ex:
                 errMsg = "problem occurred while "
                 errMsg += "handling a host name '%s' ('%s')" % (conf.hostname, getSafeExString(ex))
-                raise SqlmapDataException(errMsg)
+                raise GensqlDataException(errMsg)
 
     if not suppressOutput and not conf.dummy and not conf.offline:
         infoMsg = "testing connection to the target URL"
@@ -1807,7 +1807,7 @@ def checkConnection(suppressOutput=False):
         if not kb.originalPage and wasLastResponseHTTPError():
             if getLastRequestHTTPError() not in (conf.ignoreCode or []):
                 errMsg = "unable to retrieve page content"
-                raise SqlmapConnectionException(errMsg)
+                raise GensqlConnectionException(errMsg)
         elif wasLastResponseDBMSError():
             warnMsg = "there is a DBMS error found in the HTTP response body "
             warnMsg += "which could interfere with the results of the tests"
@@ -1827,7 +1827,7 @@ def checkConnection(suppressOutput=False):
                 port = match.group(1) if match else 443
                 conf.url = re.sub(r":\d+(/|\Z)", r":%s\g<1>" % port, conf.url)
 
-    except SqlmapConnectionException as ex:
+    except GensqlConnectionException as ex:
         if conf.ipv6:
             warnMsg = "check connection to a provided "
             warnMsg += "IPv6 address with a tool like ping6 "
@@ -1845,7 +1845,7 @@ def checkConnection(suppressOutput=False):
 
             msg = "it is not recommended to continue in this kind of cases. Do you want to quit and make sure that everything is set up properly? [Y/n] "
             if readInput(msg, default='Y', boolean=True):
-                raise SqlmapSilentQuitException
+                raise GensqlSilentQuitException
             else:
                 kb.ignoreNotFound = True
         else:

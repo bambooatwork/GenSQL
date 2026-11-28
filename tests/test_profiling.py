@@ -6,7 +6,7 @@ See the file 'LICENSE' for copying permission
 
 Switch '--profile' (lib/core/profiling.py). The profiled statement must resolve
 'start' from an explicit namespace: on pip installs __main__ is the console
-script, not sqlmap.py, so relying on it raised NameError (#6096). This test runs
+script, not gensql_core.py, so relying on it raised NameError (#6096). This test runs
 under a unittest __main__ that has no 'start' either, so it covers that case.
 """
 
@@ -29,7 +29,7 @@ class TestProfiling(unittest.TestCase):
     def setUp(self):
         self._saved = controller.start
         self._dir = tempfile.mkdtemp()
-        self._out = os.path.join(self._dir, "sqlmap_profile.raw")
+        self._out = os.path.join(self._dir, "gensql_profile.raw")
 
     def tearDown(self):
         controller.start = self._saved

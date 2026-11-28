@@ -172,7 +172,7 @@ class JWTEngineTest(unittest.TestCase):
 
     def test_oracle_confirms_alg_none(self):
         # the server knows its real secret (so the original token is the authenticated baseline) but that
-        # secret is not in sqlmap's crack list; its flaw is accepting an unsigned alg:none forgery
+        # secret is not in gensql's crack list; its flaw is accepting an unsigned alg:none forgery
         token = forgeJWT({"alg": "HS256"}, {"user": "admin", "exp": 9999999999}, key="topsecret-not-in-list")
         findings = self._run(token, _MockServer(secret="topsecret-not-in-list", acceptNone=True))
         self.assertIn("alg-none-accepted", findings)

@@ -7,7 +7,7 @@ See the file 'LICENSE' for copying permission
 
 """
 dbwire - minimal, dependency-free (stdlib-only) database wire-protocol clients used as a fallback for
-sqlmap's direct ('-d') connection when no native driver (and no SQLAlchemy) is installed.
+gensql's direct ('-d') connection when no native driver (and no SQLAlchemy) is installed.
 
 Design note: connectors speak a *wire protocol*, not a product, so a single client covers the whole
 compatible family - e.g. the PostgreSQL client also serves CockroachDB, CrateDB, Redshift and Greenplum;

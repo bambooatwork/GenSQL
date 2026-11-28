@@ -24,7 +24,7 @@ from lib.core.data import queries
 from lib.core.enums import DBMS
 from lib.core.enums import HASHDB_KEYS
 from lib.core.enums import OS
-from lib.core.exception import SqlmapNoneDataException
+from lib.core.exception import GensqlNoneDataException
 from lib.request import inject
 
 class Miscellaneous(object):
@@ -117,7 +117,7 @@ class Miscellaneous(object):
 
     def cleanup(self, onlyFileTbl=False, udfDict=None, web=False):
         """
-        Cleanup file system and database from sqlmap create files, tables
+        Cleanup file system and database from gensql create files, tables
         and functions
         """
 
@@ -199,6 +199,6 @@ class Miscellaneous(object):
             condParam = "='%s'"
         else:
             errMsg = "invalid value"
-            raise SqlmapNoneDataException(errMsg)
+            raise GensqlNoneDataException(errMsg)
 
         return choice, condParam

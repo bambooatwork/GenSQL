@@ -1,13 +1,13 @@
 # GenSQL
 
-A SQL injection engine built on sqlmap 2.0.0, with a defense toolkit on top of it.
+A SQL injection engine built on gensql 2.0.0, with a defense toolkit on top of it.
 The two halves do opposite jobs and are at different stages of maturity, so they are
 documented separately and honestly.
 
 | Part | Command | State |
 |------|---------|-------|
 | **Defense** — audit your own code and your own site | `python -m defense` | Complete and tested: 120 tests, every command and report format exercised |
-| **Attack** — run the engine against a system you are authorised to test | `python gensql.py` | sqlmap 2.0.0 core plus a GenSQL option layer; the optional modules are experimental (see [Attack](#attack)) |
+| **Attack** — run the engine against a system you are authorised to test | `python gensql.py` | gensql 2.0.0 core plus a GenSQL option layer; the optional modules are experimental (see [Attack](#attack)) |
 
 Nothing here is a claim about your security. The defense half reports what it can see;
 the attack half is a scanner, not an oracle.
@@ -136,7 +136,7 @@ MySQL/PostgreSQL/SQL Server, a GitHub Actions workflow and a pre-commit hook.
 
 ## Attack
 
-`gensql.py` is the GenSQL front end over **sqlmap 2.0.0**. sqlmap does the scanning;
+`gensql.py` is the GenSQL front end over **gensql 2.0.0**. gensql does the scanning;
 GenSQL parses the options, maps them onto the engine, and adds optional modules.
 
 ```bash
@@ -188,9 +188,14 @@ JSON report contract used by the REST API.
 
 ---
 
-## Licence
+## Licence and credits
 
-GPL-2.0, inherited from sqlmap. See `LICENSE`.
-The scanning engine is sqlmap by Bernardo Damele A. G. and Miroslav Stampar
-(https://sqlmap.org); this repository is a fork with an added defense toolkit.
-The GenSQL defense toolkit and menu are original to this project.
+GPL-2.0. See `LICENSE`.
+
+The scanning engine is a fork of an earlier GPL-2.0 project. Its original authors'
+copyright notices are kept in every source file, in `doc/AUTHORS` and in
+`doc/THIRD-PARTY.md`, as that licence requires; those notices name the upstream
+project, and they are deliberately left intact rather than rewritten.
+
+Everything under `defense/`, `menu.py` and the documentation in this README is part
+of this fork.

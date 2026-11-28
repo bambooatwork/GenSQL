@@ -71,7 +71,7 @@ class TestListValueHelpers(unittest.TestCase):
     def test_isListLike(self):
         from lib.core.datatype import OrderedSet
         from lib.core.bigarray import BigArray
-        # isListLike is sqlmap-specific: it must recognize sqlmap's own list-like containers
+        # isListLike is gensql-specific: it must recognize gensql's own list-like containers
         # (OrderedSet, BigArray), not just builtin list/tuple - that's why it's not isinstance(list)
         self.assertTrue(isListLike([1]))
         self.assertTrue(isListLike((1,)))

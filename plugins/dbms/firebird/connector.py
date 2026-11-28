@@ -15,7 +15,7 @@ import logging
 from lib.core.common import getSafeExString
 from lib.core.data import conf
 from lib.core.data import logger
-from lib.core.exception import SqlmapConnectionException
+from lib.core.exception import GensqlConnectionException
 from plugins.generic.connector import Connector as GenericConnector
 
 class Connector(GenericConnector):
@@ -29,8 +29,8 @@ class Connector(GenericConnector):
     """
 
     # sample usage:
-    # ./sqlmap.py -d "firebird://sysdba:testpass@/opt/firebird/testdb.fdb"
-    # ./sqlmap.py -d "firebird://sysdba:testpass@127.0.0.1:3050//opt/firebird/testdb.fdb"
+    # ./gensql_core.py -d "firebird://sysdba:testpass@/opt/firebird/testdb.fdb"
+    # ./gensql_core.py -d "firebird://sysdba:testpass@127.0.0.1:3050//opt/firebird/testdb.fdb"
     def connect(self):
         self.initConnection()
 
@@ -40,7 +40,7 @@ class Connector(GenericConnector):
         try:
             self.connector = firebirdsql.connect(host=self.hostname, database=self.db, port=self.port or 3050, user=self.user, password=self.password, charset="UTF8")
         except firebirdsql.OperationalError as ex:
-            raise SqlmapConnectionException(getSafeExString(ex))
+            raise GensqlConnectionException(getSafeExString(ex))
 
         self.initCursor()
         self.printConnected()
@@ -58,7 +58,7 @@ class Connector(GenericConnector):
         except firebirdsql.OperationalError as ex:
             logger.log(logging.WARN if conf.dbmsHandler else logging.DEBUG, "(remote) %s" % getSafeExString(ex))
         except firebirdsql.Error as ex:
-            raise SqlmapConnectionException(getSafeExString(ex))
+            raise GensqlConnectionException(getSafeExString(ex))
 
         # commit non-SELECT (DML) here; select() commits only AFTER fetchall() because a Firebird COMMIT closes
         # open cursors (discarding an unfetched result set)

@@ -198,7 +198,7 @@ class Connection(object):
                             raw = payload[off:off + vlen]
                             off += vlen
                             if description and col < len(description) and description[col][1] == _OID_BYTEA:
-                                row.append(_decode_bytea(raw))  # bytes so sqlmap hex-encodes it (like the native driver)
+                                row.append(_decode_bytea(raw))  # bytes so gensql hex-encodes it (like the native driver)
                             else:
                                 try:
                                     row.append(raw.decode("utf-8"))

@@ -296,17 +296,17 @@ class TestKerberosDiscovery(unittest.TestCase):
         self.assertEqual(discovery.parseSrv(b"\x00\x00\x81\x80\x00\x00\x00\x05\xff\xff"), [])
 
     def test_precedence_env_overrides(self):
-        saved = os.environ.get("SQLMAP_KERBEROS_KDC")
-        os.environ["SQLMAP_KERBEROS_KDC"] = "10.0.0.1:8888"
+        saved = os.environ.get("GENSQL_KERBEROS_KDC")
+        os.environ["GENSQL_KERBEROS_KDC"] = "10.0.0.1:8888"
         try:
             self.assertEqual(discovery.discoverKdc("EXAMPLE.COM"), ("10.0.0.1", 8888))
         finally:
-            os.environ.pop("SQLMAP_KERBEROS_KDC", None) if saved is None else os.environ.__setitem__("SQLMAP_KERBEROS_KDC", saved)
+            os.environ.pop("GENSQL_KERBEROS_KDC", None) if saved is None else os.environ.__setitem__("GENSQL_KERBEROS_KDC", saved)
 
     def test_fallback_to_realm(self):
-        savedEnv = os.environ.pop("SQLMAP_KERBEROS_KDC", None)
+        savedEnv = os.environ.pop("GENSQL_KERBEROS_KDC", None)
         savedCfg = os.environ.get("KRB5_CONFIG")
-        os.environ["KRB5_CONFIG"] = "/nonexistent/sqlmap-krb5.conf"
+        os.environ["KRB5_CONFIG"] = "/nonexistent/gensql-krb5.conf"
         savedDns = discovery._fromDnsSrv
         discovery._fromDnsSrv = lambda realm: None         # avoid real DNS I/O in the test
         try:
@@ -314,7 +314,7 @@ class TestKerberosDiscovery(unittest.TestCase):
         finally:
             discovery._fromDnsSrv = savedDns
             if savedEnv is not None:
-                os.environ["SQLMAP_KERBEROS_KDC"] = savedEnv
+                os.environ["GENSQL_KERBEROS_KDC"] = savedEnv
             os.environ.pop("KRB5_CONFIG", None) if savedCfg is None else os.environ.__setitem__("KRB5_CONFIG", savedCfg)
 
 

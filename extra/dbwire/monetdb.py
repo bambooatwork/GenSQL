@@ -160,7 +160,7 @@ class Connection(object):
         return Cursor(self)
 
     def commit(self):
-        pass  # sqlmap runs autonomous statements; MonetDB SQL is auto-committed unless a transaction is opened
+        pass  # gensql runs autonomous statements; MonetDB SQL is auto-committed unless a transaction is opened
 
     def rollback(self):
         pass

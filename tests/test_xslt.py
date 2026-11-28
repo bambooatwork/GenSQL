@@ -279,7 +279,7 @@ class XQueryTierTest(unittest.TestCase):
 class SwitchWiringTest(unittest.TestCase):
     def test_switch_is_registered_and_mutually_exclusive(self):
         from lib.core.data import conf
-        from lib.core.exception import SqlmapSyntaxException
+        from lib.core.exception import GensqlSyntaxException
         from lib.core.optiondict import optDict
         from lib.core.settings import NONSQL_TECHNIQUES
 
@@ -298,7 +298,7 @@ class SwitchWiringTest(unittest.TestCase):
             conf.xslt = conf.nosql = True
             try:
                 _basicOptionValidation()
-            except SqlmapSyntaxException as ex:
+            except GensqlSyntaxException as ex:
                 self.assertIn("--xslt", str(ex))
             else:
                 self.fail("'--xslt --nosql' was accepted")

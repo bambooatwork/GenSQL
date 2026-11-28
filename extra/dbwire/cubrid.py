@@ -9,8 +9,8 @@ See the file 'LICENSE' for copying permission
 Minimal pure-python CUBRID client speaking the CAS (Common Application Server) broker protocol (stdlib
 only, no CUBRID-Python/CCI). Does the 10-byte broker handshake (+ optional CAS-worker redirect), a
 cleartext OPEN_DATABASE login, then prepare / execute / fetch with column-metadata decoding. Read-oriented
-for sqlmap: execute() takes a fully-formed query string, binary (BIT/VARBIT/BLOB) values come back as bytes
-(sqlmap hex-encodes them). Auto-commit is enabled so each statement is independent.
+for gensql: execute() takes a fully-formed query string, binary (BIT/VARBIT/BLOB) values come back as bytes
+(gensql hex-encodes them). Auto-commit is enabled so each statement is independent.
 """
 
 import datetime
@@ -153,7 +153,7 @@ def _decode_text(raw):
     try:
         return raw.decode("utf-8")
     except UnicodeDecodeError:
-        return raw  # non-UTF-8 -> keep bytes (sqlmap hex-encodes), not lossy
+        return raw  # non-UTF-8 -> keep bytes (gensql hex-encodes), not lossy
 
 def _decode_value(reader, col_type, size):
     if col_type in _STRING_TYPES:

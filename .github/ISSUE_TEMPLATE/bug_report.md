@@ -21,14 +21,14 @@ A clear and concise description of what you expected to happen.
 If applicable, add screenshots to help explain your problem.
 
 **Running environment:**
- - sqlmap version [e.g. 1.7.2.12#dev]
+ - gensql version [e.g. 1.7.2.12#dev]
  - Installation method [e.g. pip]
  - Operating system: [e.g. Microsoft Windows 11]
  - Python version [e.g. 3.11.2]
 
 **Target details:**
  - DBMS [e.g. Microsoft SQL Server]
- - SQLi techniques found by sqlmap [e.g. error-based and boolean-based blind]
+ - SQLi techniques found by gensql [e.g. error-based and boolean-based blind]
  - WAF/IPS [if any]
  - Relevant console output [if any]
  - Exception traceback [if any]

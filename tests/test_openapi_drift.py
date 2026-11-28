@@ -4,7 +4,7 @@
 Copyright (c) 2006-2026 sqlmap developers (https://sqlmap.org)
 See the file 'LICENSE' for copying permission
 
-Contract test: the OpenAPI spec (sqlmapapi.yaml) must stay in lock-step with the
+Contract test: the OpenAPI spec (gensql_api.yaml) must stay in lock-step with the
 REST API actually served by lib/utils/api.py. The spec is hand-maintained, so it
 is the exact thing that silently drifts when an endpoint is added/renamed/retyped.
 
@@ -31,7 +31,7 @@ from lib.core.settings import RESTAPI_VERSION
 from thirdparty.bottle.bottle import default_app
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SPEC = os.path.join(ROOT, "sqlmapapi.yaml")
+SPEC = os.path.join(ROOT, "gensql_api.yaml")
 
 # Bottle-only routes that are not part of the documented public contract
 INTERNAL_RULES = ("/error/401",)
@@ -100,14 +100,14 @@ class TestOpenAPIDrift(unittest.TestCase):
 
     def test_no_undocumented_endpoint(self):
         missing = self.app_pairs - self.spec_pairs
-        self.assertEqual(missing, set(), "served but absent from sqlmapapi.yaml: %s" % sorted(missing))
+        self.assertEqual(missing, set(), "served but absent from gensql_api.yaml: %s" % sorted(missing))
 
     def test_no_phantom_spec_entry(self):
         extra = self.spec_pairs - self.app_pairs
-        self.assertEqual(extra, set(), "in sqlmapapi.yaml but not served: %s" % sorted(extra))
+        self.assertEqual(extra, set(), "in gensql_api.yaml but not served: %s" % sorted(extra))
 
     def test_version_matches_runtime(self):
-        self.assertEqual(self.spec_version, RESTAPI_VERSION, "sqlmapapi.yaml version '%s' != RESTAPI_VERSION '%s'" % (self.spec_version, RESTAPI_VERSION))
+        self.assertEqual(self.spec_version, RESTAPI_VERSION, "gensql_api.yaml version '%s' != RESTAPI_VERSION '%s'" % (self.spec_version, RESTAPI_VERSION))
 
 
 if __name__ == "__main__":

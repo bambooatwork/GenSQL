@@ -15,7 +15,7 @@ Cleartext login only (TDS pre-login encryption negotiated to NOT_SUP); a server 
 would need TLS-in-TDS which is out of scope for the dependency-free client. Implements PRELOGIN, LOGIN7,
 SQL batch, and decoding of the common column types (int/bit/float/money/decimal, (n)char/(n)varchar and
 their MAX/PLP forms, binary, guid, datetime family) to text (binary columns are returned as raw bytes so
-sqlmap hex-encodes them).
+gensql hex-encodes them).
 """
 
 import socket
@@ -440,7 +440,7 @@ def _decode_value(col, data, off):
         raw, off = _read_plp(data, off)
         return (raw.decode("utf-16-le", "replace") if raw is not None else None), off
 
-    if t == 0xf0:  # UDT (geometry/geography/hierarchyid): PLP raw bytes -> sqlmap hex-encodes them
+    if t == 0xf0:  # UDT (geometry/geography/hierarchyid): PLP raw bytes -> gensql hex-encodes them
         return _read_plp(data, off)
 
     if t == 0x62:  # SQL_VARIANT: 4-byte total length (0 = NULL) then a self-describing value body
@@ -583,7 +583,7 @@ class Connection(object):
         return Cursor(self)
 
     def commit(self):
-        pass  # sqlmap issues autonomous statements; SET IMPLICIT_TRANSACTIONS is off by default
+        pass  # gensql issues autonomous statements; SET IMPLICIT_TRANSACTIONS is off by default
 
     def rollback(self):
         pass

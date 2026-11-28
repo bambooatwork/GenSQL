@@ -53,7 +53,7 @@ NOSQL_DUMP_LIMIT = 4096
 # Delivery shapes that can carry an injection into a back-end filter/query. PLACE.URI is intentionally
 # NOT listed: `_send` has no path-segment mutation (it would route a URI point through the generic
 # form/query serializer, corrupting the request), so advertising it would be a false promise. Add it
-# back only alongside real URI-marker (`*`) path mutation through sqlmap's URI machinery.
+# back only alongside real URI-marker (`*`) path mutation through gensql's URI machinery.
 NOSQL_PLACES = (PLACE.GET, PLACE.POST, PLACE.CUSTOM_POST, PLACE.COOKIE)
 
 # Lucene regexp metacharacters (Elasticsearch/Solr) requiring escaping in built patterns
@@ -360,7 +360,7 @@ def _send(place, parameter, segment=None, jsonValue=_UNSET):
             payload = _replaceSegment(place, parameter, segment)
             kwargs["post" if place in (PLACE.POST, PLACE.CUSTOM_POST) else "get"] = payload
 
-        logger.log(CUSTOM_LOGGING.PAYLOAD, _urllib.parse.unquote(payload))     # readable, surfaced at -v 3 like a regular sqlmap payload
+        logger.log(CUSTOM_LOGGING.PAYLOAD, _urllib.parse.unquote(payload))     # readable, surfaced at -v 3 like a regular gensql payload
         page, _, _lastCode = Request.getPage(**kwargs)
     except Exception as ex:                     # a transport failure must never enter the oracle as ""
         logger.debug("NoSQL probe request failed: %s" % getUnicode(ex))
@@ -374,7 +374,7 @@ def _send(place, parameter, segment=None, jsonValue=_UNSET):
     # differential - and the wildcard always-true check - without a single operator being interpreted.
     # That reported a plain reflective search page as a "Lucene query_string-compatible back-end". On a
     # blind target the payload is not in the page, so this is a no-op.
-    # Two layers on purpose: sqlmap's scan-wide heuristic (which can switch itself off) AND a plain
+    # Two layers on purpose: gensql's scan-wide heuristic (which can switch itself off) AND a plain
     # deterministic strip that cannot. See stripReflection().
     # Strip the VALUE as well as the whole parameter string: `payload` here is "q=*", while the page
     # echoes just "*", so removing only the former leaves the reflection in place.
@@ -390,13 +390,13 @@ def _isError(page):
     # boolean oracle). The SQL/DBMS check is essential: a payload that trips a DBMS syntax error (e.g.
     # numeric `cat=*` on MySQL -> "You have an error in your SQL syntax") yields a STABLE page that
     # merely DIFFERS from a no-match page, which would otherwise fake a boolean oracle and misreport a
-    # plainly SQL-injectable parameter as NoSQL. htmlParser() reuses sqlmap's errors.xml signatures.
+    # plainly SQL-injectable parameter as NoSQL. htmlParser() reuses gensql's errors.xml signatures.
     global _sqlErrorSeen
     # a server error (>=500) or a WAF/rate-limit block (403/429) is BLOCKED/ERROR, never a valid
     # template - a mid-scan 429 or a 403 block page must not be read as a "false" (or as divergence)
     if blockedStatus(_lastCode) or bool(re.search(NOSQL_ERROR_REGEX, page or "")):
         return True
-    # a DBMS-identifiable error (errors.xml signatures) OR sqlmap's generic SQL-error marker
+    # a DBMS-identifiable error (errors.xml signatures) OR gensql's generic SQL-error marker
     if sqlErrorPresent(page):
         _sqlErrorSeen = True
         return True
@@ -938,7 +938,7 @@ def _partiqlDump(place, parameter, key):
 
 def _extract(template, fetchFn, lengthValue, charValue, truthFn=None, strict=False, falseModel=None):
     """Blind value recovery: binary-searches the length, then bisects each character's codepoint over
-    the printable-ASCII range using regexp character-class ranges (sqlmap-style inference, ~log2(range)
+    the printable-ASCII range using regexp character-class ranges (gensql-style inference, ~log2(range)
     requests per character instead of a linear scan - far smaller WAF/log footprint). lengthValue(n)
     and charValue(known, charClass) render the dialect payload; the oracle is the content ratio against
     `template` by default, or `truthFn(payload)` (e.g. the $where timing predicate).
@@ -1174,7 +1174,7 @@ def _records(page):
     return None
 
 def _grid(columns, rows):
-    """Renders (columns, rows) as a sqlmap-style ASCII table"""
+    """Renders (columns, rows) as a gensql-style ASCII table"""
 
     widths = [max([len(columns[index])] + [len(row[index]) for row in rows if index < len(row)]) for index in xrange(len(columns))]
     separator = '+' + '+'.join('-' * (width + 2) for width in widths) + '+'
@@ -1182,7 +1182,7 @@ def _grid(columns, rows):
     return "\n".join([separator, line(columns), separator] + [line(row) for row in rows] + [separator])
 
 def _dumpInband(place, key, page):
-    """Renders in-band records as a regular sqlmap-style table, or falls back to cleaned text"""
+    """Renders in-band records as a regular gensql-style table, or falls back to cleaned text"""
 
     parsed = _records(page)
     if parsed:
@@ -1213,7 +1213,7 @@ def nosqlScan():
     tested = found = 0
 
     for place in (_ for _ in NOSQL_PLACES if _ in conf.paramDict):
-        # mirror sqlmap's SQL place level-gating: Cookie parameters are only tested at --level >= 2
+        # mirror gensql's SQL place level-gating: Cookie parameters are only tested at --level >= 2
         if place == PLACE.COOKIE and conf.level < 2:
             continue
         for parameter in list(conf.paramDict[place].keys()):
@@ -1236,7 +1236,7 @@ def nosqlScan():
             if conf.beep:
                 beep()
 
-            # standard sqlmap-style injection-point summary (reproducible vector)
+            # standard gensql-style injection-point summary (reproducible vector)
             if vector.bypass == '{"$ne": null}':
                 title, payload = "operator injection", "%s[$ne]=%s" % (key, NOSQL_SENTINEL)
             elif vector.bypass == '*':

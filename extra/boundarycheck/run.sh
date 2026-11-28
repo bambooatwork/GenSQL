@@ -4,7 +4,7 @@
 # validator against them, and tears everything down again (even on Ctrl-C / failure).
 #
 # It uses uncommon host ports and points the tool at them via BC_* env vars, so it will NOT collide
-# with any DBMS you already have running (including sqlmap's usual bench). These two engines start in
+# with any DBMS you already have running (including gensql's usual bench). These two engines start in
 # seconds and exercise the boolean, time and inband oracles plus the MySQL-only (backtick, double-
 # quote, fulltext) and PostgreSQL-only (dollar-quote) families. MSSQL and Oracle are slower/heavier -
 # see README.md to add them for full coverage; the tool reports absent engines as "skipped".

@@ -150,7 +150,7 @@ class _KeepAliveHandler(object):
     def _adapt(self, response, url):
         """
         Makes a raw httplib response indistinguishable from the object normally
-        returned by C{urlopen} (the surface the rest of sqlmap relies on)
+        returned by C{urlopen} (the surface the rest of gensql relies on)
         """
 
         headers = getattr(response, "headers", None)
@@ -181,7 +181,7 @@ class _KeepAliveHandler(object):
         """
         Returns the connection to the pool once (and only once) its body has been
         fully consumed; otherwise the socket is closed. A partially read response
-        (e.g. sqlmap hitting a size cap) leaves unread bytes on the wire, so such
+        (e.g. gensql hitting a size cap) leaves unread bytes on the wire, so such
         a connection is never reused.
         """
 
@@ -229,7 +229,7 @@ class _KeepAliveHandler(object):
         def close():
             # Note: on Python 2 httplib.read() calls close() itself upon EOF, i.e. from inside
             # our read(); such an in-read close marks a real end-of-body. An external close()
-            # on a not-yet-drained body means the caller abandoned it (e.g. sqlmap hitting a
+            # on a not-yet-drained body means the caller abandoned it (e.g. gensql hitting a
             # size cap), so the socket must be dropped rather than returned to the pool.
             if state["reading"]:
                 state["eof"] = True
@@ -272,7 +272,7 @@ class HTTPSKeepAliveHandler(_KeepAliveHandler, _urllib.request.HTTPSHandler):
         return self.do_open(req)
 
     def _get_connection(self, host):
-        # Note: reuses sqlmap's SSL-negotiating connection (lib/request/httpshandler.py)
+        # Note: reuses gensql's SSL-negotiating connection (lib/request/httpshandler.py)
         from lib.request.httpshandler import HTTPSConnection
         from lib.request.httpshandler import ssl
         return HTTPSConnection(host) if ssl else _http_client.HTTPSConnection(host)

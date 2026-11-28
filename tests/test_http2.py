@@ -337,7 +337,7 @@ class TestHpackEncoderRoundTrip(unittest.TestCase):
             (b":scheme", b"https"),
             (b":path", b"/a/b?c=d"),
             (b":authority", b"example.com"),
-            (b"user-agent", b"sqlmap"),
+            (b"user-agent", b"gensql"),
             (b"accept", b""),                  # empty value
             (b"x-custom", b"\x00\x01\xff"),    # non-ASCII value
         ]

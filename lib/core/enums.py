@@ -446,23 +446,23 @@ class AUTH_TYPE(object):
 class AUTOCOMPLETE_TYPE(object):
     SQL = 0
     OS = 1
-    SQLMAP = 2
+    GENSQL = 2
     API = 3
 
 class NOTE(object):
     FALSE_POSITIVE_OR_UNEXPLOITABLE = "false positive or unexploitable"
 
 class MKSTEMP_PREFIX(object):
-    HASHES = "sqlmaphashes-"
-    CRAWLER = "sqlmapcrawler-"
-    IPC = "sqlmapipc-"
-    CONFIG = "sqlmapconfig-"
-    TESTING = "sqlmaptesting-"
-    RESULTS = "sqlmapresults-"
-    COOKIE_JAR = "sqlmapcookiejar-"
-    BIG_ARRAY = "sqlmapbigarray-"
-    SPECIFIC_RESPONSE = "sqlmapresponse-"
-    PREPROCESS = "sqlmappreprocess-"
+    HASHES = "gensqlhashes-"
+    CRAWLER = "gensqlcrawler-"
+    IPC = "gensqlipc-"
+    CONFIG = "gensqlconfig-"
+    TESTING = "gensqltesting-"
+    RESULTS = "gensqlresults-"
+    COOKIE_JAR = "gensqlcookiejar-"
+    BIG_ARRAY = "gensqlbigarray-"
+    SPECIFIC_RESPONSE = "gensqlresponse-"
+    PREPROCESS = "gensqlpreprocess-"
 
 class TIMEOUT_STATE(object):
     NORMAL = 0

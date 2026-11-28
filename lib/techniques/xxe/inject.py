@@ -96,7 +96,7 @@ def _toResource(path):
 
 
 def _cleanBody():
-    """Return the original request body with sqlmap's injection marks removed.
+    """Return the original request body with gensql's injection marks removed.
     Order matters: drop the injected custom marks first (any literal '*' from the
     original body was already escaped to ASTERISK_MARKER by target processing),
     then restore those escaped asterisks."""
@@ -131,7 +131,7 @@ def _auxHeaders():
 
 
 def _send(body):
-    """Issue one request with a fully-crafted XML body, preserving sqlmap's normal
+    """Issue one request with a fully-crafted XML body, preserving gensql's normal
     request machinery (URL, cookies, headers, proxy, delay) for everything else."""
 
     if conf.delay:
@@ -733,7 +733,7 @@ def _tryEvasions(xml, rootName, baseline):
 
     # (2) PUBLIC keyword instead of SYSTEM: bypasses filters that only blocklist
     #     the SYSTEM identifier; the second literal is still the resolved system id.
-    subset = '<!ENTITY %% xxe PUBLIC "-//sqlmap//XXE//EN" "file:///%s/nonexistent">\n%%xxe;' % SENTINEL
+    subset = '<!ENTITY %% xxe PUBLIC "-//gensql//XXE//EN" "file:///%s/nonexistent">\n%%xxe;' % SENTINEL
     body = _buildDoctype(xml, rootName, subset)
     page = _send(body)
     if SENTINEL in page and not _echoed(page):

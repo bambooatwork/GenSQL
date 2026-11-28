@@ -19,9 +19,9 @@ from lib.core.data import paths
 from lib.core.data import queries
 from lib.core.enums import DBMS
 from lib.core.enums import PAYLOAD
-from lib.core.exception import SqlmapMissingMandatoryOptionException
-from lib.core.exception import SqlmapNoneDataException
-from lib.core.exception import SqlmapUserQuitException
+from lib.core.exception import GensqlMissingMandatoryOptionException
+from lib.core.exception import GensqlNoneDataException
+from lib.core.exception import GensqlUserQuitException
 from lib.core.settings import CURRENT_DB
 from lib.utils.brute import columnExists
 from lib.utils.pivotdumptable import pivotDumpTable
@@ -116,7 +116,7 @@ class Enumeration(GenericEnumeration):
             if ',' in conf.db:
                 errMsg = "only one database name is allowed when enumerating "
                 errMsg += "the tables' columns"
-                raise SqlmapMissingMandatoryOptionException(errMsg)
+                raise GensqlMissingMandatoryOptionException(errMsg)
 
         conf.db = safeSQLIdentificatorNaming(conf.db)
 
@@ -144,7 +144,7 @@ class Enumeration(GenericEnumeration):
             else:
                 errMsg = "unable to retrieve the tables "
                 errMsg += "on database '%s'" % unsafeSQLIdentificatorNaming(conf.db)
-                raise SqlmapNoneDataException(errMsg)
+                raise GensqlNoneDataException(errMsg)
 
         for tbl in tblList:
             tblList[tblList.index(tbl)] = safeSQLIdentificatorNaming(tbl, True)
@@ -182,7 +182,7 @@ class Enumeration(GenericEnumeration):
             if choice == 'N':
                 return
             elif choice == 'Q':
-                raise SqlmapUserQuitException
+                raise GensqlUserQuitException
             else:
                 return columnExists(paths.COMMON_COLUMNS)
 

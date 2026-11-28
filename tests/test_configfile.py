@@ -26,7 +26,7 @@ bootstrap()
 from lib.core.optiondict import optDict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CONFIG = os.path.join(ROOT, "sqlmap.conf")
+CONFIG = os.path.join(ROOT, "gensql.conf")
 
 _SECTION_REGEX = re.compile(r"^\[(?P<name>.+)\]\s*$")
 _OPTION_REGEX = re.compile(r"^(?P<name>[A-Za-z][A-Za-z0-9_]*)\s*=")
@@ -92,7 +92,7 @@ class TestConfigFileContract(unittest.TestCase):
 
 class TestConfigFileRoundTrip(unittest.TestCase):
     """'--save' writes through the same optDict families, and the library facade serializes its kwargs
-    that way before handing them over as '-c'. So a config sqlmap writes must be one sqlmap can read."""
+    that way before handing them over as '-c'. So a config gensql writes must be one gensql can read."""
 
     def test_saved_config_reads_back(self):
         import tempfile

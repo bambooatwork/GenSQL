@@ -55,7 +55,7 @@ class _Enumeration(object):
     def bruteTables(self, limit=50, schema=None):
         """No/unreadable catalog: discover tables by existence-probing common names
         (COUNT(*) succeeds -> exists; errors -> the oracle reads False). The 'know
-        nothing about the schema' fallback, akin to sqlmap's --common-tables."""
+        nothing about the schema' fallback, akin to gensql's --common-tables."""
         self.dialect.notes.append("catalog unavailable - brute-forcing common table names")
         found, tries = [], 0
         for name in commonTables():

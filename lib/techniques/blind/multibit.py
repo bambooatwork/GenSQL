@@ -15,7 +15,7 @@ carries a whole bit vector - 8 bits per character, so several characters per req
 requests per character.
 
 The switch is the permission: widening the result set with OR is what makes one response carry whole
-characters, and that is a risk-3 operation in sqlmap's own policy (every "OR boolean-based blind" test
+characters, and that is a risk-3 operation in gensql's own policy (every "OR boolean-based blind" test
 in boolean_blind.xml is <risk>3</risk>). Without it nothing here runs, and hint() merely says so once
 on a target that would benefit.
 
@@ -270,7 +270,7 @@ def _discover(mode):
 
     spread = {}
 
-    # The page as the target itself serves it already lists row identifiers, and sqlmap has kept it
+    # The page as the target itself serves it already lists row identifiers, and gensql has kept it
     # since the stability check - so the candidates cost nothing. Only when it yields none is it
     # worth asking for more rows (which, on a big table, is a big response).
     for candidate in (kb.originalPage,) + (None,) * MULTIBIT_SAMPLES:
@@ -668,7 +668,7 @@ def _finish(profile, key):
 def hint():
     """
     Says the one thing worth saying about multi-bit on this target, at most once and NOT ONE REQUEST:
-    the page sqlmap already kept from the stability check is the whole evidence. Without the switch
+    the page gensql already kept from the stability check is the whole evidence. Without the switch
     that is a nudge towards it, with the switch it is the back-end that cannot carry it. Either way
     only when boolean-based blind is the channel the run would use anyway (an in-band one is faster
     than any row channel). Purely advisory, never raises.

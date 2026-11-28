@@ -58,7 +58,7 @@ def classify(d):
 
 
 def _drive_request_marking(body):
-    """Run sqlmap's REAL request-body injection-point marking on `body`.
+    """Run gensql's REAL request-body injection-point marking on `body`.
 
     Approach (a): drive the genuine code path in lib.core.target._setRequestParams()
     (the same function the CLI uses) with a minimal conf/kb state, a POST body, and
@@ -194,7 +194,7 @@ class TestXmlMarking(unittest.TestCase):
 
 
 def _drive_hpp(payload, name="id"):
-    """Run sqlmap's REAL HTTP-parameter-pollution payload reconstruction on `payload`.
+    """Run gensql's REAL HTTP-parameter-pollution payload reconstruction on `payload`.
 
     Approach (a): drive the genuine HPP block inside lib.request.connect.Connect.queryPage()
     (connect.py:1168-1192) -- the same method the engine uses to issue every request -- with

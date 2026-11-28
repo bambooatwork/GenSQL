@@ -212,7 +212,7 @@ def _mockSendV23(place, parameter, value, raw=False):
     """A v2/v3 service: contains() is an unknown function (400), substringof() is the one that parses."""
     if "contains(" in value:
         return "<pre>Syntax error at position 0. Microsoft.OData</pre>" if raw else None
-    return _mockSend(place, parameter, value.replace("substringof('sql','sqlmap')", "1 eq 1"), raw)
+    return _mockSend(place, parameter, value.replace("substringof('sql','gensql')", "1 eq 1"), raw)
 
 
 def _mockSendQuiet(place, parameter, value, raw=False):
@@ -250,7 +250,7 @@ class TestVersionFingerprintDoesNotCrash(unittest.TestCase):
 
     def test_service_speaking_neither_returns_none(self):
         odata._send = lambda place, parameter, value, raw=False: _mockSend(
-            place, parameter, value.replace("contains('sqlmap','sql')", "unknownfn()"), raw)
+            place, parameter, value.replace("contains('gensql','sql')", "unknownfn()"), raw)
         _t, _p, boundary = odata._detectBoolean(odata.PLACE.GET, "name")
         oracle = odata._makeOracle(odata.PLACE.GET, "name", boundary)
         self.assertIsNone(odata._fingerprintVersion(oracle))

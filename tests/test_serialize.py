@@ -10,7 +10,7 @@ code-executing serializer.
 
 Two properties must hold forever, on BOTH Python 2.7 and 3.x:
 
-  1. CORRECTNESS - every value sqlmap actually persists must round-trip losslessly, with
+  1. CORRECTNESS - every value gensql actually persists must round-trip losslessly, with
      its exact type. The historically fragile cases are covered explicitly: integer/tuple
      dict keys (naive JSON turns them into strings), tuple-vs-list, set/frozenset, bytes,
      the AttribDict/InjectionDict/RawPair classes and their internal state, and the native
@@ -54,7 +54,7 @@ def rt(value):
 
 
 def _import_all_modules():
-    """Import every sqlmap module (like --smoke-test) so class-subclass reflection sees them all."""
+    """Import every gensql module (like --smoke-test) so class-subclass reflection sees them all."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for base in ("lib", "plugins", "tamper"):
         for dirpath, _, filenames in os.walk(os.path.join(root, base)):
@@ -88,7 +88,7 @@ class TestScalars(unittest.TestCase):
             self.assertEqual(rt(value), value)
 
     def test_text(self):
-        # empty, ascii, non-BMP, sqlmap's reversible-codec private-use-area char, control chars
+        # empty, ascii, non-BMP, gensql's reversible-codec private-use-area char, control chars
         for value in [u"", u"plain", _unichr(0x2299) + u" mid " + _unichr(0xFF),
                       _unichr(0x1F600) if sys.maxunicode > 0xFFFF else u"x",
                       _unichr(0xF0055), u"tab\tnewline\nquote\"backslash\\"]:
@@ -165,7 +165,7 @@ class TestDicts(unittest.TestCase):
         self.assertEqual(rt({}), {})
 
 
-class TestSqlmapTypes(unittest.TestCase):
+class TestGensqlTypes(unittest.TestCase):
     def test_attribdict(self):
         value = AttribDict()
         value.foo = u"bar"
@@ -309,11 +309,11 @@ class TestSecurity(unittest.TestCase):
         # an OLD session stored base64-of-pickle as TEXT; the new text reader must fail on it
         # WITHOUT executing anything (and, in practice, the bumped HASHDB_MILESTONE_VALUE means such
         # a value is never even looked up). Use a classic protocol-0 os.system pickle as the payload.
-        sentinel = os.path.join(tempfile.gettempdir(), "sqlmap_serialize_sentinel_%d" % os.getpid())
+        sentinel = os.path.join(tempfile.gettempdir(), "gensql_serialize_sentinel_%d" % os.getpid())
         if os.path.exists(sentinel):
             os.remove(sentinel)
         legacy_pickle = b"cos\nsystem\n(S'touch " + sentinel.encode("ascii", "ignore") + b"'\ntR."
-        legacy_stored = encodeBase64(legacy_pickle, binary=False)   # exactly what old sqlmap wrote
+        legacy_stored = encodeBase64(legacy_pickle, binary=False)   # exactly what old gensql wrote
         try:
             deserializeValue(legacy_stored)                         # base64 blob is not valid JSON -> raises
         except Exception:
@@ -340,13 +340,13 @@ class TestSecurity(unittest.TestCase):
             if os.path.exists(path):
                 os.remove(path)
 
-    def test_sqlmap_type_not_in_allowlist_fails_loud(self):
-        # a sqlmap-own class that is not allowlisted must raise on SERIALIZE (dev-visible), never be
+    def test_gensql_type_not_in_allowlist_fails_loud(self):
+        # a gensql-own class that is not allowlisted must raise on SERIALIZE (dev-visible), never be
         # silently dropped - LRUDict lives in lib.* and is not serializable
         self.assertRaises(TypeError, serializeValue, LRUDict(capacity=2))
 
     def test_foreign_exotic_value_degrades_to_text(self):
-        # a non-sqlmap, non-handled scalar degrades to its textual form rather than crashing a session
+        # a non-gensql, non-handled scalar degrades to its textual form rather than crashing a session
         self.assertEqual(rt(complex(1, 2)), getUnicode(complex(1, 2)))
 
 
