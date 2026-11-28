@@ -13,49 +13,64 @@ Author  : Jeevraj
 from __future__ import print_function
 
 # ── GenSQL-only flags (stripped before core engine sees argv) ─────────────────
-_GENSQL_BOOL_FLAGS = {
-    "--ai-assist", "--ai-learn", "--async-engine", "--http2",
-    "--graphql-inject", "--graphql-introspect", "--nosql-inject",
-    "--jwt-attack", "--jwt-bruteforce", "--grpc-inject", "--ssti-inject",
-    "--idor-scan", "--cloud-scan", "--lambda-cold-start", "--ssrf-metadata",
-    "--ai-waf-bypass", "--humanize", "--chunked-bypass",
-    "--deep-recon", "--wayback", "--js-analysis", "--subdomain-enum",
-    "--param-mine", "--exploit-chain", "--harvest-creds",
-    "--privesc-check", "--lateral-move", "--oob-exfil", "--cvss4",
-    "--dashboard", "--wizard",
-    "--bypass-403", "--bypass-404", "--bypass-429", "--bypass-503",
-    "--auto-bypass",
-    "--adv-dump", "--dump-hex", "--dump-blind", "--dump-bitwise",
-    "--dump-time", "--dump-error", "--dump-parallel", "--dump-creds",
-    "--dump-all-tables", "--dump-resume", "--force-dump",
-    "--no-banner",
-    # Current GenSQL CLI bool flags
-    "--evade", "--ai-evade", "--all-params",
-    "--creds", "--blind", "--bitwise", "--parallel", "--resume",
-    "--grpc", "--idor", "--cloud", "--ssrf-meta",
-    "--recon", "--wayback", "--js", "--subdomains", "--mine",
-    "--exploit", "--harvest", "--privesc", "--oob",
-    "--cvss", "--live",
+# Options this CLI implements: _build_parser() defines them, and they reach the
+# engine through cmdLineOptions. Stripped from argv so the core parser never sees
+# a name it does not know.
+# Options this CLI implements: _build_parser() defines them, and they reach the
+# engine through cmdLineOptions. Stripped from argv so the core parser never sees
+# a name it does not know. -f and -t are stripped because sqlmap gives those
+# letters different meanings (flush-session, traffic-file).
+_GENSQL_IMPLEMENTED_FLAGS = {
+    "--ai-evade", "--api", "--auto-bypass",
+    "--batch", "--bitwise", "--blind", "--bypass-code",
+    "--chunk", "--cloud", "--columns", "--cookie",
+    "--creds", "--cvss", "--dbms", "--dump",
+    "--encode", "--evade", "--exploit", "--force-dump",
+    "--form-data", "--graphql", "--grpc", "--harvest",
+    "--header", "--help", "--hex",     "--js", "--jwt", "--level",
+    "--live", "--live-port", "--mine", "--no-banner",
+    "--nosql", "--nosql-type", "--oob", "--oob-host",
+    "--oob-port", "--out", "--parallel", "--param",
+    "--privesc", "--profile", "--provider", "--proxy",
+    "--recon", "--report", "--report-json", "--resume",
+    "--risk", "--shodan", "--speed",
+    "--ssrf-meta", "--ssti", "--subdomains", "--table",
+    "--tamper", "--target", "--technique", "--threads",
+    "--verbose", "--version", "--wayback", "--wizard",
+    "-f", "-t",
 }
-_GENSQL_VALUE_FLAGS = {
-    "--nosql-type", "--cloud-provider", "--encoder-chain", "--swagger-url",
-    "--shodan-key", "--oob-domain", "--oob-http", "--report-html",
-    "--report-json", "--report-md", "--profile", "--idor-range",
-    "--max-concurrent", "--ai-top-payloads", "--oob-listen",
-    "--rotate-identity", "--dashboard-port",
-    "--dump-technique", "--dump-table", "--dump-columns",
-    "--dump-output", "--dump-threads", "--dump-chunk",
-    "--bypass-url", "--bypass-payload",
-    "--target",   # GenSQL alias for -u
-    "--mode",     # bypass mode
-    # Current GenSQL CLI value flags
-    "-t", "-f", "--form-data", "--speed", "--param",
-    "--bypass-code", "--rotate-id", "--encode",
-    "--table", "--columns", "--chunk", "--out",
-    "--provider", "--shodan", "--api",
-    "--oob-host", "--oob-port",
-    "--report", "--live-port",
+
+# Names kept only so an old command line does not crash: nothing implements
+# them, so using one prints a warning instead of being silently ignored.
+_GENSQL_UNIMPLEMENTED_FLAGS = {
+    "--all-params", "--idor", "--idor-range", "--rotate-id",
+    "--adv-dump", "--ai-assist", "--ai-learn", "--ai-top-payloads",
+    "--ai-waf-bypass", "--async-engine", "--bypass-403", "--bypass-404",
+    "--bypass-429", "--bypass-503", "--bypass-payload", "--bypass-url",
+    "--chunked-bypass", "--cloud-provider", "--cloud-scan", "--cvss4",
+    "--dashboard", "--dashboard-port", "--deep-recon", "--dump-all-tables",
+    "--dump-bitwise", "--dump-blind", "--dump-chunk", "--dump-columns",
+    "--dump-creds", "--dump-error", "--dump-hex", "--dump-output",
+    "--dump-parallel", "--dump-resume", "--dump-table", "--dump-technique",
+    "--dump-threads", "--dump-time", "--encoder-chain", "--exploit-chain",
+    "--graphql-inject", "--graphql-introspect", "--grpc-inject", "--harvest-creds",
+    "--http2", "--humanize", "--idor-scan", "--js-analysis",
+    "--jwt-attack", "--jwt-bruteforce", "--lambda-cold-start", "--lateral-move",
+    "--max-concurrent", "--mode", "--nosql-inject", "--oob-domain",
+    "--oob-exfil", "--oob-http", "--oob-listen", "--param-mine",
+    "--privesc-check", "--report-html", "--report-md", "--rotate-identity",
+    "--shodan-key", "--ssrf-metadata", "--ssti-inject", "--subdomain-enum",
+    "--swagger-url",
 }
+
+
+def _warn_unimplemented(flag):
+    """Say plainly that an option exists in old docs but does nothing here."""
+    message = "%s is not implemented in this build and was ignored" % flag
+    try:
+        warn(message)
+    except Exception:
+        sys.stderr.write("\n[!] %s\n" % message)
 
 
 def _strip_gensql_args(argv):
@@ -64,12 +79,16 @@ def _strip_gensql_args(argv):
     i = 1
     while i < len(argv):
         a = argv[i]
-        if a in _GENSQL_BOOL_FLAGS:
+        if a in _GENSQL_IMPLEMENTED_FLAGS:
             i += 1; continue
-        if a in _GENSQL_VALUE_FLAGS:
-            i += 2; continue
+        if a in _GENSQL_UNIMPLEMENTED_FLAGS:
+            _warn_unimplemented(a)
+            i += 1; continue
         key = a.split("=")[0]
-        if key in _GENSQL_VALUE_FLAGS:
+        if key in _GENSQL_UNIMPLEMENTED_FLAGS:
+            _warn_unimplemented(key)
+            i += 2; continue
+        if key in _GENSQL_IMPLEMENTED_FLAGS:
             i += 1; continue
         # Map GenSQL aliases to core flags
         if a == "--target":
@@ -241,7 +260,7 @@ SCAN_HELP = """
     gensql scan -t https://site.com/page?id=1 --tamper hex,space
 
   Scan all parameters:
-    gensql scan -t https://site.com/page?id=1&cat=2 --all-params
+    gensql scan -t https://site.com/page?id=1&cat=2 --level 2
 """
 
 DUMP_HELP = """
@@ -337,8 +356,6 @@ def _build_parser():
         metavar="1-3",  help="Risk level  1=safe  3=heavy  (default: 1)")
     g_scan.add_argument("--speed",     choices=["slow", "normal", "fast", "turbo"],
         default="normal", help="Request speed preset  (default: normal)")
-    g_scan.add_argument("--all-params",  action="store_true",
-        help="Test every parameter in the URL")
     g_scan.add_argument("-p", "--param", dest="param", metavar="PARAM",
         help="Force-test this parameter")
     g_scan.add_argument("--dbms",      dest="dbms",   metavar="DBMS",
@@ -358,8 +375,6 @@ def _build_parser():
         help="Specific HTTP error code to bypass")
     g_waf.add_argument("--ai-evade",      action="store_true",
         help="AI-powered evasion  (offline, no API)")
-    g_waf.add_argument("--rotate-id",     type=int, default=0, metavar="N",
-        help="Rotate identity every N requests")
     g_waf.add_argument("--encode",        dest="encoder_chain", metavar="CHAIN",
         help="Encoder chain  e.g. url,base64,hex")
 
@@ -405,9 +420,6 @@ def _build_parser():
         help="gRPC-Web proto field injection")
     g_mod.add_argument("--ssti",       action="store_true",
         help="SSTI detection + auto RCE chain")
-    g_mod.add_argument("--idor",       action="store_true",
-        help="IDOR/BOLA enumeration")
-    g_mod.add_argument("--idor-range", default="1-1000", metavar="RANGE")
     g_mod.add_argument("--api",        dest="swagger_url", metavar="SPEC",
         help="Swagger/OpenAPI spec URL for guided API scan")
 
@@ -489,10 +501,10 @@ def _parse_args(argv=None):
 # ── Profile presets ───────────────────────────────────────────────────────────
 def _apply_profile(name, o):
     profiles = {
-        "stealth": dict(evade=True, rotate_id=5, ai_evade=True,
+        "stealth": dict(evade=True, ai_evade=True,
                         speed="slow", level=2, risk=1),
         "api":     dict(graphql=True, nosql=True, jwt=True, grpc=True,
-                        idor=True, mine=True, ai_evade=True),
+                        mine=True, ai_evade=True),
         "cloud":   dict(cloud=True, ssrf_meta=True, recon=True, ai_evade=True),
         "pentest": dict(ai_evade=True, evade=True, recon=True, graphql=True,
                         nosql=True, jwt=True, ssti=True, exploit=True,
