@@ -41,6 +41,34 @@ unchanged.
 
 ---
 
+## Desktop app
+
+A window over the same checks, for macOS, Windows and Linux:
+
+```bash
+python3 gensql_gui.py
+```
+
+Choose a mode on the left, point it at your project folder (or your own site), press
+**Run**. Findings fill the table; click one to read what it means and how to fix it.
+Save the report as HTML, JSON, SARIF, Markdown or CSV from the File menu.
+
+### macOS .app and .dmg
+
+```bash
+bash packaging/build_macos.sh
+```
+
+That builds `dist/GenSQL Defense.app` and `dist/GenSQL-Defense-1.1.0.dmg`. The app
+bundles Python and Tk, so the Mac it runs on needs nothing installed. It is not signed
+or notarised, so the first launch is right-click → **Open** (or
+`xattr -dr com.apple.quarantine "/Applications/GenSQL Defense.app"`). Build details,
+universal binaries, icons and notarisation: [`packaging/README.md`](packaging/README.md).
+
+The window covers the defense checks. The engine stays a command-line tool.
+
+---
+
 ## Defense
 
 Checks for your own application. The code checks read files on disk and send nothing;

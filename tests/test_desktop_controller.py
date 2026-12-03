@@ -1,0 +1,198 @@
+"""Tests for the desktop controller (the headless half of the GUI).
+
+The tkinter window itself needs a display and is not exercised here; everything
+it calls is.
+
+Run with:  python -m unittest tests.test_desktop_controller -v
+"""
+
+import io
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import unittest
+from contextlib import redirect_stdout
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from desktop import controller  # noqa: E402
+
+try:  # the GUI needs Tk; the controller does not
+    import tkinter  # noqa: F401
+
+    _HAS_TK = True
+except Exception:  # noqa: BLE001 - a headless machine still runs the controller tests
+    _HAS_TK = False
+
+
+VULN_PY = "import os\nos.system(cmd)\ncur.execute(f\"SELECT * FROM t WHERE id = {uid}\")\n"
+SECRET_PY = 'aws = "AKIAQ7Z2XK4MNP7RTWXY"\n'
+
+
+class _Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        body = (
+            b"<html><body>Warning: mysqli_connect(): You have an error in your SQL "
+            b"syntax; check the manual that corresponds to your MySQL server version"
+            b"</body></html>"
+        )
+        self.send_response(200)
+        self.send_header("Set-Cookie", "sid=1; Path=/")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        self.send_response(200)
+        self.send_header("Allow", "GET, POST, TRACE")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+
+class ControllerTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="gensql-gui-")
+        with open(os.path.join(self.tmp, "app.py"), "w", encoding="utf-8") as handle:
+            handle.write(VULN_PY)
+        with open(os.path.join(self.tmp, "config.py"), "w", encoding="utf-8") as handle:
+            handle.write(SECRET_PY)
+        with open(os.path.join(self.tmp, "requirements.txt"), "w", encoding="utf-8") as handle:
+            handle.write("pyyaml==5.3\nrequests>=2.0\n")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_quick_scan_combines_code_secrets_and_dependencies(self):
+        lines = []
+        result = controller.run(controller.ScanRequest(mode="quick", path=self.tmp), emit=lines.append)
+        self.assertIsNotNone(result.report)
+        rules = set(f.rule for f in result.report.findings)
+        self.assertIn("CMD-OS-SYSTEM", rules)
+        self.assertIn("SECRET-AWS-KEY", rules)
+        self.assertIn("DEP-KNOWN-VULNERABLE", rules)
+        self.assertIn("grade", result.summary)
+        self.assertEqual(result.exit_code, 1)
+        self.assertTrue(any("scanning" in line for line in lines))
+
+    def test_audit_mode(self):
+        result = controller.run(controller.ScanRequest(mode="audit", path=self.tmp))
+        self.assertTrue(result.report.findings)
+        self.assertIn("source code audit", result.report.title)
+
+    def test_secrets_mode_reports_only_secrets(self):
+        result = controller.run(controller.ScanRequest(mode="secrets", path=self.tmp))
+        rules = set(f.rule for f in result.report.findings)
+        self.assertTrue(rules)
+        self.assertTrue(all(rule.startswith("SECRET-") for rule in rules), rules)
+
+    def test_deps_mode(self):
+        result = controller.run(controller.ScanRequest(mode="deps", path=self.tmp))
+        rules = set(f.rule for f in result.report.findings)
+        self.assertIn("DEP-KNOWN-VULNERABLE", rules)
+        self.assertIn("dependency audit", result.report.title)
+
+    def test_harden_mode_writes_the_pack(self):
+        out = os.path.join(self.tmp, "reports")
+        result = controller.run(controller.ScanRequest(mode="harden", path=self.tmp, out_dir=out))
+        self.assertEqual(len(result.written), 8)
+        self.assertTrue(os.path.isfile(os.path.join(out, "hardening-pack", "README.md")))
+
+    def test_rules_mode_lists_the_catalogue(self):
+        result = controller.run(controller.ScanRequest(mode="rules"))
+        self.assertEqual(len(result.rules), 79)
+        self.assertIn("id", result.rules[0])
+
+    def test_reports_are_written_when_asked(self):
+        out = os.path.join(self.tmp, "out")
+        result = controller.run(controller.ScanRequest(mode="audit", path=self.tmp, out_dir=out))
+        names = sorted(os.path.basename(p) for p in result.written)
+        self.assertEqual(names, ["gensql-report.html", "gensql-report.json",
+                                 "gensql-report.md", "gensql-report.sarif"])
+        self.assertTrue(all(os.path.getsize(p) > 100 for p in result.written))
+
+    def test_beginner_preset_caps_the_list(self):
+        for index in range(14):
+            with open(os.path.join(self.tmp, "f%d.py" % index), "w", encoding="utf-8") as handle:
+                handle.write("eval(x)\n")
+        result = controller.run(controller.ScanRequest(mode="audit", path=self.tmp, preset="beginner"))
+        self.assertLessEqual(len(result.report.findings), 10)
+
+    def test_severity_filter(self):
+        result = controller.run(
+            controller.ScanRequest(mode="audit", path=self.tmp, min_severity="CRITICAL")
+        )
+        self.assertTrue(all(f.severity == "CRITICAL" for f in result.report.findings))
+
+    def test_cancel_raises(self):
+        cancel = threading.Event()
+        cancel.set()
+        with self.assertRaises(controller.ScanCancelled):
+            controller.run(controller.ScanRequest(mode="audit", path=self.tmp), cancel=cancel)
+
+    def test_unknown_mode_is_rejected(self):
+        with self.assertRaises(ValueError):
+            controller.run(controller.ScanRequest(mode="nonsense", path=self.tmp))
+
+    def test_missing_path_is_rejected(self):
+        with self.assertRaises(ValueError):
+            controller.run(controller.ScanRequest(mode="audit", path=os.path.join(self.tmp, "nope")))
+
+    def test_web_mode(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        port = server.server_address[1]
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            result = controller.run(
+                controller.ScanRequest(mode="web", url="http://127.0.0.1:%d/" % port, timeout=5)
+            )
+        finally:
+            server.shutdown()
+            server.server_close()
+        rules = set(f.rule for f in result.report.findings)
+        self.assertIn("ERROR-DISCLOSURE", rules)
+        self.assertIn("NO-HTTPS", rules)
+        self.assertEqual(result.exit_code, 1)
+
+    def test_finding_rows_shape(self):
+        result = controller.run(controller.ScanRequest(mode="audit", path=self.tmp))
+        rows = controller.finding_rows(result.report)
+        self.assertTrue(rows)
+        for key in ("severity", "rule", "title", "location", "detail", "fix"):
+            self.assertIn(key, rows[0])
+        severities = [controller.Severity.rank(r["severity"]) for r in rows]
+        self.assertEqual(severities, sorted(severities))
+
+    def test_list_rules_filters(self):
+        self.assertEqual(len(controller.list_rules(category="Secrets")), 17)
+        self.assertTrue(controller.list_rules(search="aws"))
+        self.assertFalse(controller.list_rules(search="zzzznotarule"))
+
+
+class HelperTests(unittest.TestCase):
+    def test_preset_label_round_trip(self):
+        for key, label in controller.PRESET_LABELS.items():
+            self.assertEqual(controller.preset_key(label), key) if hasattr(controller, "preset_key") else None
+
+    def test_app_helpers(self):
+        self.assertEqual(controller.preset_key(controller.PRESET_LABELS["beginner"]), "beginner")
+        self.assertEqual(controller.preset_key("nonsense"), "")
+        self.assertTrue(controller.default_report_dir().endswith("GenSQL Defense Reports"))
+
+    @unittest.skipUnless(_HAS_TK, "tkinter is not available here")
+    def test_app_module_imports(self):
+        from desktop import app
+
+        self.assertEqual(app.APP_NAME, "GenSQL Defense")
+        self.assertTrue(hasattr(app, "App"))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

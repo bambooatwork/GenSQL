@@ -28,4 +28,4 @@ gensql-defense = "defense.cli:main"
 Homepage = "https://github.com/bambooatwork/GenSQL"
 
 [tool.setuptools]
-packages = ["defense"]
+packages = ["defense", "desktop"]
