@@ -320,6 +320,8 @@ def finding_rows(report):
                 "cwe": finding.cwe,
                 "owasp": finding.extra.get("owasp", ""),
                 "category": finding.extra.get("category", ""),
+                "reachable": finding.extra.get("reachable"),
+                "chain": (finding.extra.get("taint") or {}).get("chain", ""),
             }
         )
     return rows

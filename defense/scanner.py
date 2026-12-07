@@ -13,6 +13,7 @@ from typing import Dict, List, Optional, Sequence
 
 from defense import engine
 from defense import secrets as secret_rules
+from defense import taint as taint_module
 from defense.models import Finding, Severity
 from defense.textutil import (
     COMMENT_PREFIXES,
@@ -337,13 +338,15 @@ def audit_path(
     rules_only=False,
     files=None,
     jobs=1,
+    taint=True,
 ):
-    # type: (str, Sequence[str], Optional[Sequence[str]], Optional[str], object, object, bool, Optional[Sequence[str]], int) -> tuple
+    # type: (str, Sequence[str], Optional[Sequence[str]], Optional[str], object, object, bool, Optional[Sequence[str]], int, bool) -> tuple
     """Audit ``root`` (file or directory) and return ``(findings, stats)``.
 
     ``rules_only`` skips the SQL pass, for callers that only want the general
     catalogue.  ``files`` limits the scan to an explicit list (used by
-    ``--changed``), and ``jobs`` scans several files at once.
+    ``--changed``), and ``jobs`` scans several files at once.  ``taint`` adds a
+    reachability verdict to the injection findings (see :mod:`defense.taint`).
     """
     if not os.path.exists(root):
         raise IOError("path does not exist: %s" % root)
@@ -393,6 +396,15 @@ def audit_path(
         stats["files_scanned"] += 1
         stats["languages"][language] = stats["languages"].get(language, 0) + 1
         findings.extend(found)
+
+    if taint and any(f.rule in taint_module.TAINT_RULES for f in findings):
+        try:
+            index = taint_module.analyse(root, excludes=excludes)
+            marked = taint_module.annotate(findings, index)
+            stats["taint_files"] = index.parsed
+            stats["taint_reachable"] = marked
+        except Exception as error:  # noqa: BLE001 - analysis must never break the audit
+            stats["taint_error"] = "%s: %s" % (type(error).__name__, error)
 
     if categories:
         wanted = set(str(c).strip().lower() for c in categories if str(c).strip())

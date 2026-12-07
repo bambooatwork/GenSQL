@@ -23,7 +23,7 @@ from typing import List, Optional
 
 from defense import config as config_module
 from defense import deps as deps_module
-from defense import hardening, outputs, rules as rules_module, scoring
+from defense import autofix, hardening, outputs, rules as rules_module, scoring
 from defense.models import Finding, Report, Severity
 from defense.report import render_text
 from defense.scanner import DEFAULT_EXCLUDES, LANGUAGE_BY_EXT, audit_path
@@ -392,6 +392,7 @@ def run_audit(path, args=None, categories=None, rules_only=False):
             files=files,
             jobs=int(getattr(args, "jobs", 1) or 1),
             progress=progress,
+            taint=not bool(getattr(args, "no_taint", False)),
         )
     except IOError as error:
         print("error: %s" % error, file=sys.stderr)
@@ -403,6 +404,8 @@ def run_audit(path, args=None, categories=None, rules_only=False):
     findings, ignored, known = _apply_filters(
         findings, args, config, write_baseline=getattr(args, "write_baseline", None)
     )
+    if getattr(args, "reachable_only", False):
+        findings = [f for f in findings if f.extra.get("reachable") is not False]
 
     scope = "%d file(s) scanned" % stats["files_scanned"]
     if stats["languages"]:
@@ -615,6 +618,77 @@ def run_quick(path, args=None):
         meta={"target": os.path.abspath(path), "scope": scope, "generated": _stamp()},
     )
     return _finish(report, args, config, "quick-report")
+
+
+def run_fix(path, args=None):
+    # type: (str, Optional[argparse.Namespace]) -> int
+    """Apply the fixes that can be verified, or show what they would change."""
+    args = args or _defaults()
+    config = _load_config(args, path if os.path.isdir(path) else (os.path.dirname(path) or "."))
+    try:
+        findings, _stats = audit_path(path, excludes=_excludes(args, config), taint=False)
+    except IOError as error:
+        print("error: %s" % error, file=sys.stderr)
+        return 2
+
+    findings, _ignored, _known = _apply_filters(findings, args, config)
+    base = os.path.abspath(path if os.path.isdir(path) else os.path.dirname(os.path.abspath(path)))
+
+    by_file = {}  # type: Dict[str, List]
+    for finding in findings:
+        if not finding.file:
+            continue
+        target = os.path.join(base, finding.file)
+        if os.path.isfile(target):
+            by_file.setdefault(target, []).append(finding)
+
+    dry_run = not bool(getattr(args, "apply", False))
+    include_review = bool(getattr(args, "include_review", False))
+    show_diff = not bool(getattr(args, "no_diff", False))
+
+    fixed = skipped = 0
+    pending = []
+    for target in sorted(by_file):
+        result = autofix.apply_fixes(
+            target, by_file[target], dry_run=dry_run, include_review=include_review, root=base
+        )
+        if not result.applied and not result.skipped:
+            continue
+        print("")
+        print(result.path)
+        for rule, line, note in result.applied:
+            print("  %-8s %-28s line %-4s %s" % ("fixed" if result.written else "would fix", rule, line, note))
+        for rule, line, reason in result.skipped:
+            print("  %-8s %-28s line %-4s %s" % ("skipped", rule, line, reason))
+        skipped += len(result.skipped)
+        if result.applied:
+            fixed += len(result.applied)
+            pending.append(result.path)
+            if show_diff and result.diff:
+                print("")
+                for line in result.diff.splitlines():
+                    print("  " + line)
+
+    print("")
+    if not fixed:
+        print("Nothing to fix automatically.")
+        print(
+            "Rules with a fixer: %s"
+            % ", ".join(sorted(autofix.fixable_rules()))
+        )
+        return 0
+
+    if dry_run:
+        print(
+            "%d fix(es) ready in %d file(s), %d skipped. Nothing was written - rerun with --apply."
+            % (fixed, len(pending), skipped)
+        )
+    else:
+        print(
+            "%d fix(es) written to %d file(s), %d skipped. Re-run 'audit' and your tests."
+            % (fixed, len(pending), skipped)
+        )
+    return 1
 
 
 def run_all(args):
@@ -835,6 +909,10 @@ def build_parser():
                        help="only files changed since REF (default HEAD) - fast in CI")
         p.add_argument("--jobs", type=int, default=None, metavar="N",
                        help="scan N files at once (default 1, or auto with --preset pro/ci)")
+        p.add_argument("--no-taint", action="store_true",
+                       help="skip the reachability analysis (faster, no path verdicts)")
+        p.add_argument("--reachable-only", action="store_true",
+                       help="show only injection findings that user input can actually reach")
 
     audit = sub.add_parser("audit", help="source audit: SQL injection, secrets, risky patterns")
     audit.add_argument("path", help="file or directory to audit")
@@ -876,6 +954,18 @@ def build_parser():
     scan_options(everything)
     common(everything, include_out=False)
 
+    fix = sub.add_parser("fix", help="apply verified fixes for the rules that have one")
+    fix.add_argument("path", help="file or directory to fix")
+    fix.add_argument("--apply", action="store_true", help="write the changes (default: show a diff)")
+    fix.add_argument("--include-review", action="store_true",
+                     help="also apply fixes that change behaviour, such as DEBUG or wildcard CORS")
+    fix.add_argument("--no-diff", action="store_true", help="do not print the diff")
+    fix.add_argument("--exclude", metavar="NAMES", help="extra directory names to skip")
+    fix.add_argument("--min-severity", type=str.upper, metavar="LEVEL", choices=list(Severity.ALL))
+    fix.add_argument("--config", metavar="PATH")
+    fix.add_argument("--quiet", action="store_true")
+    fix.add_argument("--no-color", action="store_true")
+
     quick = sub.add_parser("quick", help="one command: code, secrets and dependencies")
     quick.add_argument("path", help="project directory")
     quick.add_argument("--online", action="store_true",
@@ -913,6 +1003,8 @@ def main(argv=None):
         return run_secrets(args.path, args)
     if args.command == "quick":
         return run_quick(args.path, args)
+    if args.command == "fix":
+        return run_fix(args.path, args)
     if args.command == "deps":
         return run_deps(args.path, args)
     if args.command == "web":

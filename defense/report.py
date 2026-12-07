@@ -103,6 +103,15 @@ def render_text(report, color=True, show_fix=True, limit=None):
         if finding.evidence:
             label = "code:" if finding.file else "seen:"
             out.append("  %s %s" % (_paint(label, _DIM, color), finding.evidence))
+        reachable = finding.extra.get("reachable")
+        if reachable is True:
+            chain = (finding.extra.get("taint") or {}).get("chain", "user input")
+            out.append("  %s %s" % (_paint("path:", _DIM, color), chain))
+        elif reachable is False:
+            out.append(
+                "  %s no path from user input found in this project - still review it"
+                % _paint("path:", _DIM, color)
+            )
         if finding.detail:
             for line in _wrap(finding.detail, 68):
                 out.append("  %s" % line)
@@ -178,7 +187,15 @@ def render_html(report):
                 html.escape(
                     " | ".join(
                         part
-                        for part in (finding.cwe, finding.extra.get("owasp", ""))
+                        for part in (
+                            finding.cwe,
+                            finding.extra.get("owasp", ""),
+                            (
+                                "reachable: %s" % (finding.extra.get("taint") or {}).get("chain", "")
+                                if finding.extra.get("reachable") is True
+                                else ("no path from user input found" if finding.extra.get("reachable") is False else "")
+                            ),
+                        )
                         if part
                     )
                 ),

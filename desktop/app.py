@@ -445,6 +445,15 @@ class App(tk.Tk):
             if detail.get("evidence"):
                 text.append("Seen: %s" % detail["evidence"])
                 text.append("")
+            if detail.get("reachable") is True:
+                text.append("Reachable from user input: %s" % detail.get("chain", ""))
+                text.append("")
+            elif detail.get("reachable") is False:
+                text.append(
+                    "Reachable: no path from user input found in this project "
+                    "(still review it - the value may come from another service)"
+                )
+                text.append("")
             text.append("What it means")
             text.append(detail.get("detail", ""))
             text.append("")

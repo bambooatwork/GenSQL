@@ -103,6 +103,7 @@ python -m defense deps    . --online            # dependency versions and known 
 python -m defense web     https://example.com   # your own live site
 python -m defense harden  ./hardening-pack      # checklist, WAF, server and DB rules
 python -m defense all     --path . --url https://example.com --out ./report
+python -m defense fix     . --apply            # rewrite the findings that have a safe fix
 python -m defense rules   --explain SQLI-STRING-BUILD
 python -m defense init    .                     # config, baseline, CI workflow
 ```
@@ -131,6 +132,50 @@ curated list of widely exploited versions (Log4Shell, Spring4Shell, Text4Shell, 
 lodash and others), unpinned ranges, and with `--online` the OSV vulnerability API plus
 the newest release on PyPI/npm.
 
+### Why the findings are worth reading
+
+Two things most scanners skip. They are the reason this one is quieter than the rest.
+
+**Reachability.** Every injection finding carries a verdict: does user input actually
+get there?
+
+```
+[HIGH] SQLI-STRING-BUILD
+  at: app/dao.py:7
+  path: request.args (line 5) -> get_user() -> execute (line 7)
+
+[HIGH] SQLI-STRING-BUILD
+  at: app/dao.py:29
+  path: no path from user input found in this project - still review it
+```
+
+The second one is the false positive you would normally spend ten minutes proving
+by hand. The analysis follows values through assignments, f-strings, `%`, `+`,
+`.format()`, `.join()` and calls between functions in the project, against a fixed
+list of sources (Flask/Django request objects, `input()`, `sys.argv`) and sinks (SQL
+execute, shell, eval, open, pickle, template rendering, outbound requests).
+`--reachable-only` hides the injection findings nothing reaches; `--no-taint` turns
+the analysis off.
+
+*Limits, stated plainly:* Python only, one project at a time, no analysis across
+services. A `False` verdict means "no path found here", never "this is safe".
+
+**Verified autofix.** `defense fix` rewrites the code, re-parses it, re-scans it, and
+only writes a file when the finding is actually gone and the file still parses:
+
+```
+app.py
+  would fix DESERIALIZE-YAML         line 9    yaml.load -> yaml.safe_load
+  would fix CRYPTO-WEAK-HASH         line 12   md5/sha1 -> sha256
+  would fix CRYPTO-TLS-VERIFY-OFF    line 15   certificate verification turned back on
+  skipped   CONFIG-DEBUG-TRUE        line 5    needs review - rerun with --include-review
+```
+
+Dry run by default. `--apply` writes; `--include-review` also applies the fixes that
+change behaviour (debug flags, wildcard CORS, `innerHTML`). Eight rules have a fixer
+today; the rest tell you what to change in words. Nothing is ever written on a
+guess - if the re-scan still reports the rule, the file is left untouched.
+
 ### Options
 
 | Option | Use it when |
@@ -140,6 +185,8 @@ the newest release on PyPI/npm.
 | `--preset ci` | plain output, parallel scan, fail on HIGH |
 | `--top N` | you want only the N most urgent (`0` = all) |
 | `--no-fix` | a compact list without the fix paragraphs |
+| `--reachable-only` | only the injection findings user input can actually reach |
+| `--no-taint` | skip the reachability pass on a huge tree |
 | `--html FILE` / `--out DIR` | you want something to read or send on |
 | `--format sarif --output x.sarif` | GitHub code scanning or a SIEM |
 | `--changed [REF]` | only the files you have touched (`--changed origin/main` in CI) |
@@ -230,7 +277,7 @@ dropped.
 python -m unittest tests.test_defense tests.test_defense_advanced tests.test_report
 ```
 
-120 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
+142 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
 handling against a self-signed server, config and baselines, presets, the CLI, and the
 JSON report contract used by the REST API.
 
