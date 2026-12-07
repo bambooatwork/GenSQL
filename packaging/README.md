@@ -1,4 +1,15 @@
-# Building the macOS app
+# Building the desktop app
+
+The window is one Tkinter app (`desktop/app.py`); it runs unchanged on macOS,
+Windows and Linux, and follows the OS light/dark theme.
+
+| Platform | Run from source | Build a package |
+|----------|-----------------|-----------------|
+| macOS | `python3 gensql_gui.py` | `bash packaging/build_macos.sh` → `.app` + `.dmg` |
+| Windows | `python gensql_gui.py` | `python packaging\build_windows.py` → `.exe` |
+| Linux | `python3 gensql_gui.py` | `python3 -m PyInstaller --windowed gensql_gui.py` |
+
+## macOS
 
 Three ways to run GenSQL Defense on a MacBook, from quickest to most polished.
 
@@ -53,6 +64,42 @@ sips -z 512 512 logo.png --out icon.iconset/icon_512x512.png
 iconutil -c icns icon.iconset -o packaging/icon.icns
 ```
 
+## Windows
+
+### Run from source
+
+```bat
+cd GenSQL
+python gensql_gui.py
+```
+
+Needs Python 3.9+ with tkinter — the python.org installer includes it (tick
+"tcl/tk and IDLE").
+
+### Build the .exe
+
+```bat
+python packaging\build_windows.py
+```
+
+Produces `dist\GenSQL Defense\GenSQL Defense.exe`, with Python, Tk and the
+`defense` package inside it. Copy the whole folder to another PC and run the
+exe there; nothing needs installing.
+
+- `--onefile` packs everything into a single `.exe` (starts slower, simplest to
+  share).
+- Drop an `icon.ico` in this folder and it is used automatically.
+- SmartScreen will warn on first run because the exe is unsigned: **More info →
+  Run anyway**.
+
+### Installer (optional)
+
+With [Inno Setup](https://jrsoftware.org/isinfo.php) installed:
+
+```bat
+iscc packaging\windows-installer.iss
+```
+
 ## 3. Notarised build (for distribution)
 
 Requires an Apple Developer ID certificate and an app-specific password:
@@ -72,3 +119,6 @@ xcrun stapler staple "dist/GenSQL-Defense-1.1.0.dmg"
 | "python3 has no tkinter" | install the python.org build, or `brew install python-tk@3.12` |
 | Gatekeeper: "cannot be opened because the developer cannot be verified" | right-click → Open, or the `xattr` command above |
 | Blank window on a Retina screen | already handled (`NSHighResolutionCapable`); update to the current script |
+| Windows: "python is not recognised" | re-run the python.org installer and tick "Add python.exe to PATH" |
+| Windows: SmartScreen blocks the exe | More info → Run anyway (it is unsigned) |
+| Windows: window opens behind the terminal | launched from `python.exe` rather than `pythonw.exe`; use the built exe |

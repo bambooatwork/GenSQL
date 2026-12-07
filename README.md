@@ -87,17 +87,21 @@ Choose a mode on the left, point it at your project folder (or your own site), p
 **Run**. Findings fill the table; click one to read what it means and how to fix it.
 Save the report as HTML, JSON, SARIF, Markdown or CSV from the File menu.
 
-### macOS .app and .dmg
+### macOS .app + .dmg, Windows .exe
 
 ```bash
-bash packaging/build_macos.sh
+bash packaging/build_macos.sh          # macOS: dist/GenSQL Defense.app + .dmg
+python packaging\build_windows.py      # Windows: dist\GenSQL Defense\GenSQL Defense.exe
 ```
 
-That builds `dist/GenSQL Defense.app` and `dist/GenSQL-Defense-1.1.0.dmg`. The app
-bundles Python and Tk, so the Mac it runs on needs nothing installed. It is not signed
-or notarised, so the first launch is right-click → **Open** (or
-`xattr -dr com.apple.quarantine "/Applications/GenSQL Defense.app"`). Build details,
-universal binaries, icons and notarisation: [`packaging/README.md`](packaging/README.md).
+Both bundle Python and Tk, so the machine they run on needs nothing installed, and
+both follow the OS light/dark theme.
+
+Neither build is signed. On macOS the first launch is right-click → **Open** (or
+`xattr -dr com.apple.quarantine "/Applications/GenSQL Defense.app"`); on Windows,
+SmartScreen → **More info** → **Run anyway**. Build details, universal binaries,
+icons, notarisation and the optional Inno Setup installer:
+[`packaging/README.md`](packaging/README.md).
 
 The window covers the defense checks. The engine stays a command-line tool.
 
@@ -293,7 +297,7 @@ dropped.
 python -m unittest tests.test_defense tests.test_defense_advanced tests.test_report
 ```
 
-154 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
+158 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
 handling against a self-signed server, config and baselines, presets, the CLI, and the
 JSON report contract used by the REST API.
 

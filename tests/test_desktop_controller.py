@@ -201,3 +201,40 @@ class HelperTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class PackagingTests(unittest.TestCase):
+    """The Windows build script must be checkable from any platform."""
+
+    def _module(self):
+        import importlib.util
+
+        path = os.path.join(ROOT, "packaging", "build_windows.py")
+        spec = importlib.util.spec_from_file_location("build_windows", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_command_is_well_formed(self):
+        module = self._module()
+        command = module.build_command(ROOT)
+        self.assertIn("PyInstaller", command)
+        self.assertIn("--windowed", command)
+        self.assertIn("defense", command)
+        self.assertTrue(command[-1].endswith("gensql_gui.py"))
+
+    def test_onefile_flag(self):
+        module = self._module()
+        self.assertIn("--onefile", module.build_command(ROOT, onefile=True))
+        self.assertNotIn("--onefile", module.build_command(ROOT))
+
+    def test_version_matches_the_package(self):
+        module = self._module()
+        from desktop import __version__
+
+        self.assertEqual(module.app_version(ROOT), __version__)
+
+    @unittest.skipIf(os.name == "nt", "this check is for the non-Windows case")
+    def test_refuses_off_windows(self):
+        module = self._module()
+        self.assertEqual(module.main([]), 1)

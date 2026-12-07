@@ -29,6 +29,7 @@ from desktop.controller import (
 )
 
 APP_NAME = "GenSQL Defense"
+MONO_FONT = {"darwin": "Menlo", "win32": "Consolas"}.get(sys.platform, "DejaVu Sans Mono")
 VERSION = "1.1.0"
 
 COLORS = {
@@ -327,7 +328,7 @@ class App(tk.Tk):
         log_frame = ttk.Frame(right)
         log_frame.pack(fill="x", pady=(8, 0))
         self.log = tk.Text(log_frame, height=5, wrap="none", relief="flat",
-                           font=("Menlo", 11), background=self.palette["log_bg"],
+                           font=(MONO_FONT, 11), background=self.palette["log_bg"],
                            foreground=self.palette["log_fg"])
         self.log.pack(fill="x")
         self.log.configure(state="disabled")
