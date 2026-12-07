@@ -1,0 +1,42 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "GenSQL: desktop app",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/gensql_gui.py",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true
+    },
+    {
+      "name": "GenSQL: audit this folder",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "defense",
+      "args": [
+        "audit",
+        ".",
+        "--preset",
+        "beginner"
+      ],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": false
+    },
+    {
+      "name": "GenSQL: website check",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "defense",
+      "args": [
+        "web",
+        "https://example.com"
+      ],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": false
+    }
+  ]
+}

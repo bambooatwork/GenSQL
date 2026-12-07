@@ -1,0 +1,109 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "GenSQL: quick scan this folder",
+      "type": "shell",
+      "command": "python3",
+      "args": [
+        "-m",
+        "defense",
+        "quick",
+        ".",
+        "--preset",
+        "beginner"
+      ],
+      "windows": {
+        "command": "python"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "GenSQL: audit → SARIF",
+      "type": "shell",
+      "command": "python3",
+      "args": [
+        "-m",
+        "defense",
+        "audit",
+        ".",
+        "--format",
+        "sarif",
+        "--output",
+        "defense.sarif"
+      ],
+      "windows": {
+        "command": "python"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "GenSQL: website check",
+      "type": "shell",
+      "command": "python3",
+      "args": [
+        "-m",
+        "defense",
+        "web",
+        "${input:siteUrl}",
+        "--html",
+        "web-report.html"
+      ],
+      "windows": {
+        "command": "python"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "GenSQL: open the desktop app",
+      "type": "shell",
+      "command": "python3",
+      "args": [
+        "gensql_gui.py"
+      ],
+      "windows": {
+        "command": "python"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "GenSQL: run the tests",
+      "type": "shell",
+      "command": "python3",
+      "args": [
+        "-m",
+        "unittest",
+        "tests.test_defense",
+        "tests.test_defense_advanced",
+        "tests.test_desktop_controller"
+      ],
+      "windows": {
+        "command": "python"
+      },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "GenSQL: pull the latest commits",
+      "type": "shell",
+      "command": "git pull --ff-only",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "siteUrl",
+      "type": "promptString",
+      "description": "Website to check (your own site)",
+      "default": "https://example.com"
+    }
+  ]
+}

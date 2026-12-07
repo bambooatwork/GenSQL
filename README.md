@@ -41,6 +41,26 @@ unchanged.
 
 ---
 
+## Working on your own machine
+
+This repo is the shared copy: changes land here, you pull them.
+
+| Where | What to do |
+|-------|------------|
+| **macOS** | double-click `tools/update.command` — pulls the latest commits and opens the app |
+| **Windows** | double-click `tools/update.bat` — same |
+| **Terminal** | `git pull` then `python3 gensql_gui.py` |
+| **VS Code** | open the folder; ⌘⇧B / Ctrl+Shift+B runs the quick scan, the Run panel starts the app, and the test task runs the suite |
+| **No clone** | `pip install -e .` gives you the `gensql-defense` command anywhere |
+
+`tools/update.command` needs the executable bit once:
+
+```bash
+chmod +x tools/update.command
+```
+
+---
+
 ## Desktop app
 
 A window over the same checks, for macOS, Windows and Linux:
