@@ -108,6 +108,47 @@ PATTERNS = (
         "environment.",
     ),
     (
+        "SECRET-OPENAI", "OpenAI API key", Severity.CRITICAL,
+        r"\bsk-(?!(?:live_|test_|ant-))(?:proj-)?[A-Za-z0-9_\-]{20,}\b", "CWE-798",
+        "Revoke the key at platform.openai.com/api-keys, then load the new one from "
+        "the environment. Check the usage page for spend you did not make.",
+    ),
+    (
+        "SECRET-ANTHROPIC", "Anthropic API key", Severity.CRITICAL,
+        r"\bsk-ant-[A-Za-z0-9_\-]{20,}\b", "CWE-798",
+        "Revoke the key in the Anthropic console and load the new one from the "
+        "environment.",
+    ),
+    (
+        "SECRET-HUGGINGFACE", "Hugging Face token", Severity.HIGH,
+        r"\bhf_[A-Za-z0-9]{30,}\b", "CWE-798",
+        "Revoke the token at huggingface.co/settings/tokens; a write token can "
+        "replace model weights that others download.",
+    ),
+    (
+        "SECRET-SUPABASE", "Supabase service key", Severity.CRITICAL,
+        r"\bsbp_[a-f0-9]{40}\b", "CWE-798",
+        "Rotate the service role key in the Supabase dashboard. It bypasses row "
+        "level security, so treat it like a database password.",
+    ),
+    (
+        "SECRET-TELEGRAM", "Telegram bot token", Severity.HIGH,
+        r"\b\d{8,10}:[A-Za-z0-9_\-]{30,40}\b", "CWE-798",
+        "Revoke the token with BotFather (/revoke) and load the new one from the "
+        "environment.",
+    ),
+    (
+        "SECRET-DISCORD", "Discord bot token", Severity.HIGH,
+        r"\b[MN][A-Za-z0-9]{23}\.[A-Za-z0-9_\-]{6}\.[A-Za-z0-9_\-]{27}\b", "CWE-798",
+        "Reset the bot token in the Discord developer portal.",
+    ),
+    (
+        "SECRET-GCP-SERVICE-ACCOUNT", "Google service account key file", Severity.CRITICAL,
+        r'"type"\s*:\s*"service_account"[\s\S]{0,400}?"private_key"', "CWE-798",
+        "Delete the key in Google Cloud IAM, create a new one, and use workload "
+        "identity instead of a key file where you can.",
+    ),
+    (
         "SECRET-AZURE-STORAGE", "Azure storage account key", Severity.CRITICAL,
         r"AccountKey=[A-Za-z0-9+/=]{40,}", "CWE-798",
         "Rotate the key in the Azure portal and switch to a managed identity or "

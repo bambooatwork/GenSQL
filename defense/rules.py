@@ -1034,6 +1034,85 @@ RULES = (
         owasp=OWASP_INJECTION,
         hint="(",
     ),
+    _r(
+        id="AI-TRUST-REMOTE-CODE",
+        title="Model code downloaded and executed",
+        severity=Severity.HIGH,
+        category="AI",
+        detail="trust_remote_code=True runs Python shipped inside a model "
+               "repository. Loading a model becomes running someone else's code, "
+               "and the repository can change after you reviewed it.",
+        fix="Leave it off. Use a model whose code ships in a library you install "
+            "and pin, or vendor the code after reading it.",
+        pattern=r"trust_remote_code\s*=\s*True",
+        languages=PY,
+        cwe="CWE-494",
+        owasp=OWASP_INTEGRITY,
+        hint="trust_remote_code",
+    ),
+    _r(
+        id="AI-TORCH-LOAD",
+        title="torch.load without weights_only",
+        severity=Severity.MEDIUM,
+        category="AI",
+        detail="torch.load unpickles the file, so a crafted checkpoint can run code "
+               "when it is loaded. This is the model-file equivalent of loading a "
+               "pickle from the internet.",
+        fix="Pass weights_only=True (default since torch 2.6) and load only state "
+            "dicts, or use safetensors.",
+        pattern=r"torch\.load\s*\(",
+        languages=PY,
+        negative=r"weights_only\s*=\s*True",
+        cwe="CWE-502",
+        owasp=OWASP_INTEGRITY,
+        hint="torch.load",
+    ),
+    _r(
+        id="CI-DOCKER-LATEST",
+        title="Container base image is not pinned",
+        severity=Severity.MEDIUM,
+        category="Supply chain",
+        detail="`FROM python:latest` (or a bare tag) resolves to whatever the "
+               "registry holds when the build runs, so two builds of the same "
+               "commit can contain different code.",
+        fix="Pin the tag to a digest: FROM python:3.12-slim@sha256:...  and bump it "
+            "deliberately.",
+        pattern=r"(?im)^\s*FROM\s+\S+:(?:latest)?\s*$|^\s*FROM\s+[^\s:@]+\s*$",
+        languages=CONF,
+        cwe="CWE-1357",
+        owasp=OWASP_COMPONENTS,
+        hint="from",
+    ),
+    _r(
+        id="CI-DOCKER-ADD-URL",
+        title="Container pulls a file over the network at build time",
+        severity=Severity.MEDIUM,
+        category="Supply chain",
+        detail="ADD with a URL downloads whatever the server returns, unverified, "
+               "into the image.",
+        fix="Download in a RUN step, check a checksum, then COPY it in.",
+        pattern=r"(?im)^\s*ADD\s+https?://",
+        languages=CONF,
+        cwe="CWE-494",
+        owasp=OWASP_COMPONENTS,
+        hint="add http",
+    ),
+    _r(
+        id="CI-INSECURE-INDEX",
+        title="Package install trusts an unverified source",
+        severity=Severity.HIGH,
+        category="Supply chain",
+        detail="--trusted-host turns off TLS checking, and an http:// index sends "
+               "packages over the network where they can be swapped. Either way, "
+               "the install is not authenticated.",
+        fix="Use https for the index, keep certificate checks on, and pin hashes "
+            "with a lock file.",
+        pattern=r"--trusted-host|--index-url[=\s]+http://|--extra-index-url[=\s]+http://",
+        languages=CONF,
+        cwe="CWE-494",
+        owasp=OWASP_COMPONENTS,
+        hints=("trusted-host", "index-url", "index_url"),
+    ),
 )
 
 RULES_BY_ID = dict((rule.id, rule) for rule in RULES)  # type: Dict[str, Rule]

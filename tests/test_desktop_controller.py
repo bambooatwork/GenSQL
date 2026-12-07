@@ -173,7 +173,10 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(severities, sorted(severities))
 
     def test_list_rules_filters(self):
-        self.assertEqual(len(controller.list_rules(category="Secrets")), 17)
+        from defense import rules as rule_catalogue
+
+        expected = len([r for r in rule_catalogue.catalogue() if r.category == "Secrets"])
+        self.assertEqual(len(controller.list_rules(category="Secrets")), expected)
         self.assertTrue(controller.list_rules(search="aws"))
         self.assertFalse(controller.list_rules(search="zzzznotarule"))
 

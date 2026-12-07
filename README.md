@@ -124,19 +124,19 @@ python -m defense init    .                     # config, baseline, CI workflow
 
 ### What it checks
 
-**87 rules in 8 categories**, each with a plain-language explanation, CWE and OWASP
+**99 rules in 8 categories**, each with a plain-language explanation, CWE and OWASP
 reference, and the exact fix.
 
 | Category | Rules | Examples |
 |----------|-------|----------|
 | Injection | 34 | SQL built with f-strings, `%`, `.format()`, `+`, template literals or `$var`; raw SQL APIs; shell commands; `eval`/`exec`; `pickle`, `yaml.load`, `unserialize`, `ObjectInputStream`; `innerHTML`; path traversal; SSRF; open redirect; XXE |
-| Secrets | 17 | AWS, Google, GitHub, GitLab, Slack, Stripe, SendGrid, Twilio, Azure keys; private key blocks; JWTs; database URLs with passwords; high-entropy `name = "value"` pairs; credential-bearing files |
+| Secrets | 24 | AWS, Google, GitHub, GitLab, Slack, Stripe, SendGrid, Twilio, Azure, OpenAI, Anthropic, Hugging Face, Supabase, Telegram and Discord keys; Google service-account files; private key blocks; JWTs; database URLs with passwords; high-entropy `name = "value"` pairs; credential-bearing files |
 | Configuration | 13 | debug mode, wildcard CORS, placeholder `SECRET_KEY`, `ALLOWED_HOSTS = ['*']`, CSRF off, cookie flags, `chmod 777`, `mktemp` |
 | Cryptography | 7 | MD5/SHA-1, passwords hashed with a fast hash, AES-ECB, DES/RC4, TLS verification disabled, `Math.random` for tokens |
 | Authentication | 5 | JWT signature not verified, `alg: none`, default logins, credentials in URLs, short password minimums |
-| Supply chain | 6 | GitHub Actions pinned to a tag instead of a commit, `curl … \| bash`, credentials in workflow files, `permissions: write-all`, TLS 1.0/1.1 still enabled, `SameSite=None` without `Secure` |
+| Supply chain | 9 | GitHub Actions pinned to a tag instead of a commit, `curl … \| bash`, credentials in workflow files, `permissions: write-all`, `pip --trusted-host` and http indexes, `FROM :latest`, `ADD http://`, TLS 1.0/1.1 still enabled, `SameSite=None` without `Secure` |
 | Exposure | 3 | secrets written to logs, environment dumps, credentials in comments |
-| AI | 2 | user input pasted into a model prompt, model output passed to `eval`/`exec`/a shell |
+| AI | 4 | user input pasted into a model prompt, model output passed to `eval`/`exec`/a shell, `trust_remote_code=True`, `torch.load` without `weights_only` |
 
 Plus, for a live site: TLS version, cipher and certificate expiry, HSTS (including
 preload readiness), CSP quality, COOP/CORP, cookie flags and `__Host-` prefixes, SRI on
@@ -264,8 +264,8 @@ and a wizard (`--wizard`).
 
 These flags exist and are wired to modules under `lib/` (GraphQL, NoSQL, JWT, gRPC,
 SSTI, cloud, recon, OOB, exploit chain, hash identification, smart tamper, advanced
-dump, report engine). **They are not covered by the test suite and have not been
-validated against a target**: treat their output as unproven.
+dump, report engine). **They have unit tests, but none of them has been validated against a live
+target in this repository**: treat their output as unproven.
 
 ```
 --graphql  --nosql  --jwt  --ssti  --grpc  --cloud  --recon  --oob
@@ -276,7 +276,7 @@ The advanced dump is spelled `--dump`; there is no separate flag for it.
 
 ### Removed
 
-Earlier versions of this README documented 65 options that no code implemented
+Earlier versions of this README documented 69 options that no code implemented
 (`--dump-hex`, `--jwt-attack`, `--nosql-inject`, `--ssti-inject`, `--oob-exfil`,
 `--ai-assist`, `--report-html` and so on). They are gone from the docs and from the
 option parser. Passing one now prints
@@ -293,7 +293,7 @@ dropped.
 python -m unittest tests.test_defense tests.test_defense_advanced tests.test_report
 ```
 
-142 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
+154 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
 handling against a self-signed server, config and baselines, presets, the CLI, and the
 JSON report contract used by the REST API.
 

@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from defense import cli, config, deps, engine, outputs, rules, scoring, secrets  # noqa: E402
+from defense import cli, config, deps, engine, outputs, rules, scanner, scoring, secrets  # noqa: E402
 from defense.models import Finding, Report, Severity  # noqa: E402
 
 
@@ -937,7 +937,7 @@ class CatalogueTests(unittest.TestCase):
             cli.run_rules(cli._defaults(category=["Secrets"]))
         text = buffer.getvalue()
         self.assertIn("SECRET-AWS-KEY", text)
-        self.assertIn("17 of %d rule(s) shown" % len(rules.catalogue()), text)
+        self.assertIn("24 of %d rule(s) shown" % len(rules.catalogue()), text)
 
         buffer = io.StringIO()
         with redirect_stdout(buffer):
@@ -989,3 +989,94 @@ class PresetTests(unittest.TestCase):
     def test_preset_does_not_override_an_explicit_flag(self):
         _code, text = self._run(preset="beginner", top=3, no_color=True)
         self.assertIn("Showing the 3 most urgent of 14", text)
+
+
+class ModernRuleTests(unittest.TestCase):
+    """The 2026-era checks: modern keys, supply chain, ML code."""
+
+    def _scan(self, text, language="text", name="sample"):
+        from defense import engine
+
+        return set(f.rule for f in engine.scan_text(text, language, name))
+
+    def test_modern_api_keys(self):
+        from defense import secrets
+
+        samples = {
+            "SECRET-OPENAI": 'k = "sk-proj-AbCdEfGhIjKlMnOpQrStUvWx"',
+            "SECRET-ANTHROPIC": 'k = "sk-ant-api03-AbCdEfGhIjKlMnOpQrSt"',
+            "SECRET-HUGGINGFACE": 't = "hf_AbCdEfGhIjKlMnOpQrStUvWxYz012345"',
+            "SECRET-TELEGRAM": 't = "123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"',
+            "SECRET-DISCORD": 't = "MTAxOGE0NzI5MjM0NTY3ODkw.GhIjKl.MnOpQrStUvWxYz0123456789abc"',
+        }
+        for expected, text in samples.items():
+            found = set(f.rule for f in secrets.scan_text(text, "x.py"))
+            self.assertIn(expected, found, text)
+
+    def test_anthropic_key_is_not_reported_as_openai(self):
+        from defense import secrets
+
+        found = set(f.rule for f in secrets.scan_text('k = "sk-ant-api03-AbCdEfGhIjKlMnOpQrSt"', "x.py"))
+        self.assertNotIn("SECRET-OPENAI", found)
+
+    def test_service_account_file(self):
+        from defense import secrets
+
+        text = '{"type": "service_account", "project_id": "x", "private_key": "-----BEGIN"}'
+        found = set(f.rule for f in secrets.scan_text(text, "creds.json"))
+        self.assertIn("SECRET-GCP-SERVICE-ACCOUNT", found)
+
+    def test_action_pinned_to_tag_is_flagged(self):
+        rules = self._scan("      - uses: actions/checkout@v4\n")
+        self.assertIn("CI-UNPINNED-ACTION", rules)
+
+    def test_action_pinned_to_a_sha_is_fine(self):
+        rules = self._scan("      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683\n")
+        self.assertNotIn("CI-UNPINNED-ACTION", rules)
+
+    def test_curl_pipe_and_write_all(self):
+        rules = self._scan("        run: curl -sSL https://x/install.sh | bash\npermissions: write-all\n")
+        self.assertIn("CI-CURL-PIPE", rules)
+        self.assertIn("CI-WRITE-ALL-PERMISSIONS", rules)
+
+    def test_credential_in_a_workflow(self):
+        rules = self._scan('          API_TOKEN: "ghp_9d8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d"\n')
+        self.assertIn("CI-PLAINTEXT-SECRET", rules)
+
+    def test_secret_reference_is_not_a_plaintext_secret(self):
+        rules = self._scan('          API_TOKEN: ${{ secrets.API_TOKEN }}\n')
+        self.assertNotIn("CI-PLAINTEXT-SECRET", rules)
+
+    def test_dockerfile_rules(self):
+        rules = self._scan("FROM python:latest\nADD https://example.com/a.tgz /a/\n")
+        self.assertIn("CI-DOCKER-LATEST", rules)
+        self.assertIn("CI-DOCKER-ADD-URL", rules)
+
+    def test_insecure_package_index(self):
+        rules = self._scan("RUN pip install --trusted-host pypi.example.com flask\n")
+        self.assertIn("CI-INSECURE-INDEX", rules)
+
+    def test_ml_rules(self):
+        rules = self._scan("model = AutoModel.from_pretrained('m', trust_remote_code=True)\n",
+                           "python", "m.py")
+        self.assertIn("AI-TRUST-REMOTE-CODE", rules)
+
+        flagged = self._scan("state = torch.load('w.pt')\n", "python", "m.py")
+        self.assertIn("AI-TORCH-LOAD", flagged)
+
+        safe = self._scan("state = torch.load('w.pt', weights_only=True)\n", "python", "m.py")
+        self.assertNotIn("AI-TORCH-LOAD", safe)
+
+    def test_dockerfile_is_scanned_at_all(self):
+        import tempfile
+        import shutil
+
+        tmp = tempfile.mkdtemp(prefix="gensql-docker-")
+        try:
+            with open(os.path.join(tmp, "Dockerfile"), "w", encoding="utf-8") as handle:
+                handle.write("FROM python:latest\n")
+            findings, stats = scanner.audit_path(tmp)
+            self.assertIn("Dockerfile", [f.file for f in findings])
+            self.assertEqual(stats["files_scanned"], 1)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)

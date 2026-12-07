@@ -35,6 +35,12 @@ LANGUAGE_BY_EXT = {
     ".conf": "text", ".properties": "text", ".tf": "text", ".tfvars": "text",
 }
 
+# Extension-less files that carry real configuration.
+CONFIG_FILENAMES = (
+    "dockerfile", "containerfile", "jenkinsfile", "makefile", "procfile",
+    "vagrantfile", "gemfile", "brewfile",
+)
+
 # Files whose name alone says "there may be a credential in here".
 SENSITIVE_FILENAMES = (
     ".env", ".env.local", ".env.production", ".env.development", ".env.backup",
@@ -105,7 +111,11 @@ def iter_files(root, excludes=DEFAULT_EXCLUDES, include_ext=None):
         dirnames[:] = sorted(d for d in dirnames if d.lower() not in exclude_set)
         for name in sorted(filenames):
             ext = os.path.splitext(name)[1].lower()
-            wanted = ext in LANGUAGE_BY_EXT or name.lower() in SENSITIVE_FILENAMES
+            wanted = (
+                ext in LANGUAGE_BY_EXT
+                or name.lower() in SENSITIVE_FILENAMES
+                or name.lower() in CONFIG_FILENAMES
+            )
             if not wanted:
                 continue
             if include_ext and ext not in include_ext and name.lower() not in include_ext:
