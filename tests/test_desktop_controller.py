@@ -107,7 +107,9 @@ class ControllerTests(unittest.TestCase):
 
     def test_rules_mode_lists_the_catalogue(self):
         result = controller.run(controller.ScanRequest(mode="rules"))
-        self.assertEqual(len(result.rules), 79)
+        from defense import rules as rule_catalogue
+
+        self.assertEqual(len(result.rules), len(rule_catalogue.catalogue()))
         self.assertIn("id", result.rules[0])
 
     def test_reports_are_written_when_asked(self):

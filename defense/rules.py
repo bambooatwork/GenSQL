@@ -901,6 +901,139 @@ RULES = (
         owasp=OWASP_LOGGING,
         hints=("password", "passwd", "api_key", "api-key", "apikey", "secret", "token"),
     ),
+    # ── Supply chain ─────────────────────────────────────────────────────────
+    _r(
+        id="CI-UNPINNED-ACTION",
+        title="GitHub Action pinned to a tag, not a commit",
+        severity=Severity.HIGH,
+        category="Supply chain",
+        detail="A workflow that runs `uses: owner/action@v1` or `@main` executes "
+               "whatever that tag points at when the job runs. Tags are mutable: if "
+               "the action's repository is taken over, the attacker's code runs in "
+               "your pipeline with your secrets.",
+        fix="Pin the full 40-character commit SHA and let a bot bump it: "
+            "uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2",
+        pattern=r"uses:\s*[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+@(?!(?:[0-9a-fA-F]{40})\b)[A-Za-z0-9_.\-]+",
+        languages=CONF,
+        cwe="CWE-1357",
+        owasp=OWASP_COMPONENTS,
+        hint="uses:",
+    ),
+    _r(
+        id="CI-CURL-PIPE",
+        title="Remote script piped straight into a shell",
+        severity=Severity.HIGH,
+        category="Supply chain",
+        detail="`curl ... | bash` runs whatever the server sends, with no check on "
+               "what it is. If the host, the DNS or the file changes, so does what "
+               "runs in your build.",
+        fix="Download the file, verify a checksum or signature, then run it. Or use "
+            "a versioned package and let the package manager verify it.",
+        pattern=r"(?:curl|wget)[^\n|]{0,200}\|\s*(?:sudo\s+)?(?:ba|z|k)?sh\b",
+        languages=CONF,
+        cwe="CWE-494",
+        owasp=OWASP_COMPONENTS,
+        hint="|",
+    ),
+    _r(
+        id="CI-PLAINTEXT-SECRET",
+        title="Credential written into a pipeline file",
+        severity=Severity.CRITICAL,
+        category="Supply chain",
+        detail="A password or token sits in the workflow or config file itself, so "
+               "it is in the repository, in the history and in every fork.",
+        fix="Use the secret store: ${{ secrets.NAME }} in GitHub Actions, or the "
+            "equivalent in your CI. Rotate anything already committed.",
+        pattern=r"(?i)^\s*[A-Za-z0-9_.\-]{0,24}(?:password|passwd|token|api[_-]?key|secret|access[_-]?key)\s*:\s*[\"']?[A-Za-z0-9_\-]{8,}[\"']?\s*$",
+        languages=CONF,
+        negative=r"secrets\.|\$\{\{|vault|process\.env",
+        cwe="CWE-798",
+        owasp=OWASP_COMPONENTS,
+        hint=":",
+    ),
+    _r(
+        id="CI-WRITE-ALL-PERMISSIONS",
+        title="Workflow token can write everything",
+        severity=Severity.MEDIUM,
+        category="Supply chain",
+        detail="`permissions: write-all` gives every step in the job a token that "
+               "can push code, edit releases and change settings, so one compromised "
+               "action owns the repository.",
+        fix="Grant the narrowest permissions the job needs, per job: "
+            "permissions: contents: read",
+        pattern=r"permissions:\s*write-all",
+        languages=CONF,
+        cwe="CWE-250",
+        owasp=OWASP_COMPONENTS,
+        hint="permissions:",
+    ),
+    _r(
+        id="CONFIG-OLD-TLS",
+        title="TLS 1.0 or 1.1 still enabled",
+        severity=Severity.MEDIUM,
+        category="Supply chain",
+        detail="Both versions are deprecated and carry known weaknesses; every "
+               "current browser and client speaks TLS 1.2 or 1.3.",
+        fix="Allow only modern versions: ssl_protocols TLSv1.2 TLSv1.3 (nginx), "
+            "SSLProtocol -all +TLSv1.2 +TLSv1.3 (Apache).",
+        pattern=r"ssl_protocols[^;\n]*(?:TLSv1\b|TLSv1\.1)|SSLProtocol[^\n]*\+TLSv1(?:\.1)?\b",
+        languages=CONF,
+        cwe="CWE-326",
+        owasp=OWASP_CRYPTO,
+        hint="tls",
+    ),
+    _r(
+        id="CONFIG-SAMESITE-NONE",
+        title="SameSite=None cookie without Secure",
+        severity=Severity.MEDIUM,
+        category="Supply chain",
+        detail="Browsers reject `SameSite=None` unless the cookie is also Secure, so "
+               "the session silently breaks - and if a proxy adds Secure later, the "
+               "cookie starts travelling cross-site.",
+        fix="Send `SameSite=None; Secure` together, or use `SameSite=Lax` when the "
+            "cookie does not need to cross sites.",
+        pattern=r"(?i)samesite\s*=\s*none",
+        negative=r"(?i)secure",
+        languages=CONF + PY + PHP + JS,
+        cwe="CWE-614",
+        owasp=OWASP_CONFIG,
+        hint="samesite",
+    ),
+    # ── AI / LLM code ────────────────────────────────────────────────────────
+    _r(
+        id="AI-PROMPT-FROM-INPUT",
+        title="User input pasted straight into a model prompt",
+        severity=Severity.MEDIUM,
+        category="AI",
+        detail="When request data is concatenated into the prompt, the caller can "
+               "write instructions the model will follow - prompt injection. With "
+               "tool access that becomes actions, not just words.",
+        fix="Keep instructions and data apart: pass user text as a separate message "
+            "with a clear role, cap its length, and never let the model's answer "
+            "decide a privileged action on its own.",
+        pattern=r"(?:messages|prompt|system_prompt|instructions)\s*[=:]\s*[^\n]{0,80}(?:request\.|input\s*\(|\$_GET|req\.(?:query|body))",
+        languages=PY + JS + PHP,
+        cwe="CWE-1427",
+        owasp=OWASP_INJECTION,
+        hint="prompt",
+    ),
+    _r(
+        id="AI-OUTPUT-TO-SINK",
+        title="Model output executed as code or a command",
+        severity=Severity.CRITICAL,
+        category="AI",
+        detail="The model's answer is passed to eval, exec or a shell. Anything that "
+               "can steer the model - a prompt, a document, a web page it reads - can "
+               "then run code on your machine.",
+        fix="Treat model output as untrusted input: parse it against a schema, "
+            "allow-list the actions it may request, and never feed it to eval, exec "
+            "or a shell.",
+        pattern=r"\b(?:eval|exec|system|Popen|run|check_output|compile)\s*\(\s*(?:completion|response|output|result|answer|llm_?output|message|content)\b",
+        languages=PY,
+        cwe="CWE-94",
+        owasp=OWASP_INJECTION,
+        hint="(",
+    ),
 )
 
 RULES_BY_ID = dict((rule.id, rule) for rule in RULES)  # type: Dict[str, Rule]
@@ -1255,7 +1388,7 @@ def rules_for(language, categories=None):
         if wanted and rule.category.lower() not in wanted:
             continue
         if language == "text":
-            if rule.languages != CONF:
+            if "text" not in rule.languages:
                 continue
         elif rule.languages and language not in rule.languages:
             continue

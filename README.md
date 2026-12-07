@@ -1,5 +1,7 @@
 # GenSQL
 
+**Built by Jeevraj.**
+
 A SQL injection engine with a defense toolkit on top of it.
 The two halves do opposite jobs and are at different stages of maturity, so they are
 documented separately and honestly.
@@ -31,10 +33,22 @@ pip install -e .                     # optional: gives you a `gensql-defense` co
 ## Menu
 
 ```bash
-python gensql.py          # no arguments: Attack / Defense / Learn
-python gensql.py -u URL   # or go straight to a scan, exactly as before
-python menu.py            # the same menu
+python gensql.py          # the menu
+python gensql.py -u URL   # or go straight to the engine, exactly as before
 ```
+
+The menu has three ways to work:
+
+| Option | For |
+|--------|-----|
+| **1) Defense** | pick a check from a list and answer a few prompts - no commands to remember |
+| **2) Attack engine** | type a target or any engine option, and it shows you the exact command before running it |
+| **3) Manual mode** | type `audit . --reachable-only` or paste a full command; `help` lists everything |
+| **4) Desktop app** | opens the window |
+| **5) Learn / 6) About** | what the checks mean, and what this is |
+
+Nothing needs to be typed twice: every menu path prints the equivalent command, so
+you can move to the CLI whenever you want.
 
 Only the no-argument case opens the menu. Every argument path goes to the engine
 unchanged.
@@ -110,7 +124,7 @@ python -m defense init    .                     # config, baseline, CI workflow
 
 ### What it checks
 
-**79 rules in 6 categories**, each with a plain-language explanation, CWE and OWASP
+**87 rules in 8 categories**, each with a plain-language explanation, CWE and OWASP
 reference, and the exact fix.
 
 | Category | Rules | Examples |
@@ -120,7 +134,9 @@ reference, and the exact fix.
 | Configuration | 13 | debug mode, wildcard CORS, placeholder `SECRET_KEY`, `ALLOWED_HOSTS = ['*']`, CSRF off, cookie flags, `chmod 777`, `mktemp` |
 | Cryptography | 7 | MD5/SHA-1, passwords hashed with a fast hash, AES-ECB, DES/RC4, TLS verification disabled, `Math.random` for tokens |
 | Authentication | 5 | JWT signature not verified, `alg: none`, default logins, credentials in URLs, short password minimums |
+| Supply chain | 6 | GitHub Actions pinned to a tag instead of a commit, `curl … \| bash`, credentials in workflow files, `permissions: write-all`, TLS 1.0/1.1 still enabled, `SameSite=None` without `Secure` |
 | Exposure | 3 | secrets written to logs, environment dumps, credentials in comments |
+| AI | 2 | user input pasted into a model prompt, model output passed to `eval`/`exec`/a shell |
 
 Plus, for a live site: TLS version, cipher and certificate expiry, HSTS (including
 preload readiness), CSP quality, COOP/CORP, cookie flags and `__Host-` prefixes, SRI on

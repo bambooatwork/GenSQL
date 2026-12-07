@@ -837,6 +837,7 @@ def run_version(args=None):
         "GenSQL Defense %s - %d rules, %d categories"
         % (__version__, len(rules_module.catalogue()), len(rules_module.CATEGORIES))
     )
+    print("Built by Jeevraj")
     print("Python %s on %s" % (sys.version.split()[0], sys.platform))
     print("Reports: %s" % ", ".join(REPORT_FORMATS))
     return 0

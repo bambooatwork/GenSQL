@@ -8,6 +8,7 @@ Standard library only (tkinter), so the packaged app has no dependencies.
 
 import os
 import queue
+import subprocess
 import sys
 import threading
 import traceback
@@ -42,6 +43,45 @@ GRADE_COLORS = {
     "A+": "#0f9d58", "A": "#1a9e4b", "B": "#7cb342",
     "C": "#f9a825", "D": "#ef6c00", "E": "#d84315", "F": "#c62828",
 }
+
+PALETTES = {
+    "light": {
+        "bg": "#f5f6f8", "panel": "#ffffff", "fg": "#1b2430", "muted": "#5b6674",
+        "border": "#dfe3ea", "field": "#ffffff", "text_bg": "#fbfbfd",
+        "log_bg": "#1f2430", "log_fg": "#d7dbe3", "accent": "#1d4ed8",
+    },
+    "dark": {
+        "bg": "#161a20", "panel": "#1e242c", "fg": "#e6e9ee", "muted": "#98a2b3",
+        "border": "#2b333d", "field": "#232a33", "text_bg": "#1b2129",
+        "log_bg": "#0f1318", "log_fg": "#cfd6e0", "accent": "#7aa2f7",
+    },
+}
+
+
+def detect_theme():
+    """Follow the desktop: dark on macOS dark mode, Windows dark apps, dark GTK."""
+    try:
+        if sys.platform == "darwin":
+            result = subprocess.run(
+                ["defaults", "read", "-g", "AppleInterfaceStyle"],
+                capture_output=True, text=True, timeout=3,
+            )
+            return "dark" if "dark" in result.stdout.lower() else "light"
+        if os.name == "nt":
+            import winreg
+
+            key = winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+            )
+            value, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
+            return "light" if value else "dark"
+    except Exception:  # noqa: BLE001 - fall back to a sensible default
+        pass
+    if "dark" in os.environ.get("GTK_THEME", "").lower():
+        return "dark"
+    return "light"
+
 
 HELP_TEXT = """How to use it
 
@@ -80,6 +120,9 @@ class App(tk.Tk):
         self.online = tk.BooleanVar(value=False)
         self.out_dir = tk.StringVar(value=default_report_dir())
 
+        self.theme = detect_theme()
+        self.palette = PALETTES[self.theme]
+        self.configure(background=self.palette["bg"])
         self._build_style()
         self._build_menu()
         self._build_layout()
@@ -93,11 +136,34 @@ class App(tk.Tk):
             style.theme_use("clam")
         except tk.TclError:
             pass
+        palette = self.palette
         base = ("Helvetica", 13)
-        style.configure(".", font=base)
-        style.configure("Head.TLabel", font=("Helvetica", 17, "bold"))
-        style.configure("Sub.TLabel", font=("Helvetica", 11), foreground="#5b6674")
-        style.configure("Grade.TLabel", font=("Helvetica", 30, "bold"))
+        style.configure(
+            ".",
+            font=base,
+            background=palette["bg"],
+            foreground=palette["fg"],
+            fieldbackground=palette["field"],
+        )
+        style.configure("TFrame", background=palette["bg"])
+        style.configure("TLabel", background=palette["bg"], foreground=palette["fg"])
+        style.configure("Sub.TLabel", background=palette["bg"], foreground=palette["muted"],
+                        font=("Helvetica", 11))
+        style.configure("TCheckbutton", background=palette["bg"], foreground=palette["fg"])
+        style.configure("TButton", padding=(10, 6))
+        style.configure("TEntry", fieldbackground=palette["field"], foreground=palette["fg"])
+        style.configure("TCombobox", fieldbackground=palette["field"], foreground=palette["fg"])
+        style.configure("Treeview", background=palette["panel"], fieldbackground=palette["panel"],
+                        foreground=palette["fg"], rowheight=26, font=("Helvetica", 12))
+        style.configure("Treeview.Heading", background=palette["border"], foreground=palette["fg"],
+                        font=("Helvetica", 11, "bold"))
+        style.map("Treeview", background=[("selected", palette["accent"])],
+                  foreground=[("selected", "#ffffff")])
+        style.configure("TProgressbar", background=palette["accent"])
+        style.configure("Head.TLabel", font=("Helvetica", 17, "bold"),
+                        background=palette["bg"], foreground=palette["fg"])
+        style.configure("Grade.TLabel", font=("Helvetica", 30, "bold"),
+                        background=palette["bg"], foreground=palette["fg"])
         style.configure("Mode.TButton", anchor="w", padding=(12, 9))
         style.configure("Run.TButton", font=("Helvetica", 13, "bold"), padding=(16, 8))
         style.configure("Treeview", rowheight=26, font=("Helvetica", 12))
@@ -126,7 +192,7 @@ class App(tk.Tk):
     def about(self):
         messagebox.showinfo(
             APP_NAME,
-            "%s %s\n\nSecurity checks for your own code and website.\n"
+            "%s %s\nbuilt by Jeevraj\n\nSecurity checks for your own code and website.\n"
             "79 rules across injection, secrets, configuration, cryptography,\n"
             "authentication and exposure, plus a passive site check and a\n"
             "dependency audit.\n\n"
@@ -140,7 +206,7 @@ class App(tk.Tk):
         ttk.Label(header, text=APP_NAME, style="Head.TLabel").pack(side="left")
         ttk.Label(
             header,
-            text="checks for your own code and website",
+            text="checks for your own code and website  ·  built by Jeevraj",
             style="Sub.TLabel",
         ).pack(side="left", padx=(10, 0), pady=(6, 0))
 
@@ -251,7 +317,9 @@ class App(tk.Tk):
 
         detail_frame = ttk.Frame(panes)
         self.detail = tk.Text(detail_frame, wrap="word", height=10, relief="flat",
-                              padx=12, pady=10, font=("Helvetica", 12), background="#fbfbfd")
+                              padx=12, pady=10, font=("Helvetica", 12),
+                              background=self.palette["text_bg"], foreground=self.palette["fg"],
+                              insertbackground=self.palette["fg"])
         self.detail.pack(fill="both", expand=True)
         self.detail.configure(state="disabled")
         panes.add(detail_frame, weight=2)
@@ -259,7 +327,8 @@ class App(tk.Tk):
         log_frame = ttk.Frame(right)
         log_frame.pack(fill="x", pady=(8, 0))
         self.log = tk.Text(log_frame, height=5, wrap="none", relief="flat",
-                           font=("Menlo", 11), background="#1f2430", foreground="#d7dbe3")
+                           font=("Menlo", 11), background=self.palette["log_bg"],
+                           foreground=self.palette["log_fg"])
         self.log.pack(fill="x")
         self.log.configure(state="disabled")
 

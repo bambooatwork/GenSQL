@@ -28,6 +28,7 @@ SUPPRESS_RE = re.compile(
 )
 
 _COMPILED = None  # type: Optional[list]
+BROKEN_RULES = []  # type: list
 
 
 def _compiled():
@@ -35,16 +36,22 @@ def _compiled():
     """Compile every rule once per process."""
     global _COMPILED
     if _COMPILED is None:
-        _COMPILED = [
-            (
-                rule,
-                re.compile(rule.pattern, re.IGNORECASE),
-                re.compile(rule.negative, re.IGNORECASE) if rule.negative else None,
-                rule.hint.lower(),
-                tuple(h.lower() for h in getattr(rule, "hints", ()) or () if h),
-            )
-            for rule in RULES
-        ]
+        compiled = []
+        for rule in RULES:
+            try:
+                compiled.append(
+                    (
+                        rule,
+                        re.compile(rule.pattern, re.IGNORECASE),
+                        re.compile(rule.negative, re.IGNORECASE) if rule.negative else None,
+                        rule.hint.lower(),
+                        tuple(h.lower() for h in getattr(rule, "hints", ()) or () if h),
+                    )
+                )
+            except re.error as error:
+                # one broken pattern must not take the whole audit down
+                BROKEN_RULES.append("%s: %s" % (rule.id, error))
+        _COMPILED = compiled
     return _COMPILED
 
 

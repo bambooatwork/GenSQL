@@ -22,6 +22,7 @@ Run it with ``python -m defense`` or through the menu in ``menu.py``.
 """
 
 __version__ = "1.1.0"
+__author__ = "Jeevraj"
 
 __all__ = [
     "cli",
