@@ -203,7 +203,7 @@ class PackagingTests(unittest.TestCase):
     def _module(self):
         import importlib.util
 
-        path = os.path.join(ROOT, "packaging", "build_windows.py")
+        path = os.path.join(ROOT, "tools", "build_windows.py")
         spec = importlib.util.spec_from_file_location("build_windows", path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)

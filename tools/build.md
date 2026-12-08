@@ -5,8 +5,8 @@ Windows and Linux, and follows the OS light/dark theme.
 
 | Platform | Run from source | Build a package |
 |----------|-----------------|-----------------|
-| macOS | `python3 gensql_gui.py` | `bash packaging/build_macos.sh` → `.app` + `.dmg` |
-| Windows | `python gensql_gui.py` | `python packaging\build_windows.py` → `.exe` |
+| macOS | `python3 gensql_gui.py` | `bash tools/build_macos.sh` → `.app` + `.dmg` |
+| Windows | `python gensql_gui.py` | `python tools\build_windows.py` → `.exe` |
 | Linux | `python3 gensql_gui.py` | `python3 -m PyInstaller --windowed gensql_gui.py` |
 
 ## macOS
@@ -27,7 +27,7 @@ Homebrew, add it: `brew install python-tk@3.12`.
 
 ```bash
 cd GenSQL
-bash packaging/build_macos.sh
+bash tools/build_macos.sh
 ```
 
 That script:
@@ -61,7 +61,7 @@ automatically. To make one from a PNG:
 ```bash
 mkdir icon.iconset
 sips -z 512 512 logo.png --out icon.iconset/icon_512x512.png
-iconutil -c icns icon.iconset -o packaging/icon.icns
+iconutil -c icns icon.iconset -o tools/icon.icns
 ```
 
 ## Windows
@@ -79,7 +79,7 @@ Needs Python 3.9+ with tkinter — the python.org installer includes it (tick
 ### Build the .exe
 
 ```bat
-python packaging\build_windows.py
+python tools\build_windows.py
 ```
 
 Produces `dist\GenSQL Defense\GenSQL Defense.exe`, with Python, Tk and the
@@ -97,7 +97,7 @@ exe there; nothing needs installing.
 With [Inno Setup](https://jrsoftware.org/isinfo.php) installed:
 
 ```bat
-iscc packaging\windows-installer.iss
+iscc tools\windows-installer.iss
 ```
 
 ## 3. Notarised build (for distribution)

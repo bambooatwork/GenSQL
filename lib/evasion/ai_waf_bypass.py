@@ -449,7 +449,8 @@ class AIWAFBypass:
     ...     waf_type="cloudflare",
     ...     technique="comment_injection",
     ... )
-    >>> print(req.mutated_payload)
+    >>> bool(req.mutated_payload)
+    True
     """
 
     def __init__(

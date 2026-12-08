@@ -2,7 +2,7 @@
 #
 # Build "GenSQL Defense.app" and a .dmg on macOS.
 #
-#   bash packaging/build_macos.sh
+#   bash tools/build_macos.sh
 #
 # Output: dist/GenSQL-Defense-<version>.dmg
 #
@@ -48,8 +48,8 @@ echo "==> cleaning previous output"
 rm -rf build dist "${APP_NAME}.spec"
 
 ICON_ARGS=()
-if [[ -f "packaging/icon.icns" ]]; then
-  ICON_ARGS=(--icon "packaging/icon.icns")
+if [[ -f "tools/icon.icns" ]]; then
+  ICON_ARGS=(--icon "tools/icon.icns")
 fi
 
 echo "==> building ${APP_NAME}.app (version ${VERSION})"

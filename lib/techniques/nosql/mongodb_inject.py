@@ -114,7 +114,6 @@ class NoSQLInjector:
 
     def extract_data_nosql(self, base_url, param, field=None, max_length=32):
         """Character-by-character data extraction via blind boolean NoSQL injection."""
-        results = []
         chars = string.ascii_letters + string.digits + "_@.-"
         extracted = ""
         for pos in range(1, max_length+1):

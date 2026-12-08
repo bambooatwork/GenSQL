@@ -90,8 +90,8 @@ Save the report as HTML, JSON, SARIF, Markdown or CSV from the File menu.
 ### macOS .app + .dmg, Windows .exe
 
 ```bash
-bash packaging/build_macos.sh          # macOS: dist/GenSQL Defense.app + .dmg
-python packaging\build_windows.py      # Windows: dist\GenSQL Defense\GenSQL Defense.exe
+bash tools/build_macos.sh              # macOS: dist/GenSQL Defense.app + .dmg
+python tools\build_windows.py          # Windows: dist\GenSQL Defense\GenSQL Defense.exe
 ```
 
 Both bundle Python and Tk, so the machine they run on needs nothing installed, and
@@ -101,7 +101,7 @@ Neither build is signed. On macOS the first launch is right-click → **Open** (
 `xattr -dr com.apple.quarantine "/Applications/GenSQL Defense.app"`); on Windows,
 SmartScreen → **More info** → **Run anyway**. Build details, universal binaries,
 icons, notarisation and the optional Inno Setup installer:
-[`packaging/README.md`](packaging/README.md).
+[`tools/build.md`](tools/build.md).
 
 The window covers the defense checks. The engine stays a command-line tool.
 

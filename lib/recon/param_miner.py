@@ -146,7 +146,6 @@ class ParamMiner:
     def mine_query_params(self, url, known_params=None, wordlist=None):
         """Probe URL for hidden/undocumented query parameters."""
         wl = wordlist or EXTENDED_WORDLIST
-        known = set(known_params or [])
         # Get baseline response
         baseline = self._get(url)
         if not baseline:

@@ -493,7 +493,7 @@ def smokeTest():
     count, length = 0, 0
 
     for root, _, files in os.walk(paths.GENSQL_ROOT_PATH):
-        if any(_ in root for _ in ("thirdparty", "extra", "interbase", "tests")):
+        if any(_ in root for _ in ("thirdparty", "extra", "interbase", "tests", "desktop")):
             continue
 
         for filename in files:
@@ -501,11 +501,13 @@ def smokeTest():
                 length += 1
 
     for root, _, files in os.walk(paths.GENSQL_ROOT_PATH):
-        if any(_ in root for _ in ("thirdparty", "extra", "interbase", "tests")):
+        # desktop/ and gensql_gui import tkinter, which a headless runner does not
+        # have; they are checked separately where a toolkit is available
+        if any(_ in root for _ in ("thirdparty", "extra", "interbase", "tests", "desktop")):
             continue
 
         for filename in files:
-            if os.path.splitext(filename)[1].lower() == ".py" and filename not in ("__init__.py", "gui.py"):
+            if os.path.splitext(filename)[1].lower() == ".py" and filename not in ("__init__.py", "gui.py", "gensql_gui.py"):
                 path = os.path.join(root, os.path.splitext(filename)[0])
                 path = path.replace(paths.GENSQL_ROOT_PATH, '.')
                 path = path.replace(os.sep, '.').lstrip('.')

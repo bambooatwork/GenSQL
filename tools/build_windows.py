@@ -42,7 +42,7 @@ def build_command(root, onefile=False):
         "--hidden-import", "defense.autofix",
         "--hidden-import", "defense.taint",
     ]
-    icon = os.path.join(root, "packaging", "icon.ico")
+    icon = os.path.join(root, "tools", "icon.ico")
     if os.path.isfile(icon):
         command += ["--icon", icon]
     if onefile:
@@ -60,7 +60,7 @@ def main(argv=None):
 
     if os.name != "nt":
         print("error: this builds a Windows app and must run on Windows.", file=sys.stderr)
-        print("       On macOS use packaging/build_macos.sh; on Linux run:", file=sys.stderr)
+        print("       On macOS use tools/build_macos.sh; on Linux run:", file=sys.stderr)
         print("       python3 gensql_gui.py", file=sys.stderr)
         return 1
 

@@ -70,7 +70,6 @@ class GraphQLInjector:
 
     def inject_field(self, endpoint, field_name, payload, parent_type=None):
         """Inject payload into a specific GraphQL field."""
-        parent = parent_type or "Query"
         query = '{"query":"{ %s(%s: \"%s\") }"}'  % (field_name, "id", payload.replace('"', '\\"'))
         return self._query(endpoint, query)
 

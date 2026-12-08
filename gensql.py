@@ -12,14 +12,10 @@ Author  : Jeevraj
 """
 from __future__ import print_function
 
-# ── GenSQL-only flags (stripped before core engine sees argv) ─────────────────
-# Options this CLI implements: _build_parser() defines them, and they reach the
-# engine through cmdLineOptions. Stripped from argv so the core parser never sees
-# a name it does not know.
-# Options this CLI implements: _build_parser() defines them, and they reach the
-# engine through cmdLineOptions. Stripped from argv so the core parser never sees
-# a name it does not know. -f and -t are stripped because gensql gives those
-# letters different meanings (flush-session, traffic-file).
+# Options _build_parser() defines. They reach the engine through cmdLineOptions,
+# so they are stripped from argv first: the core parser must never see a name it
+# does not know. -f and -t are stripped too, because gensql gives those letters
+# different meanings than the engine does (flush-session, traffic-file).
 _GENSQL_IMPLEMENTED_FLAGS = {
     "--ai-evade", "--api", "--auto-bypass",
     "--batch", "--bitwise", "--blind", "--bypass-code",
@@ -111,7 +107,7 @@ try:
         from lib.core.gensql_ui import install as _install_ui, C, info, warn, error, fatal, banner_line, success
         _install_ui()
         _UI_READY = True
-    except Exception as _ui_err:
+    except Exception:
         _UI_READY = False
         C = type("C", (), {"RESET": "", "BOLD": "", "CYAN": "", "GREEN": "",
                             "YELLOW": "", "RED": "", "GRAY": "", "WHITE": ""})()

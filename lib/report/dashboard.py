@@ -186,7 +186,7 @@ class Dashboard:
                                               name="GenSQL-Dashboard")
             self._thread.start()
             return True
-        except OSError as ex:
+        except OSError:
             return False
 
     def _serve(self):
