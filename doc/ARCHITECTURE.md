@@ -7,9 +7,10 @@ how a run flows through them, and where to start looking for a given concern.
 > exact signatures, option names, and enumerable lists (tampers, DBMSes, options),
 > the source is authoritative. **When this document disagrees with the code, the code wins.**
 
-gensql runs on both Python 2.7 and 3.x; sources are kept pure-ASCII unless a literal
-non-ASCII byte is unavoidable. Compatibility shims live in `lib/core/compat.py` and
-`thirdparty/six`.
+The scanning engine keeps its original Python 2.7 and 3.x compatibility, and its
+sources stay pure-ASCII unless a literal non-ASCII byte is unavoidable; shims live in
+`lib/core/compat.py` and `thirdparty/six`. Everything added around it (`defense/`,
+`desktop/`, `menu.py`) needs Python 3.8 or newer.
 
 ---
 
