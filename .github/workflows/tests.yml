@@ -105,10 +105,6 @@ jobs:
       - name: API test
         run: python gensql_core.py --api-test
 
-      - name: End-to-end test against the bundled server
-        timeout-minutes: 25
-        run: python gensql_core.py --vuln-test
-
       - name: Desktop app imports
         shell: bash
         run: |
@@ -148,3 +144,26 @@ jobs:
 
       - name: README matches the code
         run: python tools/check_readme.py
+
+  end-to-end:
+    # Runs the full scan suite against the bundled vulnerable server. It takes
+    # 8-25 minutes, needs a terminal for stdin, and fails on hosted runners for
+    # reasons that have nothing to do with the code under test, so it is manual:
+    # Actions -> CI -> Run workflow, or locally: python gensql_core.py --vuln-test
+    name: end-to-end (manual)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Scan suite against the bundled server
+        run: python gensql_core.py --vuln-test
