@@ -58,7 +58,9 @@ def _sources():
         for base, _, files in os.walk(os.path.join(ROOT, root)):
             for name in files:
                 if name.endswith(".py"):
-                    with open(os.path.join(base, name)) as f:
+                    # explicit utf-8: the default codec is cp1252 on Windows, and
+                    # some sources are not ASCII
+                    with open(os.path.join(base, name), encoding="utf-8", errors="replace") as f:
                         retVal.append(f.read())
 
     return "\n".join(retVal)

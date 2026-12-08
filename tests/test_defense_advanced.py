@@ -422,7 +422,7 @@ class CliTests(unittest.TestCase):
         for name in ("audit-report.html", "audit-report.json", "audit-report.sarif", "audit-report.md"):
             path = os.path.join(out, name)
             self.assertTrue(os.path.isfile(path), name)
-        with open(os.path.join(out, "audit-report.sarif")) as handle:
+        with open(os.path.join(out, "audit-report.sarif"), encoding="utf-8") as handle:
             self.assertEqual(json.load(handle)["version"], "2.1.0")
 
     def test_single_format_to_a_file(self):

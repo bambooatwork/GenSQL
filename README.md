@@ -18,7 +18,7 @@ the attack half is a scanner, not an oracle.
 
 ## Install
 
-Python 3.8+. The defense half needs no third-party packages.
+Python 3.8+, tested on 3.10-3.13. The defense half needs no third-party packages.
 
 ```bash
 git clone https://github.com/bambooatwork/GenSQL.git

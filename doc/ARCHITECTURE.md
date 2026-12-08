@@ -10,7 +10,7 @@ how a run flows through them, and where to start looking for a given concern.
 The scanning engine keeps its original Python 2.7 and 3.x compatibility, and its
 sources stay pure-ASCII unless a literal non-ASCII byte is unavoidable; shims live in
 `lib/core/compat.py` and `thirdparty/six`. Everything added around it (`defense/`,
-`desktop/`, `menu.py`) needs Python 3.8 or newer.
+`desktop/`, `menu.py`) needs Python 3.8 or newer; CI runs 3.10, 3.12 and 3.13.
 
 ---
 

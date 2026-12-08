@@ -1628,7 +1628,7 @@ class TestNonSqlTechniqueRegistry(unittest.TestCase):
     heuristic). Anchoring the list to the branches that consume it is what makes the next engine safe."""
 
     def _read(self, *parts):
-        with open(os.path.join(_ROOT, *parts)) as f:
+        with open(os.path.join(_ROOT, *parts), encoding="utf-8", errors="replace") as f:
             return f.read()
 
     def test_every_branch_is_registered(self):
