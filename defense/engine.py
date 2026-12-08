@@ -1,12 +1,4 @@
-"""The generic matcher: runs the rule catalogue over source text.
-
-Two things make it usable on a real codebase rather than a demo:
-
-* a line can be suppressed from the source itself
-  (``# gensql-defense: ignore`` or ``# gensql-defense: ignore RULE-ID``);
-* a rule can be skipped cheaply by a substring ``hint`` before its regex runs,
-  which keeps a 60-rule catalogue fast over thousands of files.
-"""
+"""Runs the rule catalogue over source text, with inline suppressions."""
 
 import re
 from typing import Dict, List, Optional, Sequence, Set, Tuple
@@ -57,11 +49,7 @@ def _compiled():
 
 def parse_suppressions(lines):
     # type: (Sequence[str]) -> Tuple[bool, Dict[int, Optional[Set[str]]]]
-    """Read the ignore directives in a file.
-
-    Returns ``(file_disabled, {line_number: None | set(rule ids)})`` where
-    ``None`` means "every rule".
-    """
+    """Read the ignore directives in a file."""
     mapping = {}  # type: Dict[int, Optional[Set[str]]]
     disabled = False
 

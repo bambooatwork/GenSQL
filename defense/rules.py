@@ -1,12 +1,4 @@
-"""The rule catalogue: what the code audit looks for, and how to explain it.
-
-Every rule carries a plain-language explanation and a concrete fix, because the
-report is meant to be readable by someone who has never heard of CWE-89.  Rules
-are data, so the engine, the report and the rule browser all read one source.
-
-``languages`` empty means "any source language"; ``("text",)`` means plain
-configuration files such as ``.env`` or ``.yaml``.
-"""
+"""The rule catalogue: what the audit looks for and how to explain it."""
 
 from dataclasses import dataclass, field
 from typing import Dict, Tuple
@@ -1294,11 +1286,7 @@ EXTRA_EXPLANATIONS = {
 
 def sqli_rule_views():
     # type: () -> list
-    """The SQL injection rules from :mod:`defense.scanner`, as catalogue entries.
-
-    They live in the scanner because they need statement-aware matching, but the
-    rule browser has to show them: they are the tool's headline check.
-    """
+    """The SQL injection rules, as catalogue entries."""
     from defense import scanner
 
     views = [
@@ -1341,11 +1329,7 @@ def sqli_rule_views():
 
 def secret_rule_views():
     # type: () -> list
-    """The secret scanner's patterns as catalogue entries, with their real severities.
-
-    Imported lazily: ``defense.secrets`` has no dependency on this module, but a
-    local import keeps the two from ever forming a cycle.
-    """
+    """The secret patterns, with the severity the audit reports."""
     from defense import secrets as secret_scanner
 
     views = []

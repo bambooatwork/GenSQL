@@ -1,4 +1,4 @@
-"""``python -m desktop`` opens the window."""
+"""`python -m desktop` opens the window."""
 
 from desktop.app import main
 

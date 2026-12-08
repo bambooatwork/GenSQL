@@ -1,10 +1,4 @@
-"""GenSQL Defense - desktop app.
-
-A thin window over :mod:`desktop.controller`, which does the actual work.
-Standard library only (tkinter), so the packaged app has no dependencies.
-
-    python3 gensql_gui.py
-"""
+"""The window."""
 
 import os
 import queue

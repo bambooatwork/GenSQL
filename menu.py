@@ -1,18 +1,5 @@
 #!/usr/bin/env python
-"""GenSQL - the menu.
-
-    python gensql.py            the menu
-    python gensql.py -u URL     straight to the engine, exactly as before
-    python gensql.py --menu     the menu, explicitly
-
-Built by Jeevraj.
-
-Three ways to work, all from this one entry point:
-
-* pick from the menu, with prompts and defaults;
-* type the command yourself in manual mode;
-* open the desktop window.
-"""
+"""The menu: defense checks, engine, manual mode, desktop app."""
 
 import os
 import shlex

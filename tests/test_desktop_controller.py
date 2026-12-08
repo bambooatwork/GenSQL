@@ -1,10 +1,4 @@
-"""Tests for the desktop controller (the headless half of the GUI).
-
-The tkinter window itself needs a display and is not exercised here; everything
-it calls is.
-
-Run with:  python -m unittest tests.test_desktop_controller -v
-"""
+"""Tests for the desktop controller and the Windows build script."""
 
 import io
 import os

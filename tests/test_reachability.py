@@ -1,7 +1,4 @@
-"""Tests for the two things that make the audit usable: reachability and autofix.
-
-    python -m unittest tests.test_reachability -v
-"""
+"""Tests for the reachability analysis and the verified autofix."""
 
 import os
 import shutil

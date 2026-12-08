@@ -1,9 +1,4 @@
-"""Shared data types used across the GenSQL defense modules.
-
-Everything the defense side reports is a :class:`Finding`, grouped into a
-:class:`Report`.  Keeping one shape means the text, JSON and HTML writers
-never disagree about what a result looks like.
-"""
+"""Findings and reports: the shapes the rest of the package passes around."""
 
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional

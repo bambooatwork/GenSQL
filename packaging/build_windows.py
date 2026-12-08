@@ -1,14 +1,5 @@
 #!/usr/bin/env python
-"""Build the GenSQL Defense app for Windows.
-
-    python packaging\\build_windows.py
-
-Produces dist\\GenSQL Defense\\GenSQL Defense.exe - a windowed application with
-Python, Tk and the defense package inside it, so the PC it runs on needs
-nothing installed.
-
-Optional: pass --onefile for a single .exe (slower to start, simpler to copy).
-"""
+"""Builds the Windows exe with PyInstaller."""
 
 import argparse
 import os

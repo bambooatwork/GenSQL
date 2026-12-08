@@ -1,10 +1,4 @@
-"""The SQL injection audit plus the wider rule catalogue, over a source tree.
-
-``scan_text`` keeps the SQL-only behaviour it always had (the rule ids
-``SQLI-STRING-BUILD`` and ``SQLI-RAW-*``); ``audit_path`` runs that together
-with the general rule engine and the secret scanner, so one pass reports
-everything.
-"""
+"""The SQL injection pass, plus the wider rule engine and the secret scan."""
 
 import concurrent.futures
 import os
@@ -341,13 +335,7 @@ def audit_path(
     taint=True,
 ):
     # type: (str, Sequence[str], Optional[Sequence[str]], Optional[str], object, object, bool, Optional[Sequence[str]], int, bool) -> tuple
-    """Audit ``root`` (file or directory) and return ``(findings, stats)``.
-
-    ``rules_only`` skips the SQL pass, for callers that only want the general
-    catalogue.  ``files`` limits the scan to an explicit list (used by
-    ``--changed``), and ``jobs`` scans several files at once.  ``taint`` adds a
-    reachability verdict to the injection findings (see :mod:`defense.taint`).
-    """
+    """Audit a file or directory and return ``(findings, stats)``."""
     if not os.path.exists(root):
         raise IOError("path does not exist: %s" % root)
 

@@ -1,7 +1,4 @@
-"""Tests for the wider rule engine, secrets, dependencies, reports and config.
-
-Run with:  python -m unittest tests.test_defense_advanced -v
-"""
+"""Tests for the rule engine, secrets, dependencies, config and reports."""
 
 import io
 import json

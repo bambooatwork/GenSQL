@@ -1,18 +1,4 @@
-"""Command line interface for the GenSQL defense checks.
-
-    python -m defense audit   <path>     source code: SQL injection, secrets, patterns
-    python -m defense secrets <path>     credentials only
-    python -m defense deps    <path>     dependency versions and known CVEs
-    python -m defense web     <url>      passive check of a live site
-    python -m defense harden  <dir>      checklist, WAF and server rules
-    python -m defense all     --path P --url U
-    python -m defense rules   [--explain ID]
-    python -m defense init    [dir]      config, baseline and CI workflow
-    python -m defense version
-
-Exit codes: 0 nothing at or above the fail-on level, 1 findings to fix,
-2 the check could not run.  That is what makes it usable in CI.
-"""
+"""Command line entry point."""
 
 import argparse
 import datetime

@@ -1,9 +1,4 @@
-"""Turn a pile of findings into a grade and a short list of what to fix first.
-
-A grade is a communication tool, not a measurement: it exists so a business
-owner can see "this is bad" and a developer can see the trend after a fix.  The
-action list is the part that actually changes anything.
-"""
+"""Grade and a short action list from a set of findings."""
 
 from typing import Dict, List, Optional
 

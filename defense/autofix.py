@@ -1,19 +1,4 @@
-"""Verified autofix: rewrite the code, then prove the finding is gone.
-
-Every fix here is applied to a copy, re-parsed, and re-scanned. A file is only
-written when the finding disappears and the file still parses - so ``fix``
-never leaves a broken tree behind, and never claims a fix it cannot show.
-
-Fixers come in two risk levels:
-
-* ``safe``   - the change cannot alter behaviour except by removing the unsafe
-               path (``yaml.load`` -> ``yaml.safe_load``, ``verify=False`` ->
-               ``True``, ``md5`` -> ``sha256``).
-* ``review`` - the fix is right in spirit but changes behaviour, so it is only
-               applied with ``--include-review`` and should be read by a human
-               (``DEBUG = True`` -> environment lookup, wildcard CORS -> a
-               placeholder origin, ``innerHTML`` -> ``textContent``).
-"""
+"""Applies a fix, then re-parses and re-scans to prove it worked."""
 
 import ast
 import difflib

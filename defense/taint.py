@@ -1,21 +1,4 @@
-"""Reachability analysis: does user input actually reach this line?
-
-This is what separates a useful scanner from a noisy one. A regex can see that
-``cursor.execute`` is given a built string; only dataflow can say whether
-anything from outside the program gets into it - and which function it came
-through.
-
-    index = analyse(root)
-    hit = index.reachable("app/dao.py", 42)
-    # {'source': 'request.args', 'source_line': 12, 'sink': 'SQL query',
-    #  'chain': 'request.args (line 12) -> get_user() -> execute (line 42)'}
-
-Scope, stated plainly: Python only, one project at a time, deliberately simple.
-It follows assignments, f-strings, ``%``, ``+``, ``.format()``, ``.join()`` and
-parameters passed between functions in the same tree, against a fixed list of
-sources and sinks. It is a triage aid, not a proof: a ``False`` verdict means
-"no path found here", never "this is safe".
-"""
+"""Follows user input to the lines that use it. Python only, one project at a time."""
 
 import ast
 import os

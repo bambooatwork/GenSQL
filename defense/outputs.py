@@ -1,9 +1,4 @@
-"""Report writers: SARIF, JUnit XML, Markdown, CSV and plain text.
-
-SARIF is what GitHub code scanning and most enterprise pipelines read; JUnit is
-what a build server shows as test results; Markdown is what goes in a pull
-request or a ticket.  All of them come from the same :class:`Report`.
-"""
+"""Report writers: SARIF, JUnit, Markdown, CSV."""
 
 import csv
 import io

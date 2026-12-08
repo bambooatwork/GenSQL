@@ -1,13 +1,4 @@
-"""Dependency audit: what the project depends on, and what is known-bad in it.
-
-Three checks, in order of certainty:
-
-1. a curated list of widely exploited library versions (Log4Shell and friends);
-2. unpinned or wildcard version ranges, which make every install a lottery;
-3. with ``--online``, the newest release on PyPI/npm, so a stale dependency
-   shows up.  The OSV vulnerability API is tried first when reachable; when it
-   is not, the curated list is all you get and the report says so.
-"""
+"""Dependency audit: manifests, known-vulnerable versions, unpinned ranges."""
 
 import json
 import os

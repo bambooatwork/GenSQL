@@ -1,8 +1,4 @@
-"""Hardening guidance: a review checklist plus ready-to-paste server and WAF rules.
-
-The bundle this writes is meant to be read and adapted, not applied blindly:
-paths, DB names and allowed origins differ per project.
-"""
+"""Checklist plus server, WAF and database rules to hand to ops."""
 
 import os
 from typing import Dict, List

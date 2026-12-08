@@ -1,4 +1,4 @@
-"""Entry point for ``python -m defense``."""
+"""Entry point for `python -m defense`."""
 
 import sys
 

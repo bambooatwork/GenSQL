@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""GenSQL Defense - desktop app launcher.
-
-    python3 gensql_gui.py
-
-On macOS you can also double-click ``GenSQL Defense.app`` after running
-``packaging/build_macos.sh``.
-"""
+"""Launches the desktop app."""
 
 import os
 import sys

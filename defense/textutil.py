@@ -1,8 +1,4 @@
-"""Shared helpers: which files to read, how a statement continues, how to snip.
-
-Kept in one place so the SQL audit, the rule engine and the secret scanner all
-agree on what a comment is, what a file is, and how much evidence to show.
-"""
+"""Shared helpers: which files to read, comments, statement windows."""
 
 import os
 from typing import List, Optional, Sequence

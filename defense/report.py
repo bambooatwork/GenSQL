@@ -1,4 +1,4 @@
-"""Render a :class:`Report` as console text, JSON or a standalone HTML page."""
+"""Renders a report as console text or an HTML page."""
 
 import datetime
 import html

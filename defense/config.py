@@ -1,10 +1,4 @@
-"""Project configuration, ignore rules and baselines.
-
-A JSON file (``.gensql-defense.json``) keeps this dependency-free.  A baseline
-records the findings you have already accepted, so a CI run only fails on new
-ones - which is what makes the tool usable on a codebase that already has
-issues.
-"""
+"""Config file, ignore patterns and baselines."""
 
 import fnmatch
 import hashlib

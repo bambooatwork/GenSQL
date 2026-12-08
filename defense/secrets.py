@@ -1,10 +1,4 @@
-"""Find credentials committed to a project.
-
-Two layers: exact patterns for keys that have a recognisable shape (AWS, GitHub,
-Stripe, private keys), and a guarded heuristic for ``name = "value"`` pairs that
-look like secrets.  Placeholders and template variables are ignored, because a
-report full of ``password = "your_password_here"`` is worse than no report.
-"""
+"""Finds credentials committed to a project."""
 
 import math
 import re

@@ -1,8 +1,4 @@
-"""Tests for the GenSQL defense package.
-
-Run with:  python -m unittest tests.test_defense -v
-       or: python tests/test_defense.py
-"""
+"""Tests for the scanner, web check, hardening pack and report writers."""
 
 import io
 import json

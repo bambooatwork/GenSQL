@@ -1,13 +1,4 @@
-"""Headless scan controller behind the desktop app.
-
-Everything the GUI needs, with no tkinter in sight, so it can be tested on a
-machine without a display:
-
-    result = run(ScanRequest(mode="quick", path="."), emit=print)
-    print(result.summary["grade"], len(result.report.findings))
-
-The GUI (``desktop/app.py``) only draws widgets and calls into here.
-"""
+"""Scan runner behind the window. No tkinter, so it is testable headless."""
 
 import os
 import threading

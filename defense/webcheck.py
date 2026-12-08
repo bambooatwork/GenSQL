@@ -1,11 +1,4 @@
-"""Passive checks against a live website.
-
-Only ordinary requests are made: one GET for the page as a browser would ask for
-it, one OPTIONS to see which methods the server advertises, one GET of
-``/.well-known/security.txt``, and a TLS handshake on port 443.  No injection
-payload is sent, so nothing here can change data or trigger an exploit; it reads
-what the site already tells anyone who visits.
-"""
+"""Passive checks against a live site: headers, TLS, cookies, error output."""
 
 import datetime
 import os
@@ -180,11 +173,7 @@ def _decode_der_cert(der_bytes):
 
 def _tls_probe(host, port, timeout):
     # type: (str, int, float) -> Dict[str, object]
-    """One TLS handshake: certificate dates, issuer, protocol and cipher.
-
-    The probe always verifies, whatever ``--insecure`` says about the page
-    request, so an invalid certificate is reported even on a dev site.
-    """
+    """One TLS handshake: protocol, cipher and certificate dates."""
     info = {}  # type: Dict[str, object]
     context = ssl.create_default_context()
 
@@ -238,11 +227,7 @@ def _tls_probe(host, port, timeout):
 
 def _decode_server_cert(host, port, timeout):
     # type: (str, int, float) -> Dict[str, object]
-    """Certificate details for a server whose chain does not verify.
-
-    Best effort: if the stdlib decoder is unavailable or the fetch fails, an
-    empty dict is returned and the report simply carries fewer details.
-    """
+    """Certificate details when the chain does not verify."""
     fallback = ssl.create_default_context()
     fallback.check_hostname = False
     fallback.verify_mode = ssl.CERT_NONE
