@@ -4,6 +4,10 @@ on:
   push:
     branches: [ main ]
   pull_request:
+  schedule:
+    # macOS runners are scarce on this account: jobs queue for 15 minutes and get
+    # cancelled, so macOS runs nightly instead of on every push.
+    - cron: "0 3 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -33,8 +37,6 @@ jobs:
             python-version: "3.10"
           - os: ubuntu-latest
             python-version: "3.13"
-          - os: macos-latest
-            python-version: "3.12"
           - os: windows-latest
             python-version: "3.12"
 
@@ -116,6 +118,31 @@ jobs:
           else
             echo "tkinter is not installed on this runner; skipping the GUI import"
           fi
+
+  tests-macos:
+    name: tests (macos, 3.12)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Unit tests
+        run: python -B -m unittest discover -s tests -p "test_*.py"
+
+      - name: Defense tests
+        run: python -m unittest tests.test_defense tests.test_defense_advanced tests.test_desktop_controller tests.test_reachability
+
+      - name: Desktop app imports
+        run: python -c "import tkinter, desktop.app, gensql_gui; print('gui imports ok')"
 
   defense:
     name: defense toolkit
