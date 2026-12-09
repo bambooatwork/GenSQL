@@ -7,8 +7,11 @@ on:
   workflow_dispatch:
 
 concurrency:
+  # Cancel a superseded pull-request run, never a push to main: a queued macOS
+  # job can wait minutes for a runner, and cancelling it mid-queue wastes the
+  # whole run.
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
