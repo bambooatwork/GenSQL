@@ -10,6 +10,7 @@ REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
+from defense import banner  # noqa: E402
 from defense import cli as defense_cli  # noqa: E402
 from defense import rules as rule_catalogue  # noqa: E402
 
@@ -37,15 +38,6 @@ Defense commands, if you prefer typing them:
   python -m defense rules   --explain RULE-ID     explain one rule
   python -m defense init    .                     config, baseline, CI workflow
   python -m defense version
-"""
-
-BANNER = r"""
-   ____             ____  _   _
-  / ___| ___ _ __  / ___|| | | |
- | |  _ / _ \ '_ \ \___ \| | | |
- | |_| |  __/ | | | ___) | |_| |
-  \____|\___|_| |_||____/ \__, |
-                          |___/
 """
 
 LEARN = """What the checks look for, in plain words
@@ -313,7 +305,7 @@ def main(argv=None):
         print(LEARN)
         return 0
 
-    print(BANNER)
+    banner.play()
     print("   GenSQL %s - built by %s" % (VERSION, AUTHOR))
     print("")
 

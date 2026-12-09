@@ -1105,6 +1105,84 @@ RULES = (
         owasp=OWASP_COMPONENTS,
         hints=("trusted-host", "index-url", "index_url"),
     ),
+    # ── Infrastructure ───────────────────────────────────────────────────────
+    _r(
+        id="IAC-PRIVILEGED-CONTAINER",
+        title="Container runs privileged",
+        severity=Severity.CRITICAL,
+        category="Infrastructure",
+        detail="privileged: true gives the container every capability and access to "
+               "the host's devices. A process that breaks out of the app is then root "
+               "on the node.",
+        fix="Drop it. Add only the capabilities the workload needs: "
+            "securityContext: {capabilities: {add: [\"NET_BIND_SERVICE\"]}}",
+        pattern=r"(?i)^\s*privileged\s*:\s*true",
+        languages=CONF,
+        cwe="CWE-250",
+        owasp=OWASP_CONFIG,
+        hint="privileged",
+    ),
+    _r(
+        id="IAC-HOSTPATH-MOUNT",
+        title="Host filesystem mounted into a container",
+        severity=Severity.HIGH,
+        category="Infrastructure",
+        detail="hostPath mounts a directory from the node. Writing there, or mounting "
+               "/var/run/docker.sock or /, turns a container escape into host control.",
+        fix="Use a PersistentVolume, or mount a single read-only file. Never mount "
+            "docker.sock or /.",
+        pattern=r"(?i)^\s*(?:-\s*)?hostPath\s*:",
+        languages=CONF,
+        cwe="CWE-250",
+        owasp=OWASP_CONFIG,
+        hint="hostpath",
+    ),
+    _r(
+        id="IAC-CONTAINER-RUNS-AS-ROOT",
+        title="Container runs as root",
+        severity=Severity.MEDIUM,
+        category="Infrastructure",
+        detail="Without runAsNonRoot the container starts as uid 0, so any file write "
+               "or capability bug lands with full rights inside the image.",
+        fix="Set securityContext: {runAsNonRoot: true, runAsUser: 10001} and a "
+            "matching USER in the Dockerfile.",
+        pattern=r"(?i)^\s*(?:runAsUser\s*:\s*0|runAsNonRoot\s*:\s*false|user\s*:\s*[\"']?root[\"']?\s*$)",
+        languages=CONF,
+        cwe="CWE-250",
+        owasp=OWASP_CONFIG,
+        hints=("runasuser", "runasnonroot", "user:"),
+    ),
+    _r(
+        id="IAC-OPEN-INGRESS",
+        title="Firewall rule open to the whole internet",
+        severity=Severity.HIGH,
+        category="Infrastructure",
+        detail="A CIDR of 0.0.0.0/0 (or ::/0) on an ingress rule publishes the port to "
+               "every address. Databases and admin ports found this way are scanned "
+               "within hours.",
+        fix="Restrict the CIDR to the networks that need it, and put a load balancer "
+            "in front of anything public.",
+        pattern=r"(?i)(?:cidr_blocks|ipv6_cidr_blocks|source_ranges|cidr)\s*=?\s*\[?[^\]\n]*0\.0\.0\.0/0|::/0",
+        languages=CONF,
+        cwe="CWE-284",
+        owasp=OWASP_CONFIG,
+        hint="0.0.0.0/0",
+    ),
+    _r(
+        id="IAC-PUBLIC-STORAGE",
+        title="Storage bucket made public",
+        severity=Severity.CRITICAL,
+        category="Infrastructure",
+        detail="A public ACL or public bucket policy exposes every object to anyone "
+               "with the URL, and search engines index them.",
+        fix="Keep the bucket private and serve files through signed URLs or a CDN "
+            "with its own access control.",
+        pattern=r"(?i)acl\s*=\s*[\"']public-(?:read|read-write)[\"']|publicly_accessible\s*=\s*true|block_public_acls\s*=\s*false",
+        languages=CONF,
+        cwe="CWE-284",
+        owasp=OWASP_CONFIG,
+        hints=("public-read", "publicly_accessible", "block_public_acls"),
+    ),
 )
 
 RULES_BY_ID = dict((rule.id, rule) for rule in RULES)  # type: Dict[str, Rule]

@@ -9,7 +9,7 @@ from typing import List, Optional
 
 from defense import config as config_module
 from defense import deps as deps_module
-from defense import autofix, hardening, outputs, rules as rules_module, scoring
+from defense import autofix, hardening, outputs, rules as rules_module, sbom, scoring
 from defense.models import Finding, Report, Severity
 from defense.report import render_text
 from defense.scanner import DEFAULT_EXCLUDES, LANGUAGE_BY_EXT, audit_path
@@ -677,6 +677,39 @@ def run_fix(path, args=None):
     return 1
 
 
+def run_sbom(path, args=None):
+    # type: (str, Optional[argparse.Namespace]) -> int
+    """Write a CycloneDX SBOM for the project's dependencies."""
+    args = args or _defaults()
+    config = _load_config(args, path if os.path.isdir(path) else (os.path.dirname(path) or "."))
+    try:
+        document = sbom.build(path, excludes=_excludes(args, config))
+    except IOError as error:
+        print("error: %s" % error, file=sys.stderr)
+        return 2
+
+    components = document["components"]
+    output = getattr(args, "output", None) or "sbom.cdx.json"
+    try:
+        sbom.write(path, output, excludes=_excludes(args, config))
+    except OSError as error:
+        print("error: could not write %s (%s)" % (output, error), file=sys.stderr)
+        return 2
+
+    if not getattr(args, "quiet", False):
+        print("")
+        print("SBOM written to %s" % output)
+        print("  %d component(s) across %d ecosystem(s)"
+              % (len(components), len(set(c["properties"][0]["value"] for c in components))))
+        by_kind = {}
+        for component in components:
+            kind = component["properties"][0]["value"]
+            by_kind[kind] = by_kind.get(kind, 0) + 1
+        for kind in sorted(by_kind):
+            print("  %-12s %d" % (kind, by_kind[kind]))
+    return 0
+
+
 def run_all(args):
     # type: (argparse.Namespace) -> int
     """Audit code, check dependencies and a site, and write the pack."""
@@ -941,6 +974,13 @@ def build_parser():
     scan_options(everything)
     common(everything, include_out=False)
 
+    sbom_cmd = sub.add_parser("sbom", help="write a CycloneDX SBOM of the dependencies")
+    sbom_cmd.add_argument("path", help="project folder")
+    sbom_cmd.add_argument("-o", "--output", metavar="PATH", default="sbom.cdx.json")
+    sbom_cmd.add_argument("--exclude", metavar="NAMES")
+    sbom_cmd.add_argument("--config", metavar="PATH")
+    sbom_cmd.add_argument("--quiet", action="store_true")
+
     fix = sub.add_parser("fix", help="apply verified fixes for the rules that have one")
     fix.add_argument("path", help="file or directory to fix")
     fix.add_argument("--apply", action="store_true", help="write the changes (default: show a diff)")
@@ -992,6 +1032,8 @@ def main(argv=None):
         return run_quick(args.path, args)
     if args.command == "fix":
         return run_fix(args.path, args)
+    if args.command == "sbom":
+        return run_sbom(args.path, args)
     if args.command == "deps":
         return run_deps(args.path, args)
     if args.command == "web":

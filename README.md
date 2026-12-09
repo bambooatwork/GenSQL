@@ -33,9 +33,12 @@ pip install -e .                     # optional: gives you a `gensql-defense` co
 ## Menu
 
 ```bash
-python gensql.py          # the menu
+python gensql.py          # the menu, with the animated logo
 python gensql.py -u URL   # or go straight to the engine, exactly as before
 ```
+
+The logo animates on a terminal and prints as plain text when the output is piped
+or `NO_COLOR` is set, so scripts and CI logs stay clean. `GENSQL_NO_ANIM=1` skips it.
 
 The menu has three ways to work:
 
@@ -122,13 +125,14 @@ python -m defense web     https://example.com   # your own live site
 python -m defense harden  ./hardening-pack      # checklist, WAF, server and DB rules
 python -m defense all     --path . --url https://example.com --out ./report
 python -m defense fix     . --apply            # rewrite the findings that have a safe fix
+python -m defense sbom    .                    # CycloneDX SBOM of the dependencies
 python -m defense rules   --explain SQLI-STRING-BUILD
 python -m defense init    .                     # config, baseline, CI workflow
 ```
 
 ### What it checks
 
-**99 rules in 8 categories**, each with a plain-language explanation, CWE and OWASP
+**104 rules in 9 categories**, each with a plain-language explanation, CWE and OWASP
 reference, and the exact fix.
 
 | Category | Rules | Examples |
@@ -141,6 +145,7 @@ reference, and the exact fix.
 | Supply chain | 9 | GitHub Actions pinned to a tag instead of a commit, `curl … \| bash`, credentials in workflow files, `permissions: write-all`, `pip --trusted-host` and http indexes, `FROM :latest`, `ADD http://`, TLS 1.0/1.1 still enabled, `SameSite=None` without `Secure` |
 | Exposure | 3 | secrets written to logs, environment dumps, credentials in comments |
 | AI | 4 | user input pasted into a model prompt, model output passed to `eval`/`exec`/a shell, `trust_remote_code=True`, `torch.load` without `weights_only` |
+| Infrastructure | 5 | privileged containers, `hostPath` mounts, containers running as root, ingress open to `0.0.0.0/0`, public buckets |
 
 Plus, for a live site: TLS version, cipher and certificate expiry, HSTS (including
 preload readiness), CSP quality, COOP/CORP, cookie flags and `__Host-` prefixes, SRI on
@@ -297,7 +302,7 @@ dropped.
 python -m unittest tests.test_defense tests.test_defense_advanced tests.test_report
 ```
 
-158 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
+171 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
 handling against a self-signed server, config and baselines, presets, the CLI, and the
 JSON report contract used by the REST API.
 

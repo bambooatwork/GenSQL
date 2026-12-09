@@ -62,7 +62,7 @@ JEEVSQL_BANNER = """\033[01;36m
 \033[01;33m                    built by Jeevraj  \033[0m\n\033[01;33m                security toolkit, v2.0\033[0m
 \033[0;37m  Next-Generation SQL Injection & Web Security Assessment Framework\033[0m
 \033[01;32m  Version: 2.0.0\033[0m
-\033[01;35m  Features: AI-WAF-Bypass | Async Engine | GraphQL | NoSQL | JWT | gRPC | Cloud\033[0m
+\033[01;35m  Defense: 99 rules, reachability analysis, verified autofix, SBOM, IaC\033[0m
 \033[0;37m  ─────────────────────────────────────────────────────────────────────────────\033[0m
 """
 

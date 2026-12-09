@@ -1077,3 +1077,114 @@ class ModernRuleTests(unittest.TestCase):
             self.assertEqual(stats["files_scanned"], 1)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class InfrastructureTests(unittest.TestCase):
+    """Kubernetes, Terraform and compose manifests."""
+
+    def _scan(self, text):
+        from defense import engine
+
+        return set(f.rule for f in engine.scan_text(text, "text", "manifest"))
+
+    def test_privileged_container(self):
+        self.assertIn("IAC-PRIVILEGED-CONTAINER", self._scan("          privileged: true\n"))
+
+    def test_hostpath_mount(self):
+        self.assertIn("IAC-HOSTPATH-MOUNT", self._scan("          hostPath:\n            path: /\n"))
+
+    def test_container_running_as_root(self):
+        self.assertIn("IAC-CONTAINER-RUNS-AS-ROOT", self._scan("            runAsUser: 0\n"))
+
+    def test_open_ingress(self):
+        self.assertIn("IAC-OPEN-INGRESS", self._scan('    cidr_blocks = ["0.0.0.0/0"]\n'))
+
+    def test_public_bucket(self):
+        self.assertIn("IAC-PUBLIC-STORAGE", self._scan('  acl    = "public-read"\n'))
+
+    def test_hardened_manifest_is_quiet(self):
+        text = (
+            "          securityContext:\n"
+            "            privileged: false\n"
+            "            runAsNonRoot: true\n"
+            "            runAsUser: 10001\n"
+        )
+        self.assertEqual(set(), self._scan(text))
+
+
+class SbomTests(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+
+        self.tmp = tempfile.mkdtemp(prefix="gensql-sbom-")
+
+    def tearDown(self):
+        import shutil
+
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _write(self, name, text):
+        with open(os.path.join(self.tmp, name), "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def test_components_and_purls(self):
+        from defense import sbom
+
+        self._write("requirements.txt", "requests==2.31.0\nflask>=2.0\n")
+        self._write("package.json", '{"dependencies": {"lodash": "4.17.21"}}')
+        document = sbom.build(self.tmp)
+        self.assertEqual(document["bomFormat"], "CycloneDX")
+        self.assertEqual(document["specVersion"], "1.5")
+        purls = [c["purl"] for c in document["components"]]
+        self.assertIn("pkg:pypi/requests@2.31.0", purls)
+        self.assertIn("pkg:npm/lodash@4.17.21", purls)
+        self.assertIn("pkg:pypi/flask", purls)  # a range has no concrete version
+
+    def test_write_creates_a_json_file(self):
+        from defense import sbom
+
+        self._write("requirements.txt", "django==4.2.7\n")
+        path = sbom.write(self.tmp, os.path.join(self.tmp, "out", "sbom.json"))
+        self.assertTrue(os.path.isfile(path))
+        with open(path, encoding="utf-8") as handle:
+            document = json.load(handle)
+        self.assertEqual(len(document["components"]), 1)
+        self.assertEqual(document["components"][0]["name"], "django")
+
+    def test_cli_command(self):
+        self._write("requirements.txt", "requests==2.31.0\n")
+        target = os.path.join(self.tmp, "cli.json")
+        code = cli.run_sbom(self.tmp, cli._defaults(output=target, quiet=True))
+        self.assertEqual(code, 0)
+        self.assertTrue(os.path.isfile(target))
+
+    def test_missing_path_is_reported(self):
+        self.assertEqual(cli.run_sbom(os.path.join(self.tmp, "nope"), cli._defaults(quiet=True)), 2)
+
+
+class BannerTests(unittest.TestCase):
+    def test_plain_has_no_escape_codes(self):
+        from defense import banner
+
+        text = banner.plain()
+        self.assertIn("Jeevraj", text)
+        self.assertNotIn("\033", text)
+
+    def test_piped_output_is_static(self):
+        import io
+
+        from defense import banner
+
+        stream = io.StringIO()
+        banner.play(stream)
+        self.assertNotIn("\033[?25l", stream.getvalue())
+
+    def test_animation_restores_the_cursor(self):
+        import io
+
+        from defense import banner
+
+        stream = io.StringIO()
+        banner.animate(stream, frames=2, delay=0)
+        self.assertIn(banner.HIDE_CURSOR, stream.getvalue())
+        self.assertTrue(stream.getvalue().endswith(banner.SHOW_CURSOR))
