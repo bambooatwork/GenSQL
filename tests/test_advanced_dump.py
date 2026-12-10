@@ -55,7 +55,24 @@ class FakeTarget:
         return 200, "<tr><td>%s%s%s</td></tr>" % (START_MARKER, joined, END_MARKER)
 
 
+class QuotedTarget(FakeTarget):
+    """Only a quoted boundary is valid here; anything else is a SQL error."""
+
+    def __call__(self, payload):
+        if "UNION SELECT" in payload and "NULL" in payload and not payload.startswith(("1' ", "' ")):
+            self.payloads.append(payload)
+            return 500, ""
+        return FakeTarget.__call__(self, payload)
+
+
 class ExtractionTest(unittest.TestCase):
+    def test_quoted_boundary_is_found_when_the_first_candidate_fails(self):
+        target = QuotedTarget([[1, "luther", "blisset"]])
+        engine = AdvancedDumpEngine(dbms="sqlite", requester=target)
+        self.assertEqual(engine.discover_columns(), 3)
+        self.assertTrue(engine.prefix.endswith("' "))
+        rows = engine.union_dump("users", ["id", "name", "surname"])
+        self.assertEqual(rows, [{"id": "1", "name": "luther", "surname": "blisset"}])
     def test_union_dump_returns_every_row_in_order(self):
         target = FakeTarget([[1, "luther", "blisset"], [2, "fluffy", "bunny"]])
         engine = AdvancedDumpEngine(dbms="sqlite", requester=target, prefix="", suffix="")

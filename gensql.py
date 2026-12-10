@@ -972,14 +972,12 @@ def _run_adv_dump(o):
     dbms = _dump_dbms_name(detected or getattr(conf, "dbms", None))
     checkpoint = "gensql_dump.checkpoint" if getattr(o, "resume", False) else None
 
-    # The boundary the scan found (quotes, parenthesis, comment) is what makes a
-    # UNION payload valid; the dump engine's own templates only fit a quoted string.
+    # The dump engine probes the working boundary itself: the scan's prefix can
+    # hold engine placeholders, so it is only a hint. The parameter name it does know.
     prefix, suffix, param = "'", "-- -", "id"
     try:
         from lib.core.data import kb as _kb
         point = list(_kb.get("injections") or [])[0]
-        prefix = getattr(point, "prefix", None) or ""
-        suffix = getattr(point, "suffix", None) or ""
         param = getattr(point, "parameter", None) or param
     except Exception:
         pass
@@ -1042,8 +1040,7 @@ def _run_adv_dump(o):
         return req, param
 
     req_fn, _first_param = _make_req(url, param)
-    info("Dump param: %r | DBMS: %s | Technique: %s | Boundary: %r"
-         % (param, dbms, technique, prefix + suffix))
+    info("Dump param: %r | DBMS: %s | Technique: %s" % (param, dbms, technique))
     dump.set_requester(req_fn)
 
     # Wrap with bypass if requested
