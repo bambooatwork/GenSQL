@@ -694,15 +694,36 @@ def _map_to_core_flags(o):
     }
     if getattr(o, "tamper", None):
         if o.tamper == "auto":
-            pass  # handled by SmartTamper
+            # boolbitwise leads: it drops the AND/OR keyword and introduces no
+            # comment sequence at all, so it survives rulesets that flag any
+            # bare /*, -- or # on sight (verified: space2comment/cloudflarebypass/
+            # ai_mutate do not survive that check). It's a DBMS-gated no-op
+            # outside MySQL/SQLite, so it's always safe to list first.
+            # between/equaltolike/greatest are comment-free fallbacks for the
+            # comparison operators themselves.
+            # Order matters: tamper scripts chain linearly (each runs on the
+            # previous one's output, not as a fallback alternative), and
+            # 'between' itself introduces a fresh literal "AND" (BETWEEN x AND
+            # y) as part of its own rewrite. boolbitwise must run LAST so it
+            # mops that back up; charunicodeencode would hide the literal
+            # "AND"/"OR" text from boolbitwise's matcher if run first, so it
+            # comes after boolbitwise instead.
+            extras += ["--tamper", "between,equaltolike,greatest,boolbitwise,charunicodeencode"]
         else:
             scripts = []
             for t in o.tamper.split(","):
                 scripts.append(tamper_aliases.get(t.strip().lower(), t.strip()))
             extras += ["--tamper", ",".join(scripts)]
     elif getattr(o, "evade", False):
-        # Default evasion chain
-        extras += ["--tamper", "space2comment,randomcase,charencode,between"]
+        # Default evasion chain. Deliberately comment-free end to end: mixing
+        # in space2comment/randomcase/charencode here would reintroduce the
+        # exact "/*|--|#" signature this chain exists to avoid, since tamper
+        # scripts chain linearly rather than acting as fallback alternatives -
+        # there's no way to say "only use these if the clean chain is
+        # blocked" within a single --tamper list. For a weaker, non-managed
+        # WAF where legacy obfuscation is still enough, pass those scripts
+        # explicitly with --tamper instead of --evade.
+        extras += ["--tamper", "between,equaltolike,boolbitwise"]
 
     # Form data → -d
     if getattr(o, "form_data", None):
@@ -723,6 +744,22 @@ def _map_to_core_flags(o):
     # Random-agent when evading
     if getattr(o, "evade", False) or getattr(o, "ai_evade", False):
         extras += ["--random-agent"]
+
+    # Non-SQL injection engines: --ssti/--graphql/--nosql/--jwt are real core-engine
+    # flags (lib/parse/cmdline.py's "nonsql" group) that controller.py dispatches to
+    # lib/techniques/*/inject.py. They are also listed in _GENSQL_IMPLEMENTED_FLAGS so
+    # _strip_gensql_args() removes them from argv before the core parser ever runs -
+    # without being re-added here, conf.ssti/conf.graphql/conf.nosql/conf.jwt stay
+    # False no matter what the user typed, _init_modules() prints the "... active"
+    # banner and builds the (cosmetic) Adv*/*Inj wrapper objects, nobody ever calls
+    # them, and the scan silently falls through to the plain SQL injection engine
+    # instead of the real, dedicated one. This loop is what actually turns the flag on.
+    for _flag_name, _flag_text in (
+        ("ssti", "--ssti"), ("graphql", "--graphql"),
+        ("nosql", "--nosql"), ("jwt", "--jwt"),
+    ):
+        if getattr(o, _flag_name, False):
+            extras += [_flag_text]
 
     # batch
     if getattr(o, "batch", False):
