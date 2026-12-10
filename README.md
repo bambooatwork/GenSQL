@@ -281,7 +281,20 @@ target in this repository**: treat their output as unproven.
 --exploit  --harvest  --privesc  --live  --encode  --evade  --ai-evade  --auto-bypass
 ```
 
-The advanced dump is spelled `--dump`; there is no separate flag for it.
+`--dump` extracts data with the engine's own dump. The advanced dump engine runs
+when you ask for a mode the engine does not offer: `--blind`, `--bitwise`,
+`--parallel`, `--resume` or `--creds`.
+
+The advanced dump reads the injection boundary and the column count from the scan,
+so it fits both quoted and numeric inputs, then collects a table in one UNION query.
+It stops after 5000 requests, so a blind run can never loop without end. Against the
+bundled vulnerable server it dumps all three tables (81 rows) in under a minute:
+
+```
+python gensql.py -u "http://127.0.0.1:8440/?id=1" --batch --dump --resume
+  Tables dumped : 3
+  Total rows    : 81
+```
 
 ### Removed
 
@@ -299,12 +312,13 @@ dropped.
 ## Tests
 
 ```bash
-python -m unittest tests.test_defense tests.test_defense_advanced tests.test_report
+python -m unittest tests.test_defense tests.test_defense_advanced tests.test_report tests.test_advanced_dump
 ```
 
-171 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
-handling against a self-signed server, config and baselines, presets, the CLI, and the
-JSON report contract used by the REST API.
+178 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
+handling against a self-signed server, config and baselines, presets, the CLI, the
+JSON report contract used by the REST API, and the advanced dump's boundary, column
+count and row parsing.
 
 ---
 

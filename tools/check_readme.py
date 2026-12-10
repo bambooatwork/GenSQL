@@ -17,6 +17,7 @@ TESTS = (
     "tests.test_defense_advanced",
     "tests.test_desktop_controller",
     "tests.test_reachability",
+    "tests.test_advanced_dump",
 )
 
 

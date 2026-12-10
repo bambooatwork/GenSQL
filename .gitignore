@@ -47,6 +47,7 @@ gensql_report.md
 # Temp
 *.bak
 *.tmp
+gensql_dump.checkpoint
 
 # GenSQL Defense generated reports
 *-report.html

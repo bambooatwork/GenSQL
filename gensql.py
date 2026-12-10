@@ -897,6 +897,28 @@ def _init_modules(o):
 
 
 # ── Advanced dump runner ──────────────────────────────────────────────────────
+_DUMP_DBMS_ALIASES = (
+    ("microsoft sql server", "mssql"),
+    ("mssql", "mssql"),
+    ("postgresql", "postgresql"),
+    ("postgres", "postgresql"),
+    ("oracle", "oracle"),
+    ("sqlite", "sqlite"),
+    ("mariadb", "mysql"),
+    ("mysql", "mysql"),
+)
+
+
+def _dump_dbms_name(name):
+    # type: (object) -> str
+    """Map the engine's DBMS name to a key in the dump engine's payload table."""
+    value = str(name or "").strip().lower()
+    for alias, key in _DUMP_DBMS_ALIASES:
+        if value.startswith(alias):
+            return key
+    return "mysql"
+
+
 def _run_adv_dump(o):
     """Run the advanced dump engine after a confirmed injection scan."""
     if not AdvDumpEngine:
@@ -904,6 +926,21 @@ def _run_adv_dump(o):
 
     url = getattr(conf, "url", None)
     if not url:
+        return
+
+    # The engine's own dump already wrote the data. Running the advanced pass on
+    # top of it would print a second, possibly smaller, summary over a good dump,
+    # so only do it when the user asked for a mode the engine does not offer.
+    advanced_requested = any(
+        getattr(o, name, False) for name in
+        ("blind", "bitwise", "parallel", "resume", "force_dump", "creds")
+    )
+    try:
+        from lib.core.data import kb as _kb
+        engine_dumped = bool(getattr(_kb, "dataOutputFlag", False))
+    except Exception:
+        engine_dumped = False
+    if engine_dumped and not advanced_requested:
         return
 
     # Guard: only dump after confirmed injection
@@ -924,25 +961,47 @@ def _run_adv_dump(o):
     if getattr(o, "bitwise", False): technique = "bitwise"
     if getattr(o, "dump",    False) and not technique: technique = "auto"
 
-    dbms = (getattr(conf, "dbms", None) or "mysql").lower().split()[0]
+    # The DBMS the scan identified beat the configured default (which is empty
+    # unless the user passed --dbms); a wrong key here selects the wrong
+    # payloads and the dump silently returns no tables.
+    try:
+        from lib.core.data import kb as _kb
+        detected = getattr(_kb, "dbms", None)
+    except Exception:
+        detected = None
+    dbms = _dump_dbms_name(detected or getattr(conf, "dbms", None))
     checkpoint = "gensql_dump.checkpoint" if getattr(o, "resume", False) else None
+
+    # The boundary the scan found (quotes, parenthesis, comment) is what makes a
+    # UNION payload valid; the dump engine's own templates only fit a quoted string.
+    prefix, suffix, param = "'", "-- -", "id"
+    try:
+        from lib.core.data import kb as _kb
+        point = list(_kb.get("injections") or [])[0]
+        prefix = getattr(point, "prefix", None) or ""
+        suffix = getattr(point, "suffix", None) or ""
+        param = getattr(point, "parameter", None) or param
+    except Exception:
+        pass
 
     dump = AdvDumpEngine(
         dbms=dbms,
         threads=getattr(o, "threads", 4),
         chunk_size=getattr(o, "chunk", 50),
-        delay=getattr(conf, "timeSec", 0) or 0,
+        delay=0,  # conf.timeSec is the time-based test delay, not a request throttle
         verbose=True,
         checkpoint_file=checkpoint,
+        prefix=prefix,
+        suffix=suffix,
     )
 
     # Build requester from real URL + session cookies
-    def _make_req(base_url):
+    def _make_req(base_url, param_name=None):
         import urllib.request, urllib.error, urllib.parse, ssl, socket
 
         parsed = urllib.parse.urlparse(base_url)
         qs     = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
-        param  = list(qs.keys())[0] if qs else "id"
+        param  = param_name or (list(qs.keys())[0] if qs else "id")
 
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         ctx.check_hostname = False
@@ -982,8 +1041,9 @@ def _run_adv_dump(o):
                 socket.setdefaulttimeout(old)
         return req, param
 
-    req_fn, param = _make_req(url)
-    info("Dump param: %r | DBMS: %s | Technique: %s" % (param, dbms, technique))
+    req_fn, _first_param = _make_req(url, param)
+    info("Dump param: %r | DBMS: %s | Technique: %s | Boundary: %r"
+         % (param, dbms, technique, prefix + suffix))
     dump.set_requester(req_fn)
 
     # Wrap with bypass if requested
