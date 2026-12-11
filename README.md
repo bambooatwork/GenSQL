@@ -324,7 +324,7 @@ live WAF.
 python -m unittest tests.test_defense tests.test_defense_advanced tests.test_report tests.test_advanced_dump
 ```
 
-179 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
+172 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
 handling against a self-signed server, config and baselines, presets, the CLI, the
 JSON report contract used by the REST API, and the advanced dump's boundary, column
 count and row parsing.
