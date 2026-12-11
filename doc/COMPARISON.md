@@ -57,9 +57,11 @@ The short help now names these options and points to `-hh`.
 
 ## WAF evasion: measured
 
-A new lab runs on this machine: Apache 2.4 + ModSecurity 2.9 (built from
+A lab runs on this machine: Apache 2.4 + ModSecurity 2.9 (built from
 source) + OWASP CRS 3.3.5, with four paranoia levels on ports 8080 to 8083 and a
-MySQL 9.4 backend. The chain is `collatediv` then `randomcase`.
+MySQL 9.4 backend. The chain is `collatediv` then `randomcase`. The lab scripts
+are in `lab/waf/`, with the setup and run steps in `lab/waf/README.md`; these
+results reproduced from that folder on 2026-12-11.
 
 Payload: `luther' AND 4137=9275` (false) and `luther' AND 4137=4137` (true) in a
 quoted context, sent as GET, POST form and JSON body.
@@ -97,5 +99,6 @@ injectable".
 
 1. Detection and dump parity with sqlmap - done, results above.
 2. Options sqlmap has and GenSQL does not - none found; only the short help hid them.
-3. WAF evasion on a rebuilt ModSecurity lab (PL1 to PL4) - in progress.
+3. WAF evasion on a rebuilt ModSecurity lab (PL1 to PL4) - done and rerunnable
+   from `lab/waf/`.
 4. Keep this report current as each step finishes.
