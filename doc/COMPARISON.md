@@ -14,7 +14,7 @@ GenSQL's scanning engine is a fork of sqlmap's GPL-2.0 engine, kept in
 |---|---|---|
 | Tampers | 107 | 85 |
 | DBMS plugins | 33 | 31 |
-| Techniques modules | 21 | 15 |
+| Techniques modules | 20 | 15 |
 | Extra parts | defense, evasion, recon, exploit, report, API, GUI, menu | engine only |
 
 All 85 sqlmap tampers are present, plus 22 of GenSQL's own (for example

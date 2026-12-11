@@ -35,16 +35,12 @@ entries simply fail to match, exactly as they would for any other reason
 they don't fit that target - the normal, harmless cost of sqlmap's
 multi-DBMS sweep, not a new failure mode.
 
-Tested against:
-    * MySQL 8.4.9 (comparisons return 0/1 integers - confirmed)
-    * SQLite 3.45.1 (comparisons return 0/1 integers - confirmed)
-    * End-to-end: gensql.py --evade correctly detected and confirmed a real
-      SQLite boolean-based injection through a hand-built signature WAF
-      (Cloudflare/AWS-managed-ruleset-style keyword/comment/tautology/CASE/
-      JSON/CHAR heuristics) that blocked the same target with no evasion and
-      also blocked the stock space2comment/cloudflarebypass/ai_mutate
-      tampers (all three still rely on literal comment sequences, which a
-      generic "contains /*, --, or #" rule catches on sight).
+Where this is checked:
+    * tests/test_boolbitwise.py - the substitution, the whole-word guard, and
+      the back-off for a forced non-MySQL/SQLite backend.
+    * doc/COMPARISON.md - the end-to-end runs against the OWASP CRS lab in
+      lab/waf (ModSecurity 2.9 + CRS 3.3.5, paranoia levels 1 to 4), with the
+      commands to reproduce them. Nothing else is claimed here.
 
 Notes:
     * Whole-word matching only (android/order/grand are left alone).
@@ -62,13 +58,6 @@ Notes:
       the order given on the command line - this script sets
       PRIORITY.HIGH specifically so it runs after 'between'/'equaltolike'/
       'greatest' (HIGHEST) and before 'charunicodeencode' (LOWEST).
-
->>> tamper('1 AND 6049=6049')
-'1 & 6049=6049'
->>> tamper("1' AND '1'='1")
-"1' & '1'='1"
->>> tamper('android order granderoor')
-'android order granderoor'
 """
 
 import re

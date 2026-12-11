@@ -7,7 +7,7 @@ GenSQL is a security toolkit with two halves:
 | Half | What it does | How to start it |
 |------|--------------|-----------------|
 | **Attack engine** | Finds and dumps SQL injection on a system you own or have written permission to test. | `python3 gensql.py` then pick **2** |
-| **Defense** | Checks your own code and your own website for common weaknesses and tells you how to fix them. Tested by 202 tests, covering every command and report format. | `python3 gensql.py` then pick **1** |
+| **Defense** | Checks your own code and your own website for common weaknesses and tells you how to fix them. Tested by 211 tests, covering every command and report format. | `python3 gensql.py` then pick **1** |
 
 You can work in a **menu** (pick numbers, answer a few questions) or with
 **commands** directly. The menu shows the exact command before it runs, so you
@@ -528,7 +528,7 @@ silently dropped.
 python3 -m unittest tests.test_defense tests.test_defense_advanced tests.test_report tests.test_advanced_dump
 ```
 
-202 tests: the rule engine, secret scanning, dependency audit, report formats,
+211 tests: the rule engine, secret scanning, dependency audit, report formats,
 TLS handling against a self-signed server, config and baselines, presets, the
 CLI, the JSON report contract used by the REST API, and the advanced dump's
 boundary, column count and row parsing. The ModSecurity rule test skips itself
