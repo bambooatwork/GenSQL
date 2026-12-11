@@ -495,6 +495,155 @@ RULES = (
         owasp=OWASP_ACCESS,
         hint="extractall",
     ),
+    _r(
+        id="CMD-OS-EXEC-FAMILY",
+        title="Program executed through the exec/spawn family",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="os.exec*/os.spawn* replace the running process with the named "
+               "program. When the path or an argument comes from a user, they "
+               "choose what runs, with your app's rights, and no shell "
+               "metacharacter is needed.",
+        fix="Call a fixed absolute path with an argument list, and validate "
+             "every argument against an allow-list.",
+        pattern=r"\bos\.(?:exec[a-z]*|spawn[a-z]*|posix_spawn)\s*\(",
+        languages=PY,
+        cwe="CWE-78",
+        owasp=OWASP_INJECTION,
+        hints=("exec", "spawn"),
+    ),
+    _r(
+        id="CMD-ARG-INJECTION",
+        title="Program chosen by a variable in an argument list",
+        severity=Severity.MEDIUM,
+        category="Injection",
+        detail="A list keeps the shell out of it, but the first element still "
+               "selects the program: a user-controlled value there runs their "
+               "binary, and later elements can inject arguments such as "
+               "--config=.",
+        fix="Hard-code the program path and pass only data as arguments: "
+             "subprocess.run(['/usr/bin/git', 'log', '-n', str(count)]).",
+        pattern=r"subprocess\.(?:run|call|check_output|check_call|Popen)\s*\(\s*\[\s*(?!sys\.executable|sys\.argv)[A-Za-z_]",
+        negative=r"\[\s*(?-i:[A-Z][A-Z0-9_]{2,})\s*[,\]]",
+        languages=PY,
+        cwe="CWE-78",
+        owasp=OWASP_INJECTION,
+        hint="subprocess",
+    ),
+    _r(
+        id="CMD-STRING-COMMAND",
+        title="Command built as a string and run without a list",
+        severity=Severity.MEDIUM,
+        category="Injection",
+        detail="A string left at the discretion of the platform: on Windows "
+               "subprocess hands it to cmd.exe even with shell=False, and a "
+               "value concatenated in becomes part of the command line.",
+        fix="Pass the program and its arguments as a list: "
+             "subprocess.run(['git', 'log', '-n', str(count)]).",
+        pattern=r"subprocess\.(?:run|call|check_output|check_call|Popen)\s*\(\s*[\"'][^\"']*[\"']\s*[%+]",
+        languages=PY,
+        cwe="CWE-78",
+        owasp=OWASP_INJECTION,
+        hint="subprocess",
+    ),
+    _r(
+        id="CODE-DYNAMIC-IMPORT",
+        title="Module imported from a built-up name",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="__import__() and importlib.import_module() load and execute "
+               "whatever module path they are given, so a user-controlled name "
+               "loads a file of the attacker's choosing, which runs as code.",
+        fix="Map the input to a fixed table of allowed modules, then call the "
+             "known module directly.",
+        pattern=r"(?:\b__import__\s*\(\s*(?![\"'])|importlib\.import_module\s*\(\s*(?![\"']))",
+        languages=PY,
+        cwe="CWE-95",
+        owasp=OWASP_INJECTION,
+        hint="import",
+    ),
+    _r(
+        id="XPATH-INJECTION",
+        title="XPath expression built from pieces",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="xml.etree and lxml run any well-formed XPath they are given. An "
+               "expression assembled with user values can be re-written to "
+               "select other nodes, the classic way past XML-based access "
+               "checks.",
+        fix="Parameterise with XPath variables (findall(..., name=value)) or "
+             "resolve the value in Python before matching.",
+        pattern=r"\.xpath\s*\(\s*(?:f\s*[\"']|[\"'][^\"']*[\"']\s*[%+]|[^)]*\.format\s*\()",
+        languages=PY,
+        cwe="CWE-91",
+        owasp=OWASP_INJECTION,
+        hint="xpath",
+    ),
+    _r(
+        id="SSRF-URLLIB-FROM-INPUT",
+        title="urllib request to a URL from the request",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="urllib.request.urlopen follows whatever URL it is handed, "
+               "redirects included, so a caller-supplied address reaches "
+               "internal services (169.254.169.254, localhost) from your "
+               "server.",
+        fix="Allow only https and a fixed list of hosts, resolve the host and "
+             "reject private IP ranges before connecting.",
+        pattern=r"urlopen\s*\(\s*(?:request\.|input\s*\(|\$_GET|params\[)",
+        languages=PY + PHP,
+        cwe="CWE-918",
+        owasp=OWASP_SSRF,
+        hint="url",
+    ),
+    _r(
+        id="CMD-BACKTICK-RB",
+        title="Shell command in Ruby backticks",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="Backticks run their contents through the shell, so anything "
+               "interpolated into them - #{} inside the string - runs as a "
+               "command with the app's rights.",
+        fix="Use system('cmd', arg) with separate arguments, or "
+             "Open3.capture2 with an argument list.",
+        pattern=r"`[^`\n]*#\{",
+        languages=RB,
+        cwe="CWE-78",
+        owasp=OWASP_INJECTION,
+        hint="`",
+    ),
+    _r(
+        id="CMD-RB-SYSTEM-INTERP",
+        title="Ruby system() with an interpolated command",
+        severity=Severity.HIGH,
+        category="Injection",
+        detail="system, exec and spawn take a single string here, so a shell "
+               "metacharacter in an interpolated value chains a second "
+               "command.",
+        fix="Pass the command and its arguments separately: "
+             "system('git', 'log', '-n', n).",
+        pattern=r"\b(?:system|exec|spawn)\s*\(\s*[\"'][^\"']*#\{",
+        languages=RB,
+        cwe="CWE-78",
+        owasp=OWASP_INJECTION,
+        hint="system",
+    ),
+    _r(
+        id="XSS-LOCATION-HREF",
+        title="location.href / assign() set from a value",
+        severity=Severity.MEDIUM,
+        category="Injection",
+        detail="Assigning a page-controlled value to location sends the "
+               "visitor to an attacker's page - an open redirect from your "
+               "domain - and a javascript: URL executes script in your origin.",
+        fix="Validate the value: allow only relative paths and an allow-list "
+             "of hosts, and reject anything starting with javascript:.",
+        pattern=r"\blocation\s*\.\s*(?:href\s*=|assign\s*\(|replace\s*=)\s*(?:[A-Za-z_$][\w$.]*|[\"'][^\"']*[\"']\s*[%+])",
+        languages=JS,
+        cwe="CWE-79",
+        owasp=OWASP_INJECTION,
+        hint="location.",
+    ),
     # ── Cryptography ─────────────────────────────────────────────────────────
     _r(
         id="CRYPTO-WEAK-HASH",

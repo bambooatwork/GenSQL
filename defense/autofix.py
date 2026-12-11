@@ -167,6 +167,51 @@ def _fix_innerhtml(text, line, language):
     )
 
 
+def _fix_samesite_none(text, line, language):
+    current = _line_of(text, line) or ""
+    if not re.search(r"(?i)samesite\s*=\s*none", current):
+        return None, "no bare SameSite=None on that line"
+    quoted = "'Lax'" if language == "python" else "Lax"
+    new_line = re.sub(r"(?i)(samesite\s*=\s*)none", lambda match: match.group(1) + quoted, current, count=1)
+    return _replace_line(text, line, new_line), "SameSite=None -> SameSite=Lax"
+
+
+def _fix_csrf_disabled(text, line, language):
+    current = _line_of(text, line) or ""
+    original = current
+    current = re.sub(r"(?i)(WTF_CSRF_ENABLED\s*=\s*)False", r"\g<1>True", current)
+    current = re.sub(r"(?i)(csrf\s*:\s*)false", r"\g<1>true", current)
+    if current == original:
+        return None, "only WTF_CSRF_ENABLED and csrf: false are rewritten; remove csrf_exempt by hand"
+    return _replace_line(text, line, current), "CSRF protection turned back on"
+
+
+# base images the pinning fixer knows; anything else is left for a human
+DOCKER_PINS = {
+    "python": "python:3.12-slim", "node": "node:22-slim", "ubuntu": "ubuntu:24.04",
+    "debian": "debian:12-slim", "alpine": "alpine:3.20", "nginx": "nginx:1.27-alpine",
+    "postgres": "postgres:16-alpine", "redis": "redis:7-alpine", "golang": "golang:1.23",
+    "openjdk": "openjdk:21-slim",
+}
+
+
+def _fix_docker_pin(text, line, language):
+    current = _line_of(text, line) or ""
+    match = re.match(r"^(\s*FROM\s+)(\S+?)(?::\S+)?(\s+AS\s+\S+)?\s*$", current, re.IGNORECASE)
+    if not match:
+        return None, "not a FROM line"
+    image = match.group(2).lower()
+    if match.group(3):
+        return None, "build-stage alias - pin the image it is based on by hand"
+    if image == "scratch":
+        return None, "scratch carries no tag to pin"
+    pin = DOCKER_PINS.get(image)
+    if not pin:
+        return None, "unknown base image %r - pin it by hand" % image
+    new_line = match.group(1) + pin
+    return _replace_line(text, line, new_line), "%s -> %s" % (image, pin)
+
+
 FIXERS = {
     "DESERIALIZE-YAML": (_fix_yaml_load, SAFE),
     "CRYPTO-WEAK-HASH": (_fix_weak_hash, SAFE),
@@ -176,6 +221,9 @@ FIXERS = {
     "CONFIG-ALLOWED-HOSTS-WILDCARD": (_fix_allowed_hosts, REVIEW),
     "CONFIG-COOKIE-INSECURE": (_fix_cookie_flags, SAFE),
     "XSS-INNERHTML": (_fix_innerhtml, REVIEW),
+    "CONFIG-SAMESITE-NONE": (_fix_samesite_none, SAFE),
+    "CONFIG-CSRF-DISABLED": (_fix_csrf_disabled, REVIEW),
+    "CI-DOCKER-LATEST": (_fix_docker_pin, REVIEW),
 }
 
 

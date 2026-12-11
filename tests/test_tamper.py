@@ -4,7 +4,7 @@
 Copyright (c) 2006-2026 sqlmap developers (https://sqlmap.org)
 See the file 'LICENSE' for copying permission
 
-Tamper scripts (all ~70): contract, robustness on a payload battery, known
+Tamper scripts (all 105): contract, robustness on a payload battery, known
 transforms, and documented fragile cases.
 
 NOTE (flagged for author - real minor bugs surfaced by this suite):
@@ -139,7 +139,12 @@ class TestKnownTransforms(unittest.TestCase):
         "bluecoat":                  ("1 AND 2=2", "1 AND%092 LIKE 2"),
         "apostrophenullencode":      ("'", "%00%27"),
         "nestedkeywords":            ("1 UNION SELECT 1", "1 UNUNIONION SELSELECTECT 1"),
+        # GenSQL additions, verified against their doctests
         "collatediv":                ("1 AND 1=2", "1 AND(1 COLLATE utf8mb4_bin DIV 2)AND '1"),
+        "keywordsplit":              ("1 UNION SELECT 1", "1 UN/**/ION SEL/**/ECT 1"),
+        "stringtohex":               ("SELECT * FROM t WHERE name='admin'",
+                                      "SELECT * FROM t WHERE name=0x61646d696e"),
+        "sleep2benchmark":           ("1 AND SLEEP(5)", "1 AND BENCHMARK(5000000,MD5(1))"),
     }
 
     def test_transforms(self):
@@ -175,9 +180,10 @@ class TestLuanginxmoreCached(unittest.TestCase):
 
 class TestTamperCount(unittest.TestCase):
     def test_expected_count(self):
-        # there are currently 70 tamper scripts; floor at 70 so an accidental deletion (or a glob
-        # that silently stops matching) fails loudly rather than passing on a shrunken set
-        self.assertGreaterEqual(len(TAMPERS), 70, msg="expected >=70 tampers, found %d" % len(TAMPERS))
+        # there are currently 105 tamper scripts; floor at 105 so an accidental
+        # deletion (or a glob that silently stops matching) fails loudly rather
+        # than passing on a shrunken set
+        self.assertGreaterEqual(len(TAMPERS), 105, msg="expected >=105 tampers, found %d" % len(TAMPERS))
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ documented separately and honestly.
 
 | Part | Command | State |
 |------|---------|-------|
-| **Defense** — audit your own code and your own site | `python -m defense` | Complete and tested: 120 tests, every command and report format exercised |
+| **Defense** — audit your own code and your own site | `python -m defense` | Complete and tested: 193 tests, every command and report format exercised |
 | **Attack** — run the engine against a system you are authorised to test | `python gensql.py` | the engine core plus a GenSQL option layer; the optional modules are experimental (see [Attack](#attack)) |
 
 Nothing here is a claim about your security. The defense half reports what it can see;
@@ -132,13 +132,13 @@ python -m defense init    .                     # config, baseline, CI workflow
 
 ### What it checks
 
-**104 rules in 9 categories**, each with a plain-language explanation, CWE and OWASP
+**116 rules in 9 categories**, each with a plain-language explanation, CWE and OWASP
 reference, and the exact fix.
 
 | Category | Rules | Examples |
 |----------|-------|----------|
-| Injection | 34 | SQL built with f-strings, `%`, `.format()`, `+`, template literals or `$var`; raw SQL APIs; shell commands; `eval`/`exec`; `pickle`, `yaml.load`, `unserialize`, `ObjectInputStream`; `innerHTML`; path traversal; SSRF; open redirect; XXE |
-| Secrets | 24 | AWS, Google, GitHub, GitLab, Slack, Stripe, SendGrid, Twilio, Azure, OpenAI, Anthropic, Hugging Face, Supabase, Telegram and Discord keys; Google service-account files; private key blocks; JWTs; database URLs with passwords; high-entropy `name = "value"` pairs; credential-bearing files |
+| Injection | 43 | SQL built with f-strings, `%`, `.format()`, `.format_map()`, `+`, template literals or `$var`; raw SQL APIs; shell commands; `eval`/`exec`; `__import__` from a name; `pickle`, `yaml.load`, `unserialize`, `ObjectInputStream`; `innerHTML`; path traversal; SSRF; open redirect; XXE; XPath expressions; Ruby backticks; `location.href` from a value |
+| Secrets | 27 | AWS, Google, GitHub (classic and fine-grained), GitLab, Slack, Stripe, SendGrid, Twilio, Azure, OpenAI, Anthropic, Hugging Face, Supabase, Telegram, Discord, PyPI and DigitalOcean keys; Google service-account files; private key blocks; JWTs; database URLs with passwords; high-entropy `name = "value"` pairs; credential-bearing files |
 | Configuration | 13 | debug mode, wildcard CORS, placeholder `SECRET_KEY`, `ALLOWED_HOSTS = ['*']`, CSRF off, cookie flags, `chmod 777`, `mktemp` |
 | Cryptography | 7 | MD5/SHA-1, passwords hashed with a fast hash, AES-ECB, DES/RC4, TLS verification disabled, `Math.random` for tokens |
 | Authentication | 5 | JWT signature not verified, `alg: none`, default logins, credentials in URLs, short password minimums |
@@ -176,9 +176,11 @@ get there?
 
 The second one is the false positive you would normally spend ten minutes proving
 by hand. The analysis follows values through assignments, f-strings, `%`, `+`,
-`.format()`, `.join()` and calls between functions in the project, against a fixed
-list of sources (Flask/Django request objects, `input()`, `sys.argv`) and sinks (SQL
-execute, shell, eval, open, pickle, template rendering, outbound requests).
+`.format()`, `.format_map()`, `.join()`, `return` values and calls between
+functions in the project - through helper after helper, as deep as the path goes -
+against a fixed list of sources (Flask/Django/DRF request objects, `input()`,
+`sys.argv`) and sinks (SQL execute, shell, eval, open, pickle, template
+rendering, outbound requests).
 `--reachable-only` hides the injection findings nothing reaches; `--no-taint` turns
 the analysis off.
 
@@ -197,7 +199,7 @@ app.py
 ```
 
 Dry run by default. `--apply` writes; `--include-review` also applies the fixes that
-change behaviour (debug flags, wildcard CORS, `innerHTML`). Eight rules have a fixer
+change behaviour (debug flags, wildcard CORS, `innerHTML`). Eleven rules have a fixer
 today; the rest tell you what to change in words. Nothing is ever written on a
 guess - if the re-scan still reports the rule, the file is left untouched.
 
@@ -314,6 +316,13 @@ the original keyword is left behind. It has no effect on filters that scan repea
 whole words. Verified only against a one-pass substring filter in the test suite, not against a
 live WAF.
 
+Three further tampers join it, each pinned by a deterministic test, none validated against a
+live WAF: `keywordsplit` (MSSQL) splits keywords with an inline comment (`SELECT` →
+`SEL/**/ECT`) without touching string literals; `stringtohex` (MySQL) rewrites every
+single-quoted literal as a hex literal (`'admin'` → `0x61646d696e`); `sleep2benchmark`
+(MySQL) replaces `SLEEP(n)` with `BENCHMARK(n*1000000, MD5(1))` where SLEEP is filtered but
+BENCHMARK is not - the delay is approximate, not equal to n seconds.
+
 **Use the engine only on systems you own or have written permission to test.**
 
 ---
@@ -324,7 +333,7 @@ live WAF.
 python -m unittest tests.test_defense tests.test_defense_advanced tests.test_report tests.test_advanced_dump
 ```
 
-181 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
+193 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
 handling against a self-signed server, config and baselines, presets, the CLI, the
 JSON report contract used by the REST API, and the advanced dump's boundary, column
 count and row parsing. The ModSecurity rule test skips itself when Apache and
