@@ -316,12 +316,14 @@ the original keyword is left behind. It has no effect on filters that scan repea
 whole words. Verified only against a one-pass substring filter in the test suite, not against a
 live WAF.
 
-Three further tampers join it, each pinned by a deterministic test, none validated against a
-live WAF: `keywordsplit` (MSSQL) splits keywords with an inline comment (`SELECT` →
-`SEL/**/ECT`) without touching string literals; `stringtohex` (MySQL) rewrites every
+Four further tampers join it. `keywordsplit` (MSSQL) splits keywords with an inline comment
+(`SELECT` → `SEL/**/ECT`) without touching string literals; `stringtohex` (MySQL) rewrites every
 single-quoted literal as a hex literal (`'admin'` → `0x61646d696e`); `sleep2benchmark`
 (MySQL) replaces `SLEEP(n)` with `BENCHMARK(n*1000000, MD5(1))` where SLEEP is filtered but
-BENCHMARK is not - the delay is approximate, not equal to n seconds.
+BENCHMARK is not - the delay is approximate, not equal to n seconds. `collatediv`
+(MySQL/MariaDB) rewrites a numeric boolean comparison as `AND(min COLLATE utf8mb4_bin DIV max)`,
+which is the one bypass in this build measured against a live WAF: MariaDB 11.4.2 behind OWASP
+CRS 3.3.5 at paranoia level 2 and 3, where rule 942100 blocked every plain boolean payload.
 
 **Use the engine only on systems you own or have written permission to test.**
 

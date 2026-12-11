@@ -180,10 +180,10 @@ class TestLuanginxmoreCached(unittest.TestCase):
 
 class TestTamperCount(unittest.TestCase):
     def test_expected_count(self):
-        # there are currently 105 tamper scripts; floor at 105 so an accidental
+        # there are currently 106 tamper scripts; floor at 106 so an accidental
         # deletion (or a glob that silently stops matching) fails loudly rather
         # than passing on a shrunken set
-        self.assertGreaterEqual(len(TAMPERS), 105, msg="expected >=105 tampers, found %d" % len(TAMPERS))
+        self.assertGreaterEqual(len(TAMPERS), 106, msg="expected >=106 tampers, found %d" % len(TAMPERS))
 
 
 if __name__ == "__main__":
