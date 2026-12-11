@@ -933,8 +933,9 @@ class CatalogueTests(unittest.TestCase):
         with redirect_stdout(buffer):
             cli.run_rules(cli._defaults(category=["Secrets"]))
         text = buffer.getvalue()
+        secret_count = sum(1 for rule in rules.catalogue() if rule.category == "Secrets")
         self.assertIn("SECRET-AWS-KEY", text)
-        self.assertIn("24 of %d rule(s) shown" % len(rules.catalogue()), text)
+        self.assertIn("%d of %d rule(s) shown" % (secret_count, len(rules.catalogue())), text)
 
         buffer = io.StringIO()
         with redirect_stdout(buffer):
@@ -1188,3 +1189,76 @@ class BannerTests(unittest.TestCase):
         banner.animate(stream, frames=2, delay=0)
         self.assertIn(banner.HIDE_CURSOR, stream.getvalue())
         self.assertTrue(stream.getvalue().endswith(banner.SHOW_CURSOR))
+
+
+class NewRuleTests(unittest.TestCase):
+    """The rule additions: what they catch, and what they must leave alone."""
+
+    def _ids(self, text, language="python"):
+        from defense import scanner
+        rule_ids = set(f.rule for f in engine.scan_text(text, language, "sample.py"))
+        rule_ids |= set(f.rule for f in scanner.scan_text(text, language, "sample.py"))
+        return rule_ids
+
+    def test_command_injection_additions(self):
+        ids = self._ids(
+            'os.execl("/bin/sh", cmd, arg)\n'
+            "subprocess.run([user_cmd, \"-l\"])\n"
+            'subprocess.run("git log " + name)\n'
+        )
+        self.assertIn("CMD-OS-EXEC-FAMILY", ids)
+        self.assertIn("CMD-ARG-INJECTION", ids)
+        self.assertIn("CMD-STRING-COMMAND", ids)
+
+    def test_dynamic_import_from_a_name(self):
+        self.assertIn("CODE-DYNAMIC-IMPORT", self._ids("mod = __import__(name)\n"))
+        self.assertNotIn("CODE-DYNAMIC-IMPORT", self._ids("__import__('json')\n"))
+        self.assertNotIn("CODE-DYNAMIC-IMPORT", self._ids("import importlib\nimportlib.import_module('json')\n"))
+
+    def test_xpath_and_urlopen_from_input(self):
+        ids = self._ids(
+            "forum.xpath(f\"//user[@name='{name}']\")\n"
+            "urllib.request.urlopen(request.args['url'])\n"
+        )
+        self.assertIn("XPATH-INJECTION", ids)
+        self.assertIn("SSRF-URLLIB-FROM-INPUT", ids)
+
+    def test_ruby_and_dom_rules(self):
+        self.assertIn("CMD-BACKTICK-RB", self._ids("result = `ls #{dir}`\n", "ruby"))
+        self.assertIn("CMD-RB-SYSTEM-INTERP", self._ids('system("cat #{file}")\n', "ruby"))
+        self.assertIn("XSS-LOCATION-HREF", self._ids("location.href = next\n", "javascript"))
+        self.assertIn("XSS-LOCATION-HREF", self._ids("location.assign('/a' + path)\n", "javascript"))
+
+    def test_literal_targets_are_left_alone(self):
+        ids = self._ids(
+            "subprocess.run([BINARY, '-l'])\n"
+            "subprocess.run([sys.executable, 'x'])\n"
+            "subprocess.run(['git', 'log', '-n', str(n)])\n"
+            "tree.xpath('//user[@name=\"me\"]')\n"
+            "urllib.request.urlopen('https://example.com/x')\n"
+        )
+        for rule in ("CMD-ARG-INJECTION", "CMD-STRING-COMMAND", "XPATH-INJECTION",
+                     "SSRF-URLLIB-FROM-INPUT"):
+            self.assertNotIn(rule, ids)
+        self.assertNotIn("XSS-LOCATION-HREF", self._ids("location.href = '/home'\n", "javascript"))
+
+    def test_format_map_counts_as_dynamic_sql(self):
+        from defense import scanner
+        findings = scanner.scan_text(
+            "cursor.execute(\"SELECT x FROM t WHERE a = '{v}'\".format_map(v))\n",
+            "python", "sample.py",
+        )
+        self.assertTrue(any(f.rule == "SQLI-STRING-BUILD" for f in findings))
+        self.assertIn("format_map", findings[0].title)
+
+    def test_new_secret_patterns(self):
+        ids = self._ids(
+            'GITHUB_PAT = "github_pat_11ABCDEFG0abcdefghijkl_" + "x"\n'
+            "PYPI_TOKEN = 'pypi-AgEIcHlwaS5vcmcCJDUwY2Q3NzI1'\n"
+            'DO_TOKEN = "dop_v1_' + "a" * 64 + '"\n'
+        )
+        self.assertIn("SECRET-GITHUB-FINE-GRAINED", ids)
+        self.assertIn("SECRET-PYPI-TOKEN", ids)
+        self.assertIn("SECRET-DIGITALOCEAN", ids)
+        # a placeholder must not be reported for any of them
+        self.assertNotIn("SECRET-PYPI-TOKEN", self._ids("PYPI_TOKEN = 'pypi-your-token-here'\n"))

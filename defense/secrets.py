@@ -42,6 +42,24 @@ PATTERNS = (
         "an Actions secret instead of a literal.",
     ),
     (
+        "SECRET-GITHUB-FINE-GRAINED", "GitHub fine-grained token", Severity.CRITICAL,
+        r"\bgithub_pat_[A-Za-z0-9_]{22,}\b", "CWE-798",
+        "Revoke the token at github.com/settings/personal-access-tokens; a "
+        "fine-grained token can be scoped to specific repositories.",
+    ),
+    (
+        "SECRET-PYPI-TOKEN", "PyPI upload token", Severity.HIGH,
+        r"\bpypi-[A-Za-z0-9_\-]{16,}\b", "CWE-798",
+        "Revoke the token at pypi.org/manage/account/token/ and use a scoped, "
+        "short-lived one from the CI environment.",
+    ),
+    (
+        "SECRET-DIGITALOCEAN", "DigitalOcean API token", Severity.HIGH,
+        r"\bdop_v1_[a-f0-9]{64}\b", "CWE-798",
+        "Revoke the token in the DigitalOcean API settings and load the new one "
+        "from the environment.",
+    ),
+    (
         "SECRET-GITLAB-TOKEN", "GitLab token", Severity.HIGH,
         r"\bglpat-[A-Za-z0-9\-_]{20,}", "CWE-798",
         "Revoke it in GitLab settings and use a masked CI/CD variable.",

@@ -72,7 +72,7 @@ def main():
         if actual != int(match.group(1)):
             problems.append("says %s defense tests, there are %d" % (match.group(1), actual))
 
-    words = {"seven": 7, "eight": 8, "nine": 9, "ten": 10}
+    words = {"seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11}
     match = re.search(r"(\w+) rules have a fixer", readme)
     if match and words.get(match.group(1).lower()) != len(autofix.fixable_rules()):
         problems.append("says %s fixers, code has %d" % (match.group(1), len(autofix.fixable_rules())))

@@ -57,6 +57,104 @@ CLEAN = '''def get_user(conn, uid):
     return cur.fetchone()
 '''
 
+RETURN_FLOW = '''from flask import request
+
+
+def get_uid():
+    return request.args["id"]
+
+
+def handler(conn):
+    uid = get_uid()
+    cur = conn.cursor()
+    cur.execute(f"SELECT * FROM users WHERE id = {uid}")
+'''
+
+TWO_HOP_INLINE = '''from flask import request
+
+
+def run_query(value):
+    q = "SELECT * FROM t WHERE a = " + value
+    return q
+
+
+def execute_query(cur, q):
+    cur.execute(q)
+
+
+def handler(conn):
+    execute_query(conn.cursor(), run_query(request.args["x"]))
+'''
+
+TWO_HOP_ASSIGNED = '''from flask import request
+
+
+def run_query(value):
+    q = "SELECT * FROM t WHERE a = " + value
+    return q
+
+
+def execute_query(cur, q):
+    cur.execute(q)
+
+
+def handler(conn):
+    built = run_query(request.args["x"])
+    execute_query(conn.cursor(), built)
+'''
+
+THREE_HOP = '''from flask import request
+
+
+def dao(q):
+    cur.execute(q)
+
+
+def middle(value):
+    q = "SELECT * FROM t WHERE a = " + value
+    dao(q)
+
+
+def handler():
+    middle(request.args["x"])
+'''
+
+HELPER_CHAIN = '''from flask import request
+
+
+def inner():
+    return request.args["id"]
+
+
+def outer():
+    return inner()
+
+
+def handler(conn):
+    uid = outer()
+    cur = conn.cursor()
+    cur.execute(f"SELECT * FROM users WHERE id = {uid}")
+'''
+
+GET_JSON = '''from flask import request
+
+
+def handler(conn):
+    payload = request.get_json()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM t WHERE a = " + payload["id"])
+'''
+
+CONSTANT_RETURN = '''def get_table():
+    return "users"
+
+
+def handler(conn):
+    table = get_table()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM " + table)
+'''
+
 
 class TaintTests(unittest.TestCase):
     def setUp(self):
@@ -145,6 +243,69 @@ class TaintTests(unittest.TestCase):
         self.assertTrue(any(f.rule == "CONFIG-DEBUG-TRUE" for f in kept))
         self.assertFalse(any(f.extra.get("reachable") is False for f in kept))
 
+    def _tainted_lines(self):
+        findings, _stats = scanner.audit_path(self.tmp)
+        return [f for f in findings if f.rule == "SQLI-STRING-BUILD"]
+
+    def test_helper_returning_user_input_taints_the_caller(self):
+        # get_uid() returns request.args["id"]: the caller's variable is tainted
+        self._write("dao.py", RETURN_FLOW)
+        hits = self._tainted_lines()
+        self.assertEqual(len(hits), 1)
+        self.assertIs(hits[0].extra.get("reachable"), True)
+        hit = hits[0].extra["taint"]
+        self.assertEqual(hit["source"], "request.args")
+        self.assertIn("get_uid()", hit["chain"])
+        self.assertIn("handler()", hit["chain"])
+
+    def test_two_hops_through_a_helper_used_in_place(self):
+        self._write("dao.py", TWO_HOP_INLINE)
+        hits = self._tainted_lines()
+        self.assertEqual(len(hits), 1)
+        self.assertIs(hits[0].extra.get("reachable"), True)
+        chain = hits[0].extra["taint"]["chain"]
+        self.assertIn("run_query()", chain)
+        self.assertIn("execute_query()", chain)
+        self.assertIn("handler()", chain)
+
+    def test_two_hops_through_a_helper_kept_in_a_variable(self):
+        self._write("dao.py", TWO_HOP_ASSIGNED)
+        hits = self._tainted_lines()
+        self.assertEqual(len(hits), 1)
+        self.assertIs(hits[0].extra.get("reachable"), True)
+        self.assertEqual(hits[0].extra["taint"]["source"], "request.args")
+
+    def test_three_hops_through_two_helpers(self):
+        self._write("dao.py", THREE_HOP)
+        hits = self._tainted_lines()
+        self.assertEqual(len(hits), 1)
+        self.assertIs(hits[0].extra.get("reachable"), True)
+        chain = hits[0].extra["taint"]["chain"]
+        for hop in ("handler()", "middle()", "dao()"):
+            self.assertIn(hop, chain)
+
+    def test_chained_helper_returns_follow_to_the_original_source(self):
+        self._write("dao.py", HELPER_CHAIN)
+        hits = self._tainted_lines()
+        self.assertEqual(len(hits), 1)
+        hit = hits[0].extra["taint"]
+        self.assertEqual(hit["source"], "request.args")
+        self.assertIn("inner()", hit["chain"])
+        self.assertIn("outer()", hit["chain"])
+
+    def test_get_json_is_a_source(self):
+        self._write("dao.py", GET_JSON)
+        hits = self._tainted_lines()
+        self.assertEqual(len(hits), 1)
+        hit = hits[0].extra["taint"]
+        self.assertEqual(hit["source"], "request.get_json")
+
+    def test_helper_returning_a_constant_is_not_reachable(self):
+        self._write("dao.py", CONSTANT_RETURN)
+        hits = self._tainted_lines()
+        self.assertEqual(len(hits), 1)
+        self.assertIs(hits[0].extra.get("reachable"), False)
+
 
 class AutofixTests(unittest.TestCase):
     def setUp(self):
@@ -225,6 +386,57 @@ class AutofixTests(unittest.TestCase):
         self.assertIn("DESERIALIZE-YAML", rules)
         self.assertEqual(rules["DESERIALIZE-YAML"], autofix.SAFE)
         self.assertEqual(rules["CONFIG-DEBUG-TRUE"], autofix.REVIEW)
+
+    def test_samesite_none_becomes_lax(self):
+        path = self._write("SESSION_COOKIE_SAMESITE = None\n")
+        result = self._fix(path, dry_run=False)
+        self.assertIn("'Lax'", result.diff)
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("'Lax'", text)
+        findings, _stats = scanner.audit_path(path, taint=False)
+        self.assertFalse(any(f.rule == "CONFIG-SAMESITE-NONE" for f in findings))
+
+    def test_csrf_disabled_needs_review_then_flips(self):
+        path = self._write("import flask_wtf\n\nWTF_CSRF_ENABLED = False\n")
+        skipped = self._fix(path)
+        self.assertFalse(skipped.applied)
+        self.assertTrue(any("include-review" in reason for _rule, _line, reason in skipped.skipped))
+
+        applied = self._fix(path, include_review=True, dry_run=False)
+        self.assertTrue(applied.applied)
+        with open(path, encoding="utf-8") as handle:
+            self.assertIn("WTF_CSRF_ENABLED = True", handle.read())
+        findings, _stats = scanner.audit_path(path, taint=False)
+        self.assertFalse(any(f.rule == "CONFIG-CSRF-DISABLED" for f in findings))
+
+    def test_csrf_exempt_is_declined_with_a_reason(self):
+        path = self._write("@csrf_exempt\ndef view():\n    pass\n")
+        result = self._fix(path, include_review=True)
+        self.assertFalse(result.applied)
+        self.assertTrue(any("csrf_exempt" in reason for _rule, _line, reason in result.skipped))
+
+    def test_docker_latest_is_pinned(self):
+        path = self._write("FROM python:latest\nRUN pip install -r requirements.txt\n", "Dockerfile")
+        result = self._fix(path, include_review=True, dry_run=False)
+        self.assertTrue(result.applied)
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("FROM python:3.12-slim", text)
+        findings, _stats = scanner.audit_path(path, taint=False)
+        self.assertFalse(any(f.rule == "CI-DOCKER-LATEST" for f in findings))
+
+    def test_docker_unknown_base_is_declined(self):
+        path = self._write("FROM registry.internal/team/app:latest\n", "Dockerfile")
+        result = self._fix(path, include_review=True)
+        self.assertFalse(result.applied)
+        self.assertTrue(any("pin it by hand" in reason for _rule, _line, reason in result.skipped))
+
+    def test_new_fixers_are_listed_with_their_risk(self):
+        rules = autofix.fixable_rules()
+        self.assertEqual(rules["CONFIG-SAMESITE-NONE"], autofix.SAFE)
+        self.assertEqual(rules["CONFIG-CSRF-DISABLED"], autofix.REVIEW)
+        self.assertEqual(rules["CI-DOCKER-LATEST"], autofix.REVIEW)
 
 
 if __name__ == "__main__":

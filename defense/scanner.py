@@ -68,6 +68,7 @@ DYNAMIC_PATTERNS = {
         (r"""\b(?:f|fr|rf)\s*["']""", "f-string interpolation"),
         (r"""["']\s*%\s*(?:\(|\[|%|[A-Za-z_])""", "% string formatting"),
         (r"""\.format\s*\(""", ".format() interpolation"),
+        (r"""\.format_map\s*\(""", ".format_map() interpolation"),
         (r"""["']\s*\+\s*(?:[A-Za-z_$]|str\s*\()""", "string concatenation"),
         (r"""(?:[A-Za-z_$)\]]|str\s*\([^)]*\))\s*\+\s*["']""", "string concatenation"),
         (r"""["'][^"']*["']\s*\.\s*join\s*\(""", "join() building"),
