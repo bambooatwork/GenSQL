@@ -48,7 +48,7 @@ def vulnTest(tests=None, label="vuln"):
 
     TESTS = tests if tests is not None else (
         ("-h", ("to see full list of options run with '-hh'",)),
-        ("--dependencies", ("gensql requires", "third-party library")),
+        ("--dependencies", ("GenSQL requires", "third-party library")),
         ("-u <url> --data=\"reflect=1\" --flush-session --wizard --disable-coloring", ("Please choose:", "back-end DBMS: SQLite", "current user is DBA: True", "banner: '3.")),
         ("-u <url> --data=\"code=1\" --code=200 --technique=B --banner --no-cast --flush-session", ("back-end DBMS: SQLite", "banner: '3.", "~COALESCE(CAST(")),
         ("-u <url> --flush-session --technique=B --banner", ("Type: boolean-based blind", "banner: '3.")),   # session resume (1/2): detect + STORE the injection into the (serialized) session
