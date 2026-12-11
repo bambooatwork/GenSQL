@@ -115,19 +115,23 @@ CHECKLIST = (
 MODSECURITY_RULES = """# ---------------------------------------------------------------------------
 # GenSQL Defense - ModSecurity rules for SQL injection
 #
-# Detection only to begin with: keep "SecRuleEngine DetectionOnly" for a week,
-# read the audit log, tune out false positives, then switch to "On".
+# The engine blocks (403). While you tune, change "On" to "DetectionOnly": rules
+# still log, but nothing is blocked. Read the audit log, then put "On" back.
+#
+# SecDefaultAction denies, so a rule that matches and does not name its own action
+# blocks. Rules that must only log say "pass" themselves.
 # ---------------------------------------------------------------------------
 
-SecRuleEngine DetectionOnly
+SecRuleEngine On
 SecRequestBodyAccess On
 SecResponseBodyAccess Off
-SecDefaultAction "phase:1,log,auditlog,pass"
+SecDefaultAction "phase:1,log,auditlog,deny,status:403"
 
-# 1. SQL keywords and functions that should not appear in request values.
+# 1. SQL keywords and functions that should not appear in request values. The second
+#    urlDecodeUni pass also reads payloads that were encoded twice.
 SecRule REQUEST_COOKIES|REQUEST_COOKIES_NAMES|ARGS_NAMES|ARGS|XML:/* \\
     "@rx (?i)(?:union[\\s/**]+(?:all[\\s/**]+)?select|select[\\s/**]+[\\w\\*,\\s.`\\[\\]()]+[\\s/**]+from|insert[\\s/**]+into|delete[\\s/**]+from|update[\\s/**]+[\\w.`\\[\\]]+[\\s/**]+set|information_schema|load_file[\\s/**]*\\(|into[\\s/**]+(?:out|dump)file|xp_cmdshell|pg_sleep[\\s/**]*\\(|benchmark[\\s/**]*\\(|sleep[\\s/**]*\\([\\s]*\\d|waitfor[\\s/**]+delay)" \\
-    "id:9100001,phase:2,block,t:none,t:urlDecodeUni,t:htmlEntityDecode,t:jsDecode,t:utf8toUnicode,t:compressWhitespace,msg:'SQL injection keyword in request',logdata:'%{MATCHED_VAR_NAME}',severity:'CRITICAL',tag:'OWASP_CRS',tag:'attack-sqli',tag:'paranoia-level/1'"
+    "id:9100001,phase:2,block,t:none,t:urlDecodeUni,t:urlDecodeUni,t:htmlEntityDecode,t:jsDecode,t:utf8toUnicode,t:compressWhitespace,msg:'SQL injection keyword in request',logdata:'%{MATCHED_VAR_NAME}',severity:'CRITICAL',tag:'OWASP_CRS',tag:'attack-sqli',tag:'paranoia-level/1'"
 
 # 2. Comment or whitespace obfuscation between two SQL words.
 SecRule REQUEST_COOKIES|REQUEST_COOKIES_NAMES|ARGS|XML:/* \\
@@ -142,7 +146,7 @@ SecRule REQUEST_COOKIES|REQUEST_COOKIES_NAMES|ARGS|XML:/* \\
 # 4. A quote or comment sequence where a plain value belongs.
 SecRule ARGS|REQUEST_COOKIES|XML:/* \\
     "@rx (?:'|\\"|--|/\\*|\\*/|\\x00)" \\
-    "id:9100004,phase:2,log,t:none,t:urlDecodeUni,t:htmlEntityDecode,msg:'SQL metacharacter in request value (review before blocking)',severity:'WARNING',tag:'attack-sqli'"
+    "id:9100004,phase:2,log,pass,t:none,t:urlDecodeUni,t:htmlEntityDecode,msg:'SQL metacharacter in request value (log only, review before blocking)',severity:'WARNING',tag:'attack-sqli'"
 
 # 5. Keep the method surface small.
 SecRule REQUEST_METHOD "!@rx ^(?:GET|HEAD|POST|OPTIONS)$" \\
@@ -157,13 +161,13 @@ SecRequestBodyLimitAction Reject
 #    '=' with LIKE/BETWEEN/IN or wrap it in a function, so the payload no longer matches rule 1.
 SecRule REQUEST_COOKIES|REQUEST_COOKIES_NAMES|ARGS|XML:/* \\
     "@rx (?i)\\b(?:and|or)\\b[\\s\\S]{0,40}?(?:=|<>|!=|<=|>=|\\blike\\b|\\brlike\\b|\\bbetween\\b|\\bin\\b|\\bregexp\\b|\\bsimilar\\s+to\\b)" \\
-    "id:9100006,phase:2,block,t:none,t:urlDecodeUni,t:htmlEntityDecode,t:jsDecode,t:utf8toUnicode,t:compressWhitespace,msg:'SQL boolean comparison after AND/OR (tamper shape)',logdata:'%{MATCHED_VAR_NAME}',severity:'HIGH',tag:'attack-sqli',tag:'paranoia-level/2'"
+    "id:9100006,phase:2,block,t:none,t:urlDecodeUni,t:urlDecodeUni,t:htmlEntityDecode,t:jsDecode,t:utf8toUnicode,t:compressWhitespace,msg:'SQL boolean comparison after AND/OR (tamper shape)',logdata:'%{MATCHED_VAR_NAME}',severity:'HIGH',tag:'attack-sqli',tag:'paranoia-level/2'"
 
 # 8. Repeated percent, %u or JSON \\u encoding of a quote, space or equals sign. A filter that
 #    decodes once misses a payload that is encoded twice; this flags the encoding stack itself.
 SecRule ARGS|REQUEST_COOKIES|REQUEST_HEADERS|XML:/* \\
-    "@rx (?i)(?:%25(?:27|22|20|3d)|%u00(?:27|22|20|3d)|\\\\u00(?:27|22|20|3d))" \\
-    "id:9100007,phase:2,log,t:none,msg:'Encoded SQL metacharacter (double or unicode encoding)',logdata:'%{MATCHED_VAR_NAME}',severity:'WARNING',tag:'attack-sqli'"
+    "@rx (?i)(?:%25(?:27|22|20|3d)|%u00(?:27|22|20|3d)|\\\\\\\\u00(?:27|22|20|3d))" \\
+    "id:9100007,phase:2,log,pass,t:none,msg:'Encoded SQL metacharacter (double or unicode encoding)',logdata:'%{MATCHED_VAR_NAME}',severity:'WARNING',tag:'attack-sqli'"
 """
 
 NGINX_SNIPPET = """# GenSQL Defense - security headers for nginx
@@ -293,8 +297,9 @@ How to use this pack:
 2. Work through `hardening_checklist.md` and tick each item you have actually verified.
 3. Add the header snippet for your web server, reload, and confirm with
    `python -m defense web https://your-site.example`.
-4. Put the WAF rules in front of the app in DetectionOnly, watch the audit log for a
-   week, then switch `SecRuleEngine` to `On`.
+4. The WAF rules ship with `SecRuleEngine On`, so they block at once. Watch the audit
+   log for a week. If you see false positives, set `SecRuleEngine DetectionOnly` while
+   you tune, then put `On` back.
 5. Apply the database grants and confirm the app still works with the narrow account.
 
 Nothing here is applied automatically. Read each file before you deploy it.

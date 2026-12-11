@@ -316,10 +316,11 @@ dropped.
 python -m unittest tests.test_defense tests.test_defense_advanced tests.test_report tests.test_advanced_dump
 ```
 
-179 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
+180 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
 handling against a self-signed server, config and baselines, presets, the CLI, the
 JSON report contract used by the REST API, and the advanced dump's boundary, column
-count and row parsing.
+count and row parsing. The ModSecurity rule test skips itself when Apache and
+mod_security2 are not installed; CI installs them, so the check always runs there.
 
 ---
 

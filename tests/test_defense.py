@@ -1,5 +1,6 @@
 """Tests for the scanner, web check, hardening pack and report writers."""
 
+import importlib.util
 import io
 import json
 import os
@@ -348,7 +349,11 @@ class HardeningTests(unittest.TestCase):
                 "pre-commit-config.yaml",
             ],
         )
-        self.assertIn("SecRuleEngine DetectionOnly", files["modsecurity-sqli.conf"])
+        # the shipped rules block by default; the audit log is still written
+        self.assertIn("SecRuleEngine On", files["modsecurity-sqli.conf"])
+        self.assertIn('SecDefaultAction "phase:1,log,auditlog,deny,status:403"', files["modsecurity-sqli.conf"])
+        # the log-only rules name their own action, so the deny default cannot block them
+        self.assertIn("id:9100004,phase:2,log,pass", files["modsecurity-sqli.conf"])
         self.assertIn("id:9100001", files["modsecurity-sqli.conf"])
         # evasion-aware coverage: JSON/unicode decoding and the tamper-shaped comparison rule
         self.assertIn("id:9100006", files["modsecurity-sqli.conf"])
@@ -369,6 +374,20 @@ class HardeningTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(cli.run_harden(outdir), 0)
         self.assertTrue(os.path.isfile(os.path.join(outdir, "README.md")))
+
+
+class ModSecurityRuleLoadTests(unittest.TestCase):
+    """The generated rule file must compile in a real ModSecurity."""
+
+    def test_generated_rules_load_in_modsecurity(self):
+        path = os.path.join(ROOT, "tools", "check_modsecurity_rules.py")
+        spec = importlib.util.spec_from_file_location("check_modsecurity_rules", path)
+        check_modsecurity_rules = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(check_modsecurity_rules)
+        code, output = check_modsecurity_rules.check()
+        if code == 2:
+            self.skipTest(output)
+        self.assertEqual(code, 0, output)
 
 
 class SeverityTests(unittest.TestCase):
