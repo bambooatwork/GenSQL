@@ -306,6 +306,14 @@ option parser. Passing one now prints
 `--flag is not implemented in this build and was ignored` instead of being silently
 dropped.
 
+### New tamper: `nestedkeywords`
+
+`--tamper nestedkeywords` doubles each SQL keyword inside itself (`SELECT` → `SELSELECTECT`).
+It targets filters that delete a keyword once in a single pass: the inner copy is removed and
+the original keyword is left behind. It has no effect on filters that scan repeatedly or match
+whole words. Verified only against a one-pass substring filter in the test suite, not against a
+live WAF.
+
 **Use the engine only on systems you own or have written permission to test.**
 
 ---

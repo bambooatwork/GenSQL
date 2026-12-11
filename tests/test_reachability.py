@@ -41,6 +41,16 @@ def handler(conn):
     run_query(conn.cursor(), request.form["a"])
 '''
 
+SPLIT_LINES = '''from flask import request
+
+
+def get_user(conn):
+    uid = request.args.get("id")
+    q = "SELECT * FROM users WHERE id = " + uid
+    cur = conn.cursor()
+    return cur.execute(q)
+'''
+
 CLEAN = '''def get_user(conn, uid):
     cur = conn.cursor()
     cur.execute("SELECT * FROM users WHERE id = ?", (uid,))
@@ -82,6 +92,16 @@ class TaintTests(unittest.TestCase):
         self.assertIsNotNone(hit)
         self.assertEqual(hit["source"], "request.form")
         self.assertIn("run_query", hit["chain"])
+
+    def test_query_built_on_an_earlier_line_is_reachable(self):
+        # the finding sits on the line that builds the query, not on execute()
+        self._write("dao.py", SPLIT_LINES)
+        findings, _stats = scanner.audit_path(self.tmp)
+        hits = [f for f in findings if f.rule == "SQLI-STRING-BUILD"]
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0].line, 6)
+        self.assertIs(hits[0].extra.get("reachable"), True)
+        self.assertEqual(hits[0].extra["taint"]["source"], "request.args")
 
     def test_parameterised_query_is_not_flagged_at_all(self):
         self._write("dao.py", CLEAN)
