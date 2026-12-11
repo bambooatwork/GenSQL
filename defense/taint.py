@@ -132,19 +132,25 @@ class _Walker(ast.NodeVisitor):
         self.sink_lines = {}    # type: Dict[int, Tuple[str, str]]
         self.source_lines = {}  # type: Dict[int, str]
         self.calls = []         # type: List[Dict[str, object]]
+        self.assigned = {}      # type: Dict[int, Set[str]]   line -> tainted names it sets
+        self.sink_vars = {}     # type: Dict[int, Set[str]]   line -> tainted names a sink reads
 
     def visit_Assign(self, node):
         source = _source_of(node.value)
         if source:
             self.source_lines[node.lineno] = source
         if source or self._tainted(node.value):
+            names = set()
             for target in node.targets:
                 if isinstance(target, ast.Name):
-                    self.tainted.add(target.id)
+                    names.add(target.id)
                 elif isinstance(target, ast.Tuple):
                     for element in target.elts:
                         if isinstance(element, ast.Name):
-                            self.tainted.add(element.id)
+                            names.add(element.id)
+            self.tainted.update(names)
+            if names:
+                self.assigned.setdefault(node.lineno, set()).update(names)
         self.generic_visit(node)
 
     def visit_AnnAssign(self, node):
@@ -161,6 +167,10 @@ class _Walker(ast.NodeVisitor):
             for index in SINKS.get(name, (0,)):
                 if index < len(args) and self._tainted(args[index]):
                     self.sink_lines[node.lineno] = (name, label)
+                    used = self.sink_vars.setdefault(node.lineno, set())
+                    for child in ast.walk(args[index]):
+                        if isinstance(child, ast.Name) and child.id in self.tainted:
+                            used.add(child.id)
                     break
 
         callee = _chain(node.func).split(".")[-1]
@@ -253,6 +263,22 @@ class TaintIndex(object):
         return "user input", None
 
 
+def _with_aliases(walker, sinks):
+    # type: (_Walker, Dict[int, Tuple[str, str]]) -> Dict[int, Tuple[str, str]]
+    """Also map the line that builds a tainted query to the sink that runs it.
+
+    ``q = "SELECT ... " + uid`` on one line and ``cur.execute(q)`` on a later
+    one: the scanner reports the build line, so that line must resolve too.
+    """
+    result = dict(sinks)
+    for build_line, names in walker.assigned.items():
+        for sink_line, used in walker.sink_vars.items():
+            if sink_line in sinks and sink_line >= build_line and names & used:
+                result.setdefault(build_line, sinks[sink_line])
+                break
+    return result
+
+
 def _norm(path):
     # type: (str) -> str
     return path.replace("\\", "/")
@@ -304,12 +330,12 @@ def analyse(root, excludes=(), progress=None):
                 walker = _Walker({param})
                 walker.visit(node)
                 if walker.sink_lines:
-                    function.param_sinks[position] = dict(walker.sink_lines)
+                    function.param_sinks[position] = _with_aliases(walker, walker.sink_lines)
 
             # what the function itself reads from a source, and which calls it makes
             walker = _Walker(set())
             walker.visit(node)
-            function.direct_sinks = walker.sink_lines
+            function.direct_sinks = _with_aliases(walker, walker.sink_lines)
             function.source_lines = walker.source_lines
             function.calls = walker.calls
 

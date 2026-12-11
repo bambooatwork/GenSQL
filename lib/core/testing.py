@@ -523,6 +523,11 @@ def smokeTest():
                     logger.setLevel(logging.CRITICAL)
                     kb.smokeMode = True
 
+                    # an earlier module's fingerprint can leave a forced DBMS behind;
+                    # tamper scripts that back off on it would then fail their doctests
+                    kb.forcedDbms = None
+                    kb.stickyDBMS = False
+
                     (failure_count, _) = doctest.testmod(module)
 
                     kb.smokeMode = False

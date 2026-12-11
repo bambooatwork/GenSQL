@@ -138,6 +138,7 @@ class TestKnownTransforms(unittest.TestCase):
         "symboliclogical":           ("1 AND 2 OR 3", "1 %26%26 2 %7C%7C 3"),
         "bluecoat":                  ("1 AND 2=2", "1 AND%092 LIKE 2"),
         "apostrophenullencode":      ("'", "%00%27"),
+        "nestedkeywords":            ("1 UNION SELECT 1", "1 UNUNIONION SELSELECTECT 1"),
     }
 
     def test_transforms(self):
