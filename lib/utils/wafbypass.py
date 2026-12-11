@@ -17,6 +17,7 @@ from lib.core.data import paths
 from lib.core.enums import HTTP_HEADER
 from lib.core.enums import PLACE
 from lib.core.settings import WAF_BYPASS_HTTP_HEADERS
+from lib.core.settings import WAF_BYPASS_TAMPER_CHAINS
 from lib.core.settings import WAF_BYPASS_TAMPERS
 
 
@@ -135,6 +136,23 @@ def candidateTampers(identifiedWafs=None):
         retVal = [_ for _ in retVal if not _.startswith("space2") and _ != "versionedkeywords"]
 
     return retVal
+
+
+def candidateChains(identifiedWafs=None):
+    """
+    Returns the ordered two-script chains for automatic WAF bypass: a structural substitution
+    paired with camouflage. A chain is dropped when one of its scripts was pruned by the
+    identYwaf prior (e.g. comment insertion in front of a WAF that blocks comment vectors).
+
+    >>> ("between", "randomcase") in candidateChains()
+    True
+    >>> all(len(chain) == 2 for chain in candidateChains())
+    True
+    """
+
+    allowed = set(candidateTampers(identifiedWafs=identifiedWafs))
+
+    return [chain for chain in WAF_BYPASS_TAMPER_CHAINS if all(name in allowed for name in chain)]
 
 
 def loadTamper(name):

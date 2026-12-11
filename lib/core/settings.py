@@ -109,8 +109,22 @@ WAF_BYPASS_TAMPERS = (
     "space2hash",
 )
 
+# Two-script chains trialled after every single script failed. A structural substitution (which
+# removes the token a signature scores) is paired with camouflage (which hides the remaining tokens
+# from a normalizer), because some rulesets only block the combination of a keyword and an operator.
+# Order inside a pair is the order the tampers are applied.
+WAF_BYPASS_TAMPER_CHAINS = (
+    ("between", "randomcase"),
+    ("equaltolike", "space2comment"),
+    ("greatest", "charencode"),
+    ("castprefix", "space2hash"),
+    ("mid2leftright", "versionedkeywords"),
+    ("odbcbrace", "randomcase"),
+)
+
 # Maximum number of candidate tamper (chains) trialled during automatic WAF-bypass
 WAF_BYPASS_MAX_TRIALS = len(WAF_BYPASS_TAMPERS)
+WAF_BYPASS_CHAIN_TRIALS = len(WAF_BYPASS_TAMPER_CHAINS)
 
 # Browser-like request headers applied alongside the random (non-scanner) User-Agent during
 # automatic WAF bypass: gensql's defaults ('Accept: */*', no 'Accept-Language') are themselves a

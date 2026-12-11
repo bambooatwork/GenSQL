@@ -79,6 +79,7 @@ from lib.core.settings import IGNORE_PARAMETERS
 from lib.core.settings import LOW_TEXT_PERCENT
 from lib.core.settings import REFERER_ALIASES
 from lib.core.settings import USER_AGENT_ALIASES
+from lib.core.settings import WAF_BYPASS_CHAIN_TRIALS
 from lib.core.settings import WAF_BYPASS_MAX_TRIALS
 from lib.core.target import initTargetEnv
 from lib.core.target import setupTargetEnv
@@ -182,7 +183,7 @@ def _autoWafBypass(place, parameter, value):
     passes the WAF and stays valid SQL, so junk/incompatible candidates are rejected automatically.
     """
 
-    from lib.utils.wafbypass import candidateTampers, loadTamper
+    from lib.utils.wafbypass import candidateChains, candidateTampers, loadTamper
 
     retVal = None
 
@@ -191,23 +192,24 @@ def _autoWafBypass(place, parameter, value):
     conf.technique = [PAYLOAD.TECHNIQUE.BOOLEAN]    # bound each trial to a quick boolean re-check
 
     candidates = candidateTampers(identifiedWafs=kb.identifiedWafs)
+    trials = [(name,) for name in candidates[:WAF_BYPASS_MAX_TRIALS]]
+    trials.extend(candidateChains(identifiedWafs=kb.identifiedWafs)[:WAF_BYPASS_CHAIN_TRIALS])
 
     try:
-        for count, name in enumerate(candidates):
-            if count >= WAF_BYPASS_MAX_TRIALS:
-                break
-
-            function = loadTamper(name)
-            if function is None:
+        for count, names in enumerate(trials):
+            functions = [loadTamper(name) for name in names]
+            if any(function is None for function in functions):
                 continue
 
-            kb.tamperFunctions = [function]
-            logger.info("trying to bypass the WAF/IPS with tamper script '%s'" % name)
+            label = " + ".join(names)
+            kind = " chain" if len(names) > 1 else ""
+            kb.tamperFunctions = functions
+            logger.info("trying to bypass the WAF/IPS with tamper script%s '%s'" % (kind, label))
 
             injection = checkSqlInjection(place, parameter, value)
             if getattr(injection, "place", None) is not None and NOTE.FALSE_POSITIVE_OR_UNEXPLOITABLE not in injection.notes:
-                logger.info("bypassed the WAF/IPS by using tamper script '%s' (with a non-scanner User-Agent)" % name)
-                logger.info("the same result can be reproduced manually with switch '--random-agent' and tamper script '%s'" % name)
+                logger.info("bypassed the WAF/IPS by using tamper script%s '%s' (with a non-scanner User-Agent)" % (kind, label))
+                logger.info("the same result can be reproduced manually with switch '--random-agent' and tamper script%s '%s'" % (kind, label))
                 retVal = injection
                 return retVal
 

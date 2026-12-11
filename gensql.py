@@ -445,7 +445,7 @@ def _build_parser():
     # ── Post-Exploit ──────────────────────────────────────────────────────────
     g_post = p.add_argument_group(C.BOLD + "POST-EXPLOITATION" + C.RESET)
     g_post.add_argument("--exploit",   action="store_true",
-        help="SQLi → file read → webshell → OS command chain")
+        help="Post-exploitation: read credential files through the injection and check privileges (does not upload a webshell or run OS commands)")
     g_post.add_argument("--harvest",   action="store_true",
         help="Extract and identify credential hashes")
     g_post.add_argument("--privesc",   action="store_true",
@@ -1112,12 +1112,56 @@ def _run_adv_dump(o):
                                     h["type"], h["confidence"]))
 
 
+def _run_exploit_chain(o):
+    """Run the post-exploitation chain (--exploit) against the first confirmed injection point.
+
+    Reads common credential-bearing files through the injection and, with --privesc, runs the
+    privilege checks. Every claim comes from the target's own response: a file counts as read
+    only when the response carries that file's real content, not an application page.
+    """
+
+    from lib.core.common import Backend
+
+    injections = list(kb.get("injections") or [])
+    if not injections:
+        warn("Exploit chain: no confirmed injection point — nothing to chain")
+        return
+
+    url = getattr(conf, "url", None)
+    place, parameter = injections[0].place, injections[0].parameter
+    if not url or not parameter:
+        return
+
+    dbms = str(Backend.getIdentifiedDbms() or "").lower()
+    chain = conf.exploitChain
+    info("running the post-exploitation chain on %s parameter '%s' (%s)" % (place, parameter, dbms or "unknown back-end"))
+
+    files = chain.harvest_config_files(url, parameter, dbms=dbms or "mysql")
+    for item in files:
+        info("chain read '%s' and found %d secret(s)" % (item["file"], len(item["creds"])))
+
+    if getattr(o, "privesc", False):
+        for check in chain.privesc_checks(url, parameter, dbms=dbms or "mysql"):
+            info("privilege check '%s' sent" % check["check"])
+
+    report = chain.build_chain_report()
+    if report["chains_executed"]:
+        success("exploit chain: %d step(s) succeeded, %d credential(s) recovered"
+                % (len(report["chains_executed"]), report["credentials_found"]))
+    else:
+        warn("exploit chain: no step succeeded (no config file content came back; try --file-read)")
+
+
 # ── Finalise ──────────────────────────────────────────────────────────────────
 def _finalize(o):
     # Run advanced dump after scan
     if getattr(o, "dump", False) or getattr(o, "creds", False) or getattr(o, "table", None):
         try: _run_adv_dump(o)
         except Exception as ex: warn("Dump error: %s" % str(ex)[:80])
+
+    if getattr(o, "exploit", False) and getattr(conf, "exploitChain", None):
+        try: _run_exploit_chain(o)
+        except Exception as ex: warn("Exploit chain error: %s" % str(ex)[:80])
 
     if hasattr(conf, "reportEngine"):
         try: conf.reportEngine.finalize(); success("Reports written")

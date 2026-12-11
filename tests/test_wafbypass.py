@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _testutils import bootstrap
 bootstrap()
 
-from lib.utils.wafbypass import candidateTampers, identYwafBlockedVectors, loadTamper
+from lib.utils.wafbypass import candidateChains, candidateTampers, identYwafBlockedVectors, loadTamper
 
 
 class TestIdentYwafDecoder(unittest.TestCase):
@@ -60,6 +60,25 @@ class TestCandidateRanking(unittest.TestCase):
         self.assertIn("equaltolike", pruned)
         self.assertNotIn("space2comment", pruned)
         self.assertLessEqual(len(pruned), len(base))
+
+
+class TestCandidateChains(unittest.TestCase):
+    def test_chains_are_pairs_and_ordered(self):
+        chains = candidateChains()
+        # structural script first, camouflage second - the order they are applied in
+        self.assertEqual(chains[0], ("between", "randomcase"))
+        self.assertTrue(all(len(chain) == 2 for chain in chains))
+        self.assertEqual(len(chains), len(set(chains)))
+
+    def test_every_chain_member_is_a_real_tamper(self):
+        for chain in candidateChains():
+            for name in chain:
+                self.assertTrue(callable(loadTamper(name)), name)
+
+    def test_comment_chain_is_pruned_with_its_member(self):
+        pruned = candidateChains(identifiedWafs=["cloudflare"])
+        self.assertNotIn(("equaltolike", "space2comment"), pruned)
+        self.assertIn(("between", "randomcase"), pruned)
 
 
 class TestLoadTamper(unittest.TestCase):

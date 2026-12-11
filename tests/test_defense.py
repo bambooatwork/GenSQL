@@ -350,6 +350,10 @@ class HardeningTests(unittest.TestCase):
         )
         self.assertIn("SecRuleEngine DetectionOnly", files["modsecurity-sqli.conf"])
         self.assertIn("id:9100001", files["modsecurity-sqli.conf"])
+        # evasion-aware coverage: JSON/unicode decoding and the tamper-shaped comparison rule
+        self.assertIn("id:9100006", files["modsecurity-sqli.conf"])
+        self.assertIn("id:9100007", files["modsecurity-sqli.conf"])
+        self.assertIn("t:jsDecode", files["modsecurity-sqli.conf"])
         self.assertIn("Q12", files["hardening_checklist.md"])
 
     def test_write_bundle(self):
