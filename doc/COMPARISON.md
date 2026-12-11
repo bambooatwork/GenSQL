@@ -1,8 +1,9 @@
 # GenSQL compared with sqlmap
 
 This file records what was measured, not what is claimed. It is a living report:
-each number below comes from a run on 2026-12-11 against a local SQLite target
-(`/tmp/bench/app.py`, three routes: numeric GET, string GET, POST form).
+each number below comes from a run on 2026-12-11 against two local targets:
+an SQLite app (`/tmp/bench/app.py`) and a MySQL app (`lab/waf/app.php` with
+MySQL 9.4). Each target has three routes: numeric GET, string GET, POST form.
 
 ## What GenSQL already is
 
@@ -24,6 +25,8 @@ All 85 sqlmap tampers are present, plus 22 of GenSQL's own (for example
 
 Same target, same URL, `--batch --flush-session`, default level and risk.
 
+### SQLite target
+
 | Vector | GenSQL | sqlmap |
 |---|---|---|
 | GET numeric `?id=1` | injectable, 13 s, 4 techniques | injectable, 3 s, 4 techniques |
@@ -40,7 +43,33 @@ Dump of table `users` through the numeric vector:
 | Rows | 3 of 3, correct values | 3 of 3, correct values |
 | Time | under 1 s | 3 s |
 
-Single-technique runs: both tools confirm B, and both fail to confirm E alone
+### MySQL target
+
+MySQL 9.4, PHP 8.4 app that pastes the value into the query with no filter.
+Rerun with `bash lab/bench/mysql_bench.sh`; the script starts MySQL and the app,
+runs both tools, and stops them.
+
+| Vector | GenSQL | sqlmap |
+|---|---|---|
+| GET numeric `?id=1` | injectable, 11.2 s, 4 techniques | injectable, 11.3 s, 4 techniques |
+| GET string `?name=luther` | injectable, 11.2 s, 4 techniques | injectable, 11.3 s, 4 techniques |
+| POST form `id=1` | injectable, 11.2 s, 4 techniques | injectable, 11.3 s, 4 techniques |
+
+Both report the same four techniques: boolean blind, error based
+(`extractvalue`), time based (`SLEEP`) and UNION. The 11 s is mostly the
+time-based check on both tools, so the gap seen on SQLite does not appear here.
+
+Dump of table `users` in database `bench` through the numeric vector:
+
+| | GenSQL | sqlmap |
+|---|---|---|
+| Rows | 3 of 3, correct values | 3 of 3, correct values |
+| Time | 11.2 s | 11.3 s |
+
+So on MySQL the two tools are equal in detection, techniques, rows and time.
+The faster GenSQL dump on SQLite did not repeat on MySQL.
+
+Single-technique runs on SQLite: both tools confirm B, and both fail to confirm E alone
 and T alone on this SQLite target, even though both list E and T in the default
 run. That is shared engine behaviour, not a GenSQL regression.
 
@@ -90,14 +119,14 @@ injectable".
 ## Not measured
 
 - Other WAF products (Cloudflare, AWS WAF, Imperva). Only CRS was tested.
-- MySQL, PostgreSQL, MSSQL and Oracle targets. Only SQLite was tested.
+- PostgreSQL, MSSQL and Oracle targets. SQLite and MySQL were tested.
 - Blind dump speed and request count, and the experimental modules
   (`--graphql`, `--nosql`, `--jwt`, `--ssti`, `--oob` and others). Their unit
   tests pass, but no live target has confirmed them.
 
 ## Order of work
 
-1. Detection and dump parity with sqlmap - done, results above.
+1. Detection and dump parity with sqlmap on SQLite and MySQL - done, results above.
 2. Options sqlmap has and GenSQL does not - none found; only the short help hid them.
 3. WAF evasion on a rebuilt ModSecurity lab (PL1 to PL4) - done and rerunnable
    from `lab/waf/`.

@@ -19,25 +19,34 @@ AUTHOR = "Jeevraj"
 VERSION = "2.0"
 
 USAGE = """usage:
-  python gensql.py                 the menu (recommended)
-  python gensql.py --menu          the same, explicitly
-  python gensql.py -u URL [...]    go straight to the engine
-  python gensql.py attack [...]    the engine, with arguments
-  python gensql.py defense [...]   the defense CLI, with arguments
-  python gensql.py learn           what the checks look for
-  python gensql.py --help
+  python3 gensql.py                 the menu (recommended)
+  python3 gensql.py --menu          the same, explicitly
+  python3 gensql.py -u URL [...]    command mode: the engine
+  python3 gensql.py scan -u URL     the engine, by subcommand
+  python3 gensql.py attack [...]    the engine, with arguments
+  python3 gensql.py defense [...]   the defense CLI, with arguments
+  python3 gensql.py learn           what the checks look for
+  python3 gensql.py -h              short help; -hh for all engine options
+
+Engine commands:
+  python3 gensql.py scan   -u URL --batch          detect injection
+  python3 gensql.py dump   -u URL --batch --dump   dump rows
+  python3 gensql.py bypass -u URL --batch          get past a blocking WAF
+  python3 gensql.py recon  -u URL --batch          find endpoints and params
+  python3 gensql.py wizard                         guided questions
+  python3 gensql.py -m urls.txt --batch            scan a list of URLs
 
 Defense commands, if you prefer typing them:
-  python -m defense quick   .                     code + secrets + dependencies
-  python -m defense audit   .                     source code audit
-  python -m defense secrets .                     credentials only
-  python -m defense deps    . --online            dependency versions and CVEs
-  python -m defense web     https://example.com   your own site
-  python -m defense fix     . --apply             verified fixes
-  python -m defense harden  ./hardening-pack      checklist, WAF, server, DB rules
-  python -m defense rules   --explain RULE-ID     explain one rule
-  python -m defense init    .                     config, baseline, CI workflow
-  python -m defense version
+  python3 -m defense quick   .                     code + secrets + dependencies
+  python3 -m defense audit   .                     source code audit
+  python3 -m defense secrets .                     credentials only
+  python3 -m defense deps    . --online            dependency versions and CVEs
+  python3 -m defense web     https://example.com   your own site
+  python3 -m defense fix     . --apply             verified fixes
+  python3 -m defense harden  ./hardening-pack      checklist, WAF, server, DB rules
+  python3 -m defense rules   --explain RULE-ID     explain one rule
+  python3 -m defense init    .                     config, baseline, CI workflow
+  python3 -m defense version
 """
 
 LEARN = """What the checks look for, in plain words
@@ -188,46 +197,152 @@ def defense_menu():
             print("Not a valid option: %r" % choice)
 
 
+ATTACK_GOALS = [
+    ("1", "Quick check", "is the URL injectable?  about 10 s", ["--batch"]),
+    ("2", "Standard scan", "normal depth, safe payloads", ["--batch", "--level", "2", "--risk", "2"]),
+    ("3", "Deep scan", "more parameters, slower", ["--batch", "--level", "4", "--risk", "2"]),
+    ("4", "List databases", "database names only", ["--batch", "--dbs"]),
+    ("5", "Dump one table", "you give the database and the table", None),
+    ("6", "Dump everything", "every database, table and row", ["--batch", "--dump"]),
+    ("7", "WAF bypass", "tamper chain collatediv,randomcase",
+     ["--batch", "--tamper", "collatediv,randomcase"]),
+    ("8", "Stealth scan", "slow and evasive", ["--batch", "--profile", "stealth"]),
+    ("9", "Full pentest", "scan, dump and report", ["--batch", "--profile", "pentest"]),
+    ("10", "Scan a URL list", "one URL per line in a file", None),
+    ("11", "Own options", "type any engine option yourself", None),
+]
+
+
+def _ask_target():
+    # type: () -> str
+    while True:
+        target = _ask("Target URL (blank = back): ")
+        if not target:
+            return ""
+        if not target.lower().startswith(("http://", "https://")):
+            target = "http://" + target
+        return target
+
+
+def _engine_call(arguments):
+    # type: (list) -> int
+    if not os.path.isfile(ATTACK_ENTRY):
+        print("error: engine not found at %s" % ATTACK_ENTRY)
+        return 2
+    try:
+        return subprocess.call([sys.executable, ATTACK_ENTRY] + list(arguments), cwd=REPO_ROOT)
+    except KeyboardInterrupt:
+        print("")
+        return 130
+
+
+def _run_engine(arguments):
+    # type: (list) -> int
+    """Show the exact command, then run it."""
+    shown = "python3 gensql.py " + " ".join(shlex.quote(a) for a in arguments)
+    print("")
+    print("Command: %s" % shown)
+    if not _ask("Run it now? [Y/n]: ").lower().startswith(("n", "no")):
+        code = _engine_call(arguments)
+        print("")
+        print("Finished with exit code %d." % code)
+    print("")
+    print("The same command works in a terminal, from the repository folder.")
+    _ask("Press Enter to continue...")
+    return 0
+
+
+def _extra_options(arguments):
+    # type: (list) -> list
+    """A few optional refinements, each one added only when filled in."""
+    param = _ask("Test only one parameter (blank = all): ")
+    if param:
+        arguments += ["-p", param]
+    cookie = _ask("Session cookie (blank = none): ")
+    if cookie:
+        arguments += ["--cookie", cookie]
+    data = _ask("POST body, e.g. user=a&pass=b (blank = GET only): ")
+    if data:
+        arguments += ["-f", data]
+    report = _ask("Save an HTML report to (blank = no): ")
+    if report:
+        arguments += ["--report", report]
+    return arguments
+
+
 def attack_menu():
     # type: () -> int
     print("")
     print("Attack engine - the scanner in this repository.")
     print("Only run it against systems you own or have written permission to test.")
-    print("Type a target URL, or any options the engine accepts (python gensql.py -h).")
     print("")
-    answer = _ask("Target URL or arguments (blank = the engine's own wizard): ")
-    if not answer:
-        arguments = ["--wizard"]
-    elif answer.lower().startswith(("http://", "https://")):
-        arguments = ["-u", answer]
-    else:
-        try:
-            arguments = shlex.split(answer)
-        except ValueError as error:
-            print("error: could not parse those arguments (%s)" % error)
-            return 2
+    target = _ask_target()
+    if not target:
+        return 0
 
-    if not os.path.isfile(ATTACK_ENTRY):
-        print("error: engine not found at %s" % ATTACK_ENTRY)
-        return 2
-
-    print("")
-    print("Running: %s %s" % (os.path.basename(ATTACK_ENTRY), " ".join(arguments)))
-    try:
-        return subprocess.call([sys.executable, ATTACK_ENTRY] + arguments, cwd=REPO_ROOT)
-    except KeyboardInterrupt:
+    while True:
         print("")
-        return 130
+        print("What do you want to do?")
+        for key, name, note, _ in ATTACK_GOALS:
+            print("  %-2s) %-16s %s" % (key, name, note))
+        print("  0)  Back")
+        choice = _ask("Select [0-11]: ")
+        if choice in ("0", "", "b", "back", "q"):
+            return 0
+
+        goal = dict((key, (name, args)) for key, name, _, args in ATTACK_GOALS).get(choice)
+        if goal is None:
+            print("Not a valid option: %r" % choice)
+            continue
+        name, extra = goal
+
+        if name == "Dump one table":
+            database = _ask("Database name (blank = current): ")
+            table = _ask("Table name: ")
+            if not table:
+                print("A table name is needed.")
+                continue
+            extra = ["--batch"]
+            if database:
+                extra += ["-D", database]
+            extra += ["-T", table, "--dump"]
+        elif name == "Scan a URL list":
+            path = _ask("File with one URL per line: ")
+            if not path or not os.path.isfile(path):
+                print("That file was not found.")
+                continue
+            extra = ["--batch", "-m", path]
+        elif name == "Own options":
+            line = _ask("Options (without the words python3 gensql.py): ")
+            try:
+                extra = shlex.split(line)
+            except ValueError as error:
+                print("error: could not parse those options (%s)" % error)
+                continue
+            if not extra:
+                continue
+
+        if extra in (None, []):
+            continue
+        arguments = ["-u", target] + list(extra)
+        if "-m" not in arguments:
+            arguments = _extra_options(arguments)
+        _run_engine(arguments)
+        if not _ask("Scan another way? [y/N]: ").lower().startswith("y"):
+            return 0
 
 
 def manual_menu():
     # type: () -> int
     print("")
     print("Manual mode - type a command, get the same output as the terminal.")
-    print("Start with the command name, for example:")
+    print("Defense commands:")
     print("  quick .            audit . --reachable-only     secrets .")
     print("  deps . --online    web https://your-site.com    fix . --apply")
     print("  rules --search jwt harden ./pack                version")
+    print("Engine commands:")
+    print("  scan -u http://site/page?id=1        dump -u URL")
+    print("  bypass -u URL                        recon -u URL")
     print("Type 'help' for the full list, 'back' to leave manual mode.")
     while True:
         try:
@@ -243,7 +358,8 @@ def manual_menu():
             print(USAGE)
             continue
         # let people paste the full command if they prefer
-        for prefix in ("python -m defense ", "python3 -m defense ", "defense ", "gensql-defense "):
+        for prefix in ("python3 gensql.py ", "python gensql.py ", "python3 -m defense ",
+                       "python -m defense ", "defense ", "gensql-defense "):
             if line.startswith(prefix):
                 line = line[len(prefix):]
                 break
@@ -252,7 +368,14 @@ def manual_menu():
         except ValueError as error:
             print("could not parse that (%s)" % error)
             continue
-        _call(defense_cli.main, arguments)
+        if arguments and arguments[0].lower() in ("scan", "dump", "bypass", "recon", "wizard"):
+            print("Running: gensql.py %s" % " ".join(arguments))
+            _engine_call(arguments)
+        elif arguments and arguments[0].lower().startswith(("http://", "https://")):
+            print("Running: gensql.py -u %s" % arguments[0])
+            _engine_call(["-u", arguments[0]] + arguments[1:])
+        else:
+            _call(defense_cli.main, arguments)
 
 
 def desktop_app():
@@ -311,8 +434,8 @@ def main(argv=None):
 
     while True:
         print("  1) Defense        audit your own code and your own website")
-        print("  2) Attack engine  scan a target you are allowed to test")
-        print("  3) Manual mode    type the commands yourself")
+        print("  2) Attack engine  guided scan: pick a goal, answer a few questions")
+        print("  3) Manual mode    type defense or engine commands yourself")
         print("  4) Desktop app    open the graphical window")
         print("  5) Learn          what the checks look for")
         print("  6) About")

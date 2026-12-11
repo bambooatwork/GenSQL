@@ -1416,6 +1416,13 @@ def main():
 
 
 if __name__ == "__main__":
+    # -hh means "full engine option list". The GenSQL parser below would read it
+    # as -h and print the short help, so hand it to the engine parser alone.
+    if "-hh" in sys.argv[1:]:
+        from lib.parse.cmdline import cmdLineParser
+        cmdLineParser([sys.argv[0], "-hh"])
+        raise SystemExit(0)
+
     # No arguments (or --menu): show the Attack / Defense menu. Every argument
     # path below is untouched, so "python gensql.py -u URL ..." behaves exactly
     # as it always has.
