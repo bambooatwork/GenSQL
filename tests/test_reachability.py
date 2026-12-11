@@ -201,6 +201,18 @@ class TaintTests(unittest.TestCase):
         self.assertIs(hits[0].extra.get("reachable"), True)
         self.assertEqual(hits[0].extra["taint"]["source"], "request.args")
 
+    def test_inline_suppression_silences_a_raw_api_finding(self):
+        # the raw-API pass is a separate pass from the engine's rule catalogue;
+        # a documented ignore comment has to cover both
+        self._write(
+            "dao.py",
+            'qs = Model.objects.raw("SELECT * FROM t")' "  # gensql-defense: ignore-line SQLI-DJANGO-RAW\n"
+            'other = Model.objects.raw("SELECT * FROM t WHERE a = 1")\n',
+        )
+        findings, _stats = scanner.audit_path(self.tmp)
+        lines = [f.line for f in findings if f.rule == "SQLI-DJANGO-RAW"]
+        self.assertEqual(lines, [2])
+
     def test_parameterised_query_is_not_flagged_at_all(self):
         self._write("dao.py", CLEAN)
         findings, _stats = scanner.audit_path(self.tmp)

@@ -631,11 +631,11 @@ def open_path(path):
     """Open a file or folder in the desktop's default app."""
     try:
         if sys.platform == "darwin":
-            os.system('open "%s"' % path)
+            subprocess.run(["open", path])
         elif os.name == "nt":
             os.startfile(path)  # noqa: S606 - documented Windows API
         else:
-            os.system('xdg-open "%s"' % path)
+            subprocess.run(["xdg-open", path])
     except Exception:  # noqa: BLE001 - opening a folder must never crash the app
         pass
 

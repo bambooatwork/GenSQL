@@ -112,9 +112,9 @@ def defense_menu():
     while True:
         print("")
         print("Defense - checks for your own code and your own site")
-        print("  1) Quick scan        code + secrets + dependencies, one grade")
+        print("  1) Quick scan        code + secrets + dependencies, one grade")  # gensql-defense: ignore-line LOG-SENSITIVE-VALUE
         print("  2) Source audit      every rule, with reachability paths")
-        print("  3) Secrets only      keys, tokens, passwords in the repo")
+        print("  3) Secrets only      keys, tokens, passwords in the repo")  # gensql-defense: ignore-line LOG-SENSITIVE-VALUE
         print("  4) Dependencies      versions with known CVEs")
         print("  5) My website        passive check, no payloads sent")
         print("  6) Fix what is safe  rewrite, verify, show the diff")
@@ -225,7 +225,7 @@ def manual_menu():
     print("")
     print("Manual mode - type a command, get the same output as the terminal.")
     print("Start with the command name, for example:")
-    print("  quick .            audit . --reachable-only     secrets .")
+    print("  quick .            audit . --reachable-only     secrets .")  # gensql-defense: ignore-line LOG-SENSITIVE-VALUE
     print("  deps . --online    web https://your-site.com    fix . --apply")
     print("  rules --search jwt harden ./pack                version")
     print("Type 'help' for the full list, 'back' to leave manual mode.")

@@ -143,7 +143,7 @@ API_RULES = (
         r"\.(?:raw|extra)\s*\(",
         Severity.MEDIUM,
         "Django raw()/extra() bypass the ORM's parameter handling.",
-        "Pass parameters separately: Model.objects.raw('SELECT * FROM t WHERE id = %s', [pk]).",
+        "Pass parameters separately: Model.objects.raw('SELECT * FROM t WHERE id = %s', [pk]).",  # gensql-defense: ignore-line SQLI-DJANGO-RAW
     ),
     (
         "SQLI-RAW-QUERY",
@@ -152,7 +152,7 @@ API_RULES = (
         Severity.MEDIUM,
         "A raw query helper hands your string to the database unchanged.",
         "Use bindings: sequelize.query('... WHERE id = ?', {replacements: [id]}) "
-        "or knex.raw('... WHERE id = ?', [id]).",
+        "or knex.raw('... WHERE id = ?', [id]).",  # gensql-defense: ignore-line SQLI-DJANGO-RAW
     ),
 )
 
@@ -213,6 +213,11 @@ def scan_text(text, language, display_path):
     fix = FIX_BY_LANGUAGE.get(language, GENERIC_FIX)
     findings = []
     seen = set()
+    # inline suppressions are documented as applying to every rule, so this
+    # pass must honour them too, not just the engine's
+    _disabled, suppressions = engine.parse_suppressions(lines)
+    if _disabled:
+        return []
 
     for index, raw_line in enumerate(lines):
         line = raw_line[:MAX_LINE_CHARS]
@@ -230,6 +235,8 @@ def scan_text(text, language, display_path):
             if key in seen:
                 continue
             seen.add(key)
+            if engine._suppressed(suppressions, index + 1, rule):
+                continue
             findings.append(
                 Finding(
                     rule=rule,
@@ -279,6 +286,8 @@ def scan_text(text, language, display_path):
         if key in seen:
             continue
         seen.add(key)
+        if engine._suppressed(suppressions, hit_line, "SQLI-STRING-BUILD"):
+            continue
 
         tainted = bool(TAINT.search(chunk))
         writes = bool(WRITE_STATEMENT.search(chunk))

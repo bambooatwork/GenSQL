@@ -1002,8 +1002,8 @@ def _run_adv_dump(o):
         param  = param_name or (list(qs.keys())[0] if qs else "id")
 
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
+        ctx.check_hostname = False  # gensql-defense: ignore-line CRYPTO-TLS-VERIFY-OFF  (attack engine: targets often use self-signed certs)
+        ctx.verify_mode = ssl.CERT_NONE  # gensql-defense: ignore-line CRYPTO-TLS-VERIFY-OFF  (attack engine: targets often use self-signed certs)
         try: ctx.set_ciphers("DEFAULT:@SECLEVEL=0")
         except Exception: pass
 

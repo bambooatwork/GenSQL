@@ -8,7 +8,7 @@ documented separately and honestly.
 
 | Part | Command | State |
 |------|---------|-------|
-| **Defense** — audit your own code and your own site | `python -m defense` | Complete and tested: 201 tests, every command and report format exercised |
+| **Defense** — audit your own code and your own site | `python -m defense` | Complete and tested: 202 tests, every command and report format exercised |
 | **Attack** — run the engine against a system you are authorised to test | `python gensql.py` | the engine core plus a GenSQL option layer; the optional modules are experimental (see [Attack](#attack)) |
 
 Nothing here is a claim about your security. The defense half reports what it can see;
@@ -239,6 +239,9 @@ password = "..."          # gensql-defense: ignore-line
 query = build()           # gensql-defense: ignore SQLI-STRING-BUILD
 ```
 
+`ignore-line` silences the rule on the comment's own line, and `ignore` the line below;
+both cover every rule, including the raw-API checks.
+
 ```bash
 python -m defense audit . --write-baseline .gensql-defense-baseline.json   # accept today
 python -m defense audit . --baseline .gensql-defense-baseline.json         # only new issues
@@ -335,7 +338,7 @@ CRS 3.3.5 at paranoia level 2 and 3, where rule 942100 blocked every plain boole
 python -m unittest tests.test_defense tests.test_defense_advanced tests.test_report tests.test_advanced_dump
 ```
 
-201 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
+202 tests: the rule engine, secret scanning, dependency audit, report formats, TLS
 handling against a self-signed server, config and baselines, presets, the CLI, the
 JSON report contract used by the REST API, and the advanced dump's boundary, column
 count and row parsing. The ModSecurity rule test skips itself when Apache and
