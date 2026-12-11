@@ -327,6 +327,13 @@ def _build_parser():
         ),
         add_help=False,
         formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "ENGINE OPTIONS NOT LISTED ABOVE (all supported):\n"
+            "  --data  --dbs  --tables  --schema  --current-db  --current-user\n"
+            "  --passwords  --dump-all  --os-shell  --os-pwn  --tor  --check-tor\n"
+            "  --random-agent  --flush-session  --sql-query  --search\n"
+            "  Run 'gensql.py -hh' for the full engine option list.\n"
+        ),
     )
 
     # ── Target ───────────────────────────────────────────────────────────────
