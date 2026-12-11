@@ -139,6 +139,7 @@ class TestKnownTransforms(unittest.TestCase):
         "bluecoat":                  ("1 AND 2=2", "1 AND%092 LIKE 2"),
         "apostrophenullencode":      ("'", "%00%27"),
         "nestedkeywords":            ("1 UNION SELECT 1", "1 UNUNIONION SELSELECTECT 1"),
+        "collatediv":                ("1 AND 1=2", "1 AND(1 COLLATE utf8mb4_bin DIV 2)AND '1"),
     }
 
     def test_transforms(self):

@@ -99,6 +99,7 @@ WAF_BYPASS_TAMPERS = (
     "castprefix",
     "mid2leftright",
     "odbcbrace",
+    "collatediv",
     "equaltolike",
     "between",
     "greatest",
@@ -120,6 +121,7 @@ WAF_BYPASS_TAMPER_CHAINS = (
     ("castprefix", "space2hash"),
     ("mid2leftright", "versionedkeywords"),
     ("odbcbrace", "randomcase"),
+    ("collatediv", "randomcase"),
 )
 
 # Maximum number of candidate tamper (chains) trialled during automatic WAF-bypass
