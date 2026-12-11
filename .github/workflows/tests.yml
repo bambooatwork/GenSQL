@@ -175,6 +175,15 @@ jobs:
       - name: README matches the code
         run: python tools/check_readme.py
 
+      - name: Install ModSecurity
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends apache2 libapache2-mod-security2
+
+      - name: Generated ModSecurity rules load
+        # Apache compiles every rule pattern here. A bad escape fails the job.
+        run: python tools/check_modsecurity_rules.py
+
   end-to-end:
     # Runs the full scan suite against the bundled vulnerable server. It takes
     # 8-25 minutes, needs a terminal for stdin, and fails on hosted runners for
