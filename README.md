@@ -7,7 +7,7 @@ GenSQL is a security toolkit with two halves:
 | Half | What it does | How to start it |
 |------|--------------|-----------------|
 | **Attack engine** | Finds and dumps SQL injection on a system you own or have written permission to test. | `python3 gensql.py` then pick **2** |
-| **Defense** | Checks your own code and your own website for common weaknesses and tells you how to fix them. | `python3 gensql.py` then pick **1** |
+| **Defense** | Checks your own code and your own website for common weaknesses and tells you how to fix them. Tested by 202 tests, covering every command and report format. | `python3 gensql.py` then pick **1** |
 
 You can work in a **menu** (pick numbers, answer a few questions) or with
 **commands** directly. The menu shows the exact command before it runs, so you
@@ -419,6 +419,9 @@ password = "..."          # gensql-defense: ignore-line
 query = build()           # gensql-defense: ignore SQLI-STRING-BUILD
 ```
 
+`ignore-line` silences the rule on the comment's own line, and `ignore` the line below;
+both cover every rule, including the raw-API checks.
+
 ```bash
 python3 -m defense audit . --write-baseline .gensql-defense-baseline.json   # accept today
 python3 -m defense audit . --baseline .gensql-defense-baseline.json         # only new issues
@@ -494,7 +497,11 @@ WAF.
 (MySQL) rewrites every single-quoted literal as a hex literal
 (`'admin'` → `0x61646d696e`); `sleep2benchmark` (MySQL) replaces `SLEEP(n)` with
 `BENCHMARK(n*1000000, MD5(1))` where SLEEP is filtered but BENCHMARK is not -
-the delay is approximate, not equal to n seconds.
+the delay is approximate, not equal to n seconds. `collatediv`
+(MySQL/MariaDB) rewrites a numeric boolean comparison as
+`AND(min COLLATE utf8mb4_bin DIV max)`. It is the one bypass in this build
+measured against a live WAF: MariaDB 11.4.2 behind OWASP CRS 3.3.5 at paranoia
+levels 2 and 3, where rule 942100 blocked every plain boolean payload.
 
 ### WAF lab
 
@@ -521,7 +528,7 @@ silently dropped.
 python3 -m unittest tests.test_defense tests.test_defense_advanced tests.test_report tests.test_advanced_dump
 ```
 
-201 tests: the rule engine, secret scanning, dependency audit, report formats,
+202 tests: the rule engine, secret scanning, dependency audit, report formats,
 TLS handling against a self-signed server, config and baselines, presets, the
 CLI, the JSON report contract used by the REST API, and the advanced dump's
 boundary, column count and row parsing. The ModSecurity rule test skips itself

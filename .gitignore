@@ -48,6 +48,8 @@ gensql_report.md
 *.bak
 *.tmp
 gensql_dump.checkpoint
+.coverage
+.coverage.*
 
 # GenSQL Defense generated reports
 *-report.html

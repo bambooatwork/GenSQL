@@ -104,8 +104,8 @@ def _build_opener(insecure, recorder):
     handlers = [recorder]
     if insecure:
         context = ssl.create_default_context()
-        context.check_hostname = False
-        context.verify_mode = ssl.CERT_NONE
+        context.check_hostname = False  # gensql-defense: ignore-line CRYPTO-TLS-VERIFY-OFF  (explicit --insecure opt-in)
+        context.verify_mode = ssl.CERT_NONE  # gensql-defense: ignore-line CRYPTO-TLS-VERIFY-OFF  (explicit --insecure opt-in)
         handlers.append(urllib.request.HTTPSHandler(context=context))
     return urllib.request.build_opener(*handlers)
 
@@ -190,8 +190,8 @@ def _tls_probe(host, port, timeout):
         info["verify_error"] = str(error)
         # Retry without verification so we can still describe the certificate.
         fallback = ssl.create_default_context()
-        fallback.check_hostname = False
-        fallback.verify_mode = ssl.CERT_NONE
+        fallback.check_hostname = False  # gensql-defense: ignore-line CRYPTO-TLS-VERIFY-OFF  (read-only cert description, no data sent)
+        fallback.verify_mode = ssl.CERT_NONE  # gensql-defense: ignore-line CRYPTO-TLS-VERIFY-OFF  (read-only cert description, no data sent)
         try:
             version, cipher, cert, der = handshake(fallback)
             info["unverified"] = True
@@ -229,8 +229,8 @@ def _decode_server_cert(host, port, timeout):
     # type: (str, int, float) -> Dict[str, object]
     """Certificate details when the chain does not verify."""
     fallback = ssl.create_default_context()
-    fallback.check_hostname = False
-    fallback.verify_mode = ssl.CERT_NONE
+    fallback.check_hostname = False  # gensql-defense: ignore-line CRYPTO-TLS-VERIFY-OFF  (read-only cert description, no data sent)
+    fallback.verify_mode = ssl.CERT_NONE  # gensql-defense: ignore-line CRYPTO-TLS-VERIFY-OFF  (read-only cert description, no data sent)
     try:
         with socket.create_connection((host, port), timeout=timeout) as raw:
             with fallback.wrap_socket(raw, server_hostname=host) as tls:
