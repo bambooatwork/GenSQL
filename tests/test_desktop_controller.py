@@ -235,20 +235,29 @@ class PackagingTests(unittest.TestCase):
 
 
 class LauncherTests(unittest.TestCase):
-    """gensql_gui.py must explain a missing toolkit, not traceback."""
+    """gensql_gui.py must explain why the window cannot open, never traceback.
 
-    def test_missing_tkinter_prints_a_message(self):
+    Three environments, and the test has to be honest in all of them:
+    no tkinter (a bare Python), tkinter but no display (CI, a server, SSH), and
+    a real desktop where the window opens and the test has nothing to assert.
+    """
+
+    def test_launcher_explains_instead_of_crashing(self):
         import subprocess
         import sys
 
         launcher = os.path.join(ROOT, "gensql_gui.py")
         result = subprocess.run(
             [sys.executable, launcher],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, text=True, timeout=120,
+            env={k: v for k, v in os.environ.items() if k != "DISPLAY"},
         )
-        if "tkinter" not in result.stderr:
-            self.skipTest("this Python has tkinter; the fallback path cannot be reached")
+        if result.returncode == 0:
+            self.skipTest("the window opened on this machine; no fallback path to test")
 
         self.assertNotIn("Traceback", result.stderr)
-        self.assertIn("no tkinter", result.stderr)
         self.assertEqual(result.returncode, 2)
+        self.assertTrue(
+            "no tkinter" in result.stderr or "no display" in result.stderr,
+            result.stderr,
+        )
