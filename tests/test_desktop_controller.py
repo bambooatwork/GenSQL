@@ -232,3 +232,38 @@ class PackagingTests(unittest.TestCase):
     def test_refuses_off_windows(self):
         module = self._module()
         self.assertEqual(module.main([]), 1)
+
+
+class LauncherTests(unittest.TestCase):
+    """gensql_gui.py must explain why the window cannot open, never traceback.
+
+    Three environments, and the test has to be honest in all of them:
+    no tkinter (a bare Python), tkinter but no display (CI, a server, SSH), and
+    a real desktop where the window opens and the test has nothing to assert.
+    """
+
+    def test_launcher_explains_instead_of_crashing(self):
+        import subprocess
+        import sys
+
+        launcher = os.path.join(ROOT, "gensql_gui.py")
+        try:
+            result = subprocess.run(
+                [sys.executable, launcher],
+                capture_output=True, text=True, timeout=20,
+                env={k: v for k, v in os.environ.items() if k != "DISPLAY"},
+            )
+        except subprocess.TimeoutExpired:
+            # a machine with a real desktop: the window opened and is waiting for
+            # input, so there is no fallback path to assert on here
+            self.skipTest("the window opened on this machine; no fallback path to test")
+
+        if result.returncode == 0:
+            self.skipTest("the window opened on this machine; no fallback path to test")
+
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.returncode, 2)
+        self.assertTrue(
+            "no tkinter" in result.stderr or "no display" in result.stderr,
+            result.stderr,
+        )
