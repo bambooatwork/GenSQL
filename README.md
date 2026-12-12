@@ -217,6 +217,37 @@ python3 gensql.py -u "http://site/page?id=1" --batch --tamper "collatediv,random
 python3 gensql.py -m urls.txt --batch
 ```
 
+### What the privacy options hide
+
+GenSQL is **not** an anonymity tool. It does not make you untraceable.
+`--tor`, `--proxy` and `--random-agent` change part of the traffic. They do not
+change who you are.
+
+| Option | Hides | Does not hide |
+|--------|-------|---------------|
+| `--tor` | Your IP address at the target, when Tor works and is not blocked. | Your IP address from your internet provider. That you use Tor. Your actions. |
+| `--proxy` | Your IP address at the target, if the proxy is honest and does not leak. | Your IP address from the proxy owner. Your IP address from your internet provider. |
+| `--proxy-file` | A single IP pattern across many requests. | Your traffic from the proxy owners. Requests that fail over and leak. |
+| `--random-agent` | A constant browser name that marks your requests. | Your IP address. Timing, payload style or other patterns. |
+
+Still visible to the target and to others:
+
+- The target's web server and WAF log your IP, time, URL, payload and headers.
+- Your internet provider sees the connection to Tor or the proxy, and its timing and size.
+- Free or public proxies can log your traffic and sell it.
+- Your machine can link the scan to you: cookies, logins, shell history, saved sessions and the report file from `--report`.
+- Behaviour can link scans: request rate, payload style, browser fingerprint.
+- The law. Unauthorised scanning is a crime in most countries, whatever tools you use.
+
+To lower the risk (not remove it):
+
+```bash
+python3 gensql.py -u "http://target/page?id=1" --batch --tor --check-tor --random-agent --delay 1
+python3 gensql.py -u "http://target/page?id=1" --batch --proxy http://127.0.0.1:8080 --random-agent
+```
+
+Use these options only on systems you own or have written permission to test.
+
 ### Defense
 
 ```bash
