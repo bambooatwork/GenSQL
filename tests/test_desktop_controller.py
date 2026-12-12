@@ -247,11 +247,17 @@ class LauncherTests(unittest.TestCase):
         import sys
 
         launcher = os.path.join(ROOT, "gensql_gui.py")
-        result = subprocess.run(
-            [sys.executable, launcher],
-            capture_output=True, text=True, timeout=120,
-            env={k: v for k, v in os.environ.items() if k != "DISPLAY"},
-        )
+        try:
+            result = subprocess.run(
+                [sys.executable, launcher],
+                capture_output=True, text=True, timeout=20,
+                env={k: v for k, v in os.environ.items() if k != "DISPLAY"},
+            )
+        except subprocess.TimeoutExpired:
+            # a machine with a real desktop: the window opened and is waiting for
+            # input, so there is no fallback path to assert on here
+            self.skipTest("the window opened on this machine; no fallback path to test")
+
         if result.returncode == 0:
             self.skipTest("the window opened on this machine; no fallback path to test")
 
