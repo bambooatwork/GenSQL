@@ -3,6 +3,11 @@
 The window is one Tkinter app (`desktop/app.py`); it runs unchanged on macOS,
 Windows and Linux, and follows the OS light/dark theme.
 
+It has two tabs: Defense and Attack. The Attack tab starts `gensql.py` from the
+repository as a separate program, so it works when you run the app from the
+source folder. The packaged `.app` and `.exe` below bundle only the defense
+modules; keep the repository if you need the attack tab.
+
 | Platform | Run from source | Build a package |
 |----------|-----------------|-----------------|
 | macOS | `python3 gensql_gui.py` | `bash tools/build_macos.sh` → `.app` + `.dmg` |
@@ -35,7 +40,7 @@ That script:
 1. installs PyInstaller into your Python,
 2. builds `dist/GenSQL Defense.app` (bundles Python, Tk and the `defense`
    package, so the Mac it runs on needs nothing installed),
-3. wraps it in `dist/GenSQL-Defense-1.1.0.dmg`.
+3. wraps it in `dist/GenSQL-Defense-<version>.dmg`.
 
 Install: open the `.dmg`, drag **GenSQL Defense** into **Applications**.
 
@@ -106,8 +111,8 @@ Requires an Apple Developer ID certificate and an app-specific password:
 
 ```bash
 codesign --deep --force --options runtime --sign "Developer ID Application: Your Name (TEAMID)" "dist/GenSQL Defense.app"
-xcrun notarytool submit "dist/GenSQL-Defense-1.1.0.dmg" --apple-id you@example.com --team-id TEAMID --password app-specific-password --wait
-xcrun stapler staple "dist/GenSQL-Defense-1.1.0.dmg"
+xcrun notarytool submit "dist/GenSQL-Defense-<version>.dmg" --apple-id you@example.com --team-id TEAMID --password app-specific-password --wait
+xcrun stapler staple "dist/GenSQL-Defense-<version>.dmg"
 ```
 
 ## Troubleshooting

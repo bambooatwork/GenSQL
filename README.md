@@ -282,16 +282,29 @@ Type `help` for the command list, `back` to return to the menu.
 
 ## Desktop app
 
-A window over the defense checks, for macOS, Windows and Linux:
+One window for both halves of the toolkit, for macOS, Windows and Linux:
 
 ```bash
 python3 gensql_gui.py
 ```
 
-Choose a mode on the left, point it at your project folder or your own site,
-press **Run**. Findings fill the table; click one to read what it means and how
-to fix it. Save the report as HTML, JSON, SARIF, Markdown or CSV from the File
-menu.
+**Defense** (the tab on the left): choose a mode, point it at your project
+folder or your own site, press **Run**. Findings fill the table; click one to
+read what it means and how to fix it. Save the report as HTML, JSON, SARIF,
+Markdown or CSV from the File menu.
+
+The window is blue on the Defense tab and red on the Attack tab. When you
+switch, the colour and the underline glide across.
+
+**Attack**: choose a goal, type the target address, tick the permission box and
+press **Run**. The console shows the live engine output. The table lists what
+the engine found: the parameter, the injection type, the technique and payload,
+the database and its banner, and the request count. **Stop** ends a run;
+**Copy command** shows the same command for a terminal; **Save log** writes the
+console to a file.
+
+Use the attack tab only on systems you own or have written permission to test.
+The permission box must be ticked; the window does not start without it.
 
 ### macOS .app + .dmg, Windows .exe
 
@@ -309,7 +322,9 @@ SmartScreen → **More info** → **Run anyway**. Build details, universal binar
 icons, notarisation and the optional Inno Setup installer:
 [`tools/build.md`](tools/build.md).
 
-The window covers the defense checks. The engine stays a command-line tool.
+The packaged builds cover the defense tab. The attack tab needs the source
+folder, because it starts `gensql.py` as a separate program. Run
+`python3 gensql_gui.py` from the repository to use both tabs.
 
 ---
 

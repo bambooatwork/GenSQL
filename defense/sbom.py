@@ -83,7 +83,7 @@ def build(root, excludes=(), name=None):
         "serialNumber": "urn:uuid:%s" % uuid.uuid4(),
         "version": 1,
         "metadata": {
-            "tools": [{"vendor": "GenSQL", "name": "gensql-defense", "version": "1.1.0"}],
+            "tools": [{"vendor": "GenSQL", "name": "gensql-defense", "version": "1.2.0"}],
             "component": {"type": "application", "name": project, "version": "0.0.0"},
         },
         "components": [

@@ -25,7 +25,7 @@ def _program_name():
 
 
 PROG = _program_name()
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 REPORT_FORMATS = outputs.FORMATS
 
