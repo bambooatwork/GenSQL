@@ -232,3 +232,23 @@ class PackagingTests(unittest.TestCase):
     def test_refuses_off_windows(self):
         module = self._module()
         self.assertEqual(module.main([]), 1)
+
+
+class LauncherTests(unittest.TestCase):
+    """gensql_gui.py must explain a missing toolkit, not traceback."""
+
+    def test_missing_tkinter_prints_a_message(self):
+        import subprocess
+        import sys
+
+        launcher = os.path.join(ROOT, "gensql_gui.py")
+        result = subprocess.run(
+            [sys.executable, launcher],
+            capture_output=True, text=True, timeout=60,
+        )
+        if "tkinter" not in result.stderr:
+            self.skipTest("this Python has tkinter; the fallback path cannot be reached")
+
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertIn("no tkinter", result.stderr)
+        self.assertEqual(result.returncode, 2)
