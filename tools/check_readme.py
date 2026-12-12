@@ -18,6 +18,7 @@ TESTS = (
     "tests.test_desktop_controller",
     "tests.test_reachability",
     "tests.test_advanced_dump",
+    "tests.test_boolbitwise",
 )
 
 
