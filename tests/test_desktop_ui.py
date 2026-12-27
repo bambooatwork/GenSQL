@@ -50,7 +50,7 @@ class ThemeMathTests(unittest.TestCase):
 
     def test_every_text_colour_reads_clearly(self):
         for name, palette in theme.PALETTES.items():
-            surface, background = palette["surface"], palette["bg"]
+            surface = palette["surface"]
             for key in ("fg", "fg_muted", "accent", "attack_text", "success", "warning"):
                 self.assertGreaterEqual(
                     theme.contrast(palette[key], surface), 4.5,
