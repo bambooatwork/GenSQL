@@ -5,6 +5,7 @@ import queue
 import subprocess
 import sys
 import threading
+import time
 import traceback
 
 import tkinter as tk
@@ -107,8 +108,14 @@ class App(tk.Tk, widgets.Animated):
         super().__init__()
         self._anim_init()
         self.title(APP_NAME)
-        self.geometry("1320x880")
-        self.minsize(1180, 760)
+        # Fit smaller laptop screens: a window taller than the screen cannot be used.
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        width = max(980, min(1320, screen_width - 80))
+        height = max(660, min(880, screen_height - 120))
+        self._window_size = (width, height)
+        self.geometry("%dx%d" % self._window_size)
+        self.minsize(min(1180, width), min(760, height))
 
         # themed-widget registries
         self._themed = []
@@ -632,8 +639,8 @@ class App(tk.Tk, widgets.Animated):
 
     def _centre(self):
         self.update_idletasks()
-        width = self.winfo_width() or 1280
-        height = self.winfo_height() or 840
+        width = self.winfo_width() or self._window_size[0]
+        height = self.winfo_height() or self._window_size[1]
         x = max(0, (self.winfo_screenwidth() - width) // 2)
         y = max(0, (self.winfo_screenheight() - height) // 2 - 20)
         self.geometry("+%d+%d" % (x, y))
@@ -1021,10 +1028,17 @@ class App(tk.Tk, widgets.Animated):
                     self._attack_failed(payload)
         except queue.Empty:
             pass
-        try:
-            self.after(90, self._drain)
-        except tk.TclError:
-            pass
+        except Exception:  # noqa: BLE001 - one bad message must not stop the pump
+            try:
+                self._log("window update failed: %s" % traceback.format_exc(limit=1))
+            except tk.TclError:
+                pass
+        finally:
+            # Always reschedule, or the window stops reading worker messages.
+            try:
+                self.after(90, self._drain)
+            except tk.TclError:
+                pass
 
     def _done(self, result):
         self.result = result
@@ -1294,10 +1308,11 @@ class App(tk.Tk, widgets.Animated):
         self.target_error = self._label(label_row, "", font_key="small", fg="danger",
                                         bg="surface", anchor="e")
         self.target_error.grid(row=0, column=1, sticky="e")
-        self.target_entry = RoundedEntry(tb, palette, fonts, textvariable=self.target_url,
-                                         bg_key="surface", height=34, width=620)
-        self.target_entry.grid(row=1, column=0, sticky="ew", pady=(4, 0))
-        self._add_custom(self.target_entry)
+        self.attack_target_entry = RoundedEntry(tb, palette, fonts,
+                                                textvariable=self.target_url,
+                                                bg_key="surface", height=34, width=620)
+        self.attack_target_entry.grid(row=1, column=0, sticky="ew", pady=(4, 0))
+        self._add_custom(self.attack_target_entry)
         self.permission_check = Toggle(
             tb, self.authorised,
             "I own this system, or I have written permission to test it.",
@@ -1377,7 +1392,7 @@ class App(tk.Tk, widgets.Animated):
                                         bg_key="surface", height=34, width=150)
         self.proxy_entry.grid(row=0, column=3, sticky="w")
         self._add_custom(self.proxy_entry)
-        self._label(row_b, "Database", font_key="small_bold", fg="fg_muted",
+        self._label(row_b, "Database type", font_key="small_bold", fg="fg_muted",
                     bg="surface").grid(row=0, column=4, sticky="w", padx=(10, 6))
         ttk.Combobox(row_b, textvariable=self.dbms, values=DBMS_CHOICES, state="readonly",
                      width=14).grid(row=0, column=5, sticky="w")
@@ -1586,7 +1601,9 @@ class App(tk.Tk, widgets.Animated):
         if self.save_attack_report.get():
             folder = self.out_dir.get().strip()
             if folder:
-                report = os.path.join(folder, "gensql-attack-report.html")
+                # A new name per run, so an older report is never overwritten.
+                report = os.path.join(
+                    folder, "gensql-attack-report-%s.html" % time.strftime("%Y%m%d-%H%M%S"))
         return AttackRequest(
             goal=self.attack_goal.get(),
             url=self.target_url.get().strip(),
@@ -1754,8 +1771,11 @@ class App(tk.Tk, widgets.Animated):
         self._show_attack_empty("No results yet", "Run the engine to see findings here.")
 
     def copy_command(self):
+        if not self.authorised.get():
+            messagebox.showwarning(
+                APP_NAME, "Tick the permission box before you copy or run a command.")
+            return
         request = self._attack_request()
-        request.authorised = True
         try:
             text = attack.command_text(attack.build_command(request))
         except ValueError as error:
@@ -1811,8 +1831,14 @@ class App(tk.Tk, widgets.Animated):
 
 def _console_tag(line):
     text = str(line)
+    lowered = text.lower()
     if "[ERROR]" in text or "[CRITICAL]" in text:
         return "error"
+    # A negative result must not look green, even though it contains "injectable".
+    for marker in ("does not seem to be injectable", "not injectable", "not vulnerable",
+                   "no injection", "not found"):
+        if marker in lowered:
+            return "muted"
     if "[WARNING]" in text:
         return "warn"
     if "[ + ]" in text or "injectable" in text or "vulnerable" in text \

@@ -215,7 +215,6 @@ class WindowDesignTests(unittest.TestCase):
         app = self.app
         app.mode.set("web")
         app._on_mode_change()
-        app.target_entry.configure(textvariable=app.url)
         app.update()
         app.url.set("https://example.test")
         self.assertEqual(app.target_entry.entry.get(), "https://example.test")
@@ -382,6 +381,8 @@ class WindowDesignTests(unittest.TestCase):
 
     def test_minimum_size_keeps_panes_usable(self):
         app = self.app
+        if tkinter.TkVersion < 8.6:
+            self.skipTest("Apple Tk 8.5 hangs when a window is shown on macOS 14 and later")
         app.deiconify()
         try:
             app.geometry("1180x760")

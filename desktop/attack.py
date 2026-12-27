@@ -354,7 +354,11 @@ def _stop(child):
         if os.name != "nt":
             os.killpg(os.getpgid(child.pid), signal.SIGTERM)
         else:
-            child.terminate()
+            # The engine starts child processes; stop the whole tree, not just the parent.
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(child.pid)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
+            )
     except Exception:  # noqa: BLE001 - the process may already be gone
         try:
             child.terminate()
@@ -384,6 +388,11 @@ def run(request, emit=None, cancel=None, python=None, engine=None, cwd=None):
     options = {}
     if os.name != "nt":
         options["start_new_session"] = True
+    else:
+        # A separate process group, so Stop can reach the engine's children too.
+        group_flag = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        if group_flag:
+            options["creationflags"] = group_flag
 
     try:
         child = subprocess.Popen(
