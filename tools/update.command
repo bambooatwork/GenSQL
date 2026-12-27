@@ -64,7 +64,7 @@ if "$PY" -c "import tkinter" >/dev/null 2>&1; then
   exec "$PY" gensql_gui.py
 else
   echo "tkinter is missing from this python3, so the window cannot open."
-  echo "Install the python.org build, or: brew install python-tk@3.12"
+  echo "Install the python.org build, or: brew install python-tk"
   echo "You can still use the command line:"
   echo "  $PY -m defense quick ."
   read -r -p "Press Enter to close..."

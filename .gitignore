@@ -1,5 +1,6 @@
 # Python
 __pycache__/
+*.spec
 *.py[cod]
 *.pyo
 *.pyd

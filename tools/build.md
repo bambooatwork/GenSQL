@@ -3,10 +3,9 @@
 The window is one Tkinter app (`desktop/app.py`); it runs unchanged on macOS,
 Windows and Linux, and follows the OS light/dark theme.
 
-It has two tabs: Defense and Attack. The Attack tab starts `gensql.py` from the
-repository as a separate program, so it works when you run the app from the
-source folder. The packaged `.app` and `.exe` below bundle only the defense
-modules; keep the repository if you need the attack tab.
+It has two tabs: Defense and Attack. The Attack tab runs the GenSQL engine
+inside the app, so both tabs work in the packaged `.app` and `.exe` as well as
+from the source folder.
 
 | Platform | Run from source | Build a package |
 |----------|-----------------|-----------------|
@@ -26,7 +25,11 @@ python3 gensql_gui.py
 ```
 
 Needs Python 3.9+ with tkinter. The python.org installer includes it; with
-Homebrew, add it: `brew install python-tk@3.12`.
+Homebrew, add it: `brew install python-tk`.
+
+On macOS 14 and later, Apple's Tk 8.5 (the system Python 3.9) no longer opens a
+window - it hangs or paints a black one. The launcher detects that and switches
+to any other installed Python with a current Tk (Homebrew or python.org).
 
 ## 2. As a .app and a .dmg (one command)
 
@@ -37,10 +40,12 @@ bash tools/build_macos.sh
 
 That script:
 
-1. installs PyInstaller into your Python,
-2. builds `dist/GenSQL Defense.app` (bundles Python, Tk and the `defense`
+1. picks a Python whose Tk is 8.6 or newer,
+2. installs PyInstaller in a build-only virtual environment,
+3. builds `dist/GenSQL Defense.app` (bundles Python, Tk and the `defense`
    package, so the Mac it runs on needs nothing installed),
-3. wraps it in `dist/GenSQL-Defense-<version>.dmg`.
+4. copies the attack engine next to the app executable so the Attack tab works,
+5. wraps it in `dist/GenSQL-Defense-<version>.dmg`.
 
 Install: open the `.dmg`, drag **GenSQL Defense** into **Applications**.
 
@@ -121,7 +126,9 @@ xcrun stapler staple "dist/GenSQL-Defense-<version>.dmg"
 |---------|-------|
 | `ModuleNotFoundError: desktop` when launching | run from the repo root, or use the launcher `gensql_gui.py`, which sets the path |
 | App opens then closes instantly | build it with `--windowed` (the script does); check `Console.app` for the crash |
-| "python3 has no tkinter" | install the python.org build, or `brew install python-tk@3.12` |
+| "python3 has no tkinter" | install the python.org build, or `brew install python-tk` |
+| Black window or hangs on macOS 14+ | Apple's Tk 8.5; install `brew install python-tk` (or the python.org Python), the launcher then switches to it |
+| Attack tab says the engine is missing | run from the source folder, or rebuild with `bash tools/build_macos.sh` / `python tools\build_windows.py` (which copy the engine into the bundle) |
 | Gatekeeper: "cannot be opened because the developer cannot be verified" | right-click → Open, or the `xattr` command above |
 | Blank window on a Retina screen | already handled (`NSHighResolutionCapable`); update to the current script |
 | Windows: "python is not recognised" | re-run the python.org installer and tick "Add python.exe to PATH" |

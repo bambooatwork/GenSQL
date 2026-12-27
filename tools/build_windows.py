@@ -9,6 +9,10 @@ import sys
 
 APP_NAME = "GenSQL Defense"
 BUNDLE_ID = "com.bambooatwork.gensql.defense"
+ENGINE_ITEMS = (
+    "gensql.py", "gensql_core.py", "gensql.conf",
+    "lib", "plugins", "data", "tamper", "extra", "thirdparty",
+)
 
 
 def project_root():
@@ -26,6 +30,29 @@ def app_version(root):
     return match.group(1) if match else "0.0.0"
 
 
+_ENGINE_IMPORTS = {}
+
+
+def engine_imports(root):
+    # type: (str) -> list
+    """Standard-library modules the attack engine needs inside the bundle."""
+    if root in _ENGINE_IMPORTS:
+        return _ENGINE_IMPORTS[root]
+    script = os.path.join(root, "tools", "engine_imports.py")
+    names = []
+    try:
+        result = subprocess.run(
+            [sys.executable, script], cwd=root, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, timeout=300,
+        )
+        if result.returncode == 0:
+            names = [line.strip() for line in result.stdout.decode("utf-8", "replace").splitlines() if line.strip()]
+    except (OSError, subprocess.SubprocessError):
+        names = []
+    _ENGINE_IMPORTS[root] = names
+    return names
+
+
 def build_command(root, onefile=False):
     # type: (str, bool) -> list
     """The PyInstaller invocation, kept separate so it can be checked."""
@@ -35,6 +62,10 @@ def build_command(root, onefile=False):
         "--name", APP_NAME,
         "--windowed",
         "--collect-submodules", "defense",
+        "--collect-submodules", "lib",
+        "--collect-submodules", "plugins",
+        "--collect-submodules", "extra",
+        "--collect-submodules", "thirdparty",
         "--hidden-import", "defense.secrets",
         "--hidden-import", "defense.scanner",
         "--hidden-import", "defense.outputs",
@@ -42,6 +73,8 @@ def build_command(root, onefile=False):
         "--hidden-import", "defense.autofix",
         "--hidden-import", "defense.taint",
     ]
+    for name in engine_imports(root):
+        command += ["--hidden-import", name]
     icon = os.path.join(root, "tools", "icon.ico")
     if os.path.isfile(icon):
         command += ["--icon", icon]
@@ -49,6 +82,23 @@ def build_command(root, onefile=False):
         command.append("--onefile")
     command.append(os.path.join(root, "gensql_gui.py"))
     return command
+
+
+def copy_engine(root, destination):
+    # type: (str, str) -> list
+    """Put the attack engine next to the window so the Attack tab works there."""
+    copied = []
+    for name in ENGINE_ITEMS:
+        source = os.path.join(root, name)
+        if not os.path.exists(source):
+            continue
+        target = os.path.join(destination, name)
+        if os.path.isdir(source):
+            shutil.copytree(source, target, dirs_exist_ok=True)
+        else:
+            shutil.copy2(source, target)
+        copied.append(name)
+    return copied
 
 
 def main(argv=None):
@@ -100,6 +150,14 @@ def main(argv=None):
     if not os.path.isfile(target):
         print("error: the build finished but %s is missing" % target, file=sys.stderr)
         return 2
+
+    print("==> adding the attack engine")
+    copied = copy_engine(root, os.path.dirname(target))
+    if copied:
+        print("    " + ", ".join(copied))
+    else:
+        print("    warning: the engine files were not found; the Attack tab needs the source folder",
+              file=sys.stderr)
 
     print("")
     print("Done.")

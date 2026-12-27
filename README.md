@@ -313,8 +313,8 @@ bash tools/build_macos.sh              # macOS: dist/GenSQL Defense.app + .dmg
 python tools\build_windows.py          # Windows: dist\GenSQL Defense\GenSQL Defense.exe
 ```
 
-Both bundle Python and Tk, so the machine they run on needs nothing installed,
-and both follow the OS light/dark theme.
+Both bundle Python, Tk and the attack engine, so the machine they run on needs
+nothing installed, and both follow the OS light/dark theme.
 
 Neither build is signed. On macOS the first launch is right-click → **Open** (or
 `xattr -dr com.apple.quarantine "/Applications/GenSQL Defense.app"`); on Windows,
@@ -322,9 +322,10 @@ SmartScreen → **More info** → **Run anyway**. Build details, universal binar
 icons, notarisation and the optional Inno Setup installer:
 [`tools/build.md`](tools/build.md).
 
-The packaged builds cover the defense tab. The attack tab needs the source
-folder, because it starts `gensql.py` as a separate program. Run
-`python3 gensql_gui.py` from the repository to use both tabs.
+On macOS 14 and later Apple's Tk 8.5 (the system Python's) no longer opens a
+window. Run the app with a Python that has a current Tk (`brew install
+python-tk`, or the python.org installer), or let the launcher switch to one
+automatically when it finds it: `python3 gensql_gui.py`.
 
 ---
 
@@ -574,7 +575,7 @@ silently dropped.
 python3 -m unittest tests.test_defense tests.test_defense_advanced tests.test_report tests.test_advanced_dump
 ```
 
-212 tests: the rule engine, secret scanning, dependency audit, report formats,
+217 tests: the rule engine, secret scanning, dependency audit, report formats,
 TLS handling against a self-signed server, config and baselines, presets, the
 CLI, the JSON report contract used by the REST API, and the advanced dump's
 boundary, column count and row parsing. The ModSecurity rule test skips itself

@@ -233,6 +233,20 @@ class PackagingTests(unittest.TestCase):
         module = self._module()
         self.assertEqual(module.main([]), 1)
 
+    def test_engine_files_are_part_of_the_windows_build(self):
+        module = self._module()
+        for name in ("gensql.py", "gensql_core.py", "lib", "plugins", "data", "tamper", "extra"):
+            self.assertIn(name, module.ENGINE_ITEMS)
+        command = module.build_command(ROOT)
+        self.assertIn("lib", command)
+
+    def test_the_bundle_carries_the_engines_dynamic_stdlib_imports(self):
+        module = self._module()
+        names = module.engine_imports(ROOT)
+        self.assertIn("html.parser", names)
+        self.assertIn("sqlite3", names)
+        self.assertIn("html.parser", module.build_command(ROOT))
+
 
 class LauncherTests(unittest.TestCase):
     """gensql_gui.py must explain why the window cannot open, never traceback.
@@ -261,9 +275,55 @@ class LauncherTests(unittest.TestCase):
         if result.returncode == 0:
             self.skipTest("the window opened on this machine; no fallback path to test")
 
+        if result.returncode == -6:
+            # Tk aborted at the C level: this session cannot reach the window
+            # server (a sandboxed run), which no Python code can catch.
+            self.skipTest("Tk aborted here: no window-server access in this session")
+
         self.assertNotIn("Traceback", result.stderr)
         self.assertEqual(result.returncode, 2)
         self.assertTrue(
             "no tkinter" in result.stderr or "no display" in result.stderr,
             result.stderr,
         )
+
+    def test_launcher_skips_a_python_with_old_tk(self):
+        from unittest import mock
+
+        import gensql_gui
+
+        versions = {"old": 8.5, "new": 9.1}
+        with mock.patch.object(gensql_gui, "_candidates", return_value=["old", "new"]), \
+                mock.patch.object(gensql_gui, "_tk_version_of",
+                                  side_effect=lambda path: versions.get(path)), \
+                mock.patch.object(gensql_gui.sys, "executable", "old"):
+            self.assertEqual(gensql_gui.working_python(), "new")
+
+    def test_launcher_has_no_replacement_when_only_old_tk_exists(self):
+        from unittest import mock
+
+        import gensql_gui
+
+        with mock.patch.object(gensql_gui, "_candidates", return_value=["old", "broken"]), \
+                mock.patch.object(gensql_gui, "_tk_version_of",
+                                  side_effect=lambda path: 8.5 if path == "broken" else None), \
+                mock.patch.object(gensql_gui.sys, "executable", "old"):
+            self.assertIsNone(gensql_gui.working_python())
+
+    def test_engine_mode_hands_over_to_the_engine(self):
+        import contextlib
+        import tempfile
+
+        import gensql_gui
+
+        saved = list(sys.argv)
+        with tempfile.TemporaryFile(mode="w+") as sink:
+            try:
+                with contextlib.redirect_stdout(sink):
+                    code = gensql_gui._run_engine(["--version"])
+                sink.seek(0)
+                output = sink.read()
+            finally:
+                sys.argv[:] = saved
+        self.assertEqual(code, 0)
+        self.assertIn("GenSQL", output)

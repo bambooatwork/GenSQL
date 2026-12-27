@@ -153,7 +153,14 @@ def build_command(request, python=None, engine=None):
     if not os.path.isfile(script):
         raise ValueError("the attack engine is missing: %s" % script)
 
-    args = [executable, script, "-u", url]
+    if getattr(sys, "frozen", False) and python is None:
+        if script.lower().endswith(".py"):
+            # the packaged app runs the bundled engine through its own binary
+            args = [sys.executable, "--engine", "-u", url]
+        else:
+            args = [script, "-u", url]
+    else:
+        args = [executable, script, "-u", url]
     args.extend(dict((key, extra) for key, _, _, extra in GOALS)[request.goal])
 
     if request.goal == "table" and not (request.table or "").strip():
@@ -168,7 +175,7 @@ def build_command(request, python=None, engine=None):
             raise ValueError("could not read those options: %s" % error)
         if any(part in ("--wizard", "-w") for part in chosen):
             raise ValueError("the wizard needs a terminal; use the choices in the window instead")
-        args.extend(part for part in chosen if part not in args)
+        args.extend(chosen)
         return args
 
     method = (request.method or "GET").strip().upper()

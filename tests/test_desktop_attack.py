@@ -98,6 +98,29 @@ class CommandTests(unittest.TestCase):
         self.assertIn("--dbs", command)
         self.assertEqual(command[command.index("--threads") + 1], "4")
 
+    def test_own_options_preserve_repeated_values(self):
+        command = attack.build_command(
+            self.request(goal="own", extra="-H 'X-One: a' -H 'X-Two: b' --threads 4"), engine=ENGINE
+        )
+        self.assertEqual(command.count("-H"), 2)
+        self.assertEqual(command[-2:], ["--threads", "4"])
+
+    def test_frozen_build_runs_companion_executable_directly(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as folder:
+            engine = _fake_engine(folder, "", name="gensql-cli.exe")
+            with mock.patch.object(attack.sys, "frozen", True, create=True):
+                command = attack.build_command(self.request(), engine=engine)
+            self.assertEqual(command[:2], [engine, "-u"])
+
+    def test_frozen_build_runs_a_python_engine_through_its_own_binary(self):
+        from unittest import mock
+        with mock.patch.object(attack.sys, "frozen", True, create=True):
+            command = attack.build_command(self.request(), engine=ENGINE)
+        self.assertEqual(command[:3], [attack.sys.executable, "--engine", "-u"])
+        self.assertEqual(command.count("-u"), 1)
+        self.assertIn("http://127.0.0.1:8080/page?id=1", command)
+
     def test_own_options_need_text(self):
         with self.assertRaises(ValueError):
             attack.build_command(self.request(goal="own"), engine=ENGINE)
