@@ -294,9 +294,10 @@ class WindowDesignTests(unittest.TestCase):
         app = self.app
         chip = app._chips[1]
         app.chip_parameter.set("a_parameter_name_that_is_far_too_long_to_fit")
-        self.pump(0.12)
         self.assertGreater(chip._flash, 0.0)
         self.assertIn("\u2026", chip._value)
+        self.pump(0.4)
+        self.assertLess(chip._flash, 0.05)
         app.chip_parameter.set("id")
         self.pump(0.4)
         self.assertEqual(chip._value, "id")
