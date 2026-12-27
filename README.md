@@ -294,17 +294,21 @@ read what it means and how to fix it. Save the report as HTML, JSON, SARIF,
 Markdown or CSV from the File menu.
 
 The window is blue on the Defense tab and red on the Attack tab. When you
-switch, the colour and the underline glide across.
+switch, the tab pill slides across and the accent colour blends. The button in
+the top-right switches between following the system, Light and Dark (also
+Command/Control+Shift+T), with a short cross-fade; the choice is remembered.
+Cards, fields, buttons, switches and the grade ring all animate their hover,
+focus and press states.
 
-**Attack**: choose a goal, type the target address, tick the permission box and
-press **Run**. The console shows the live engine output. The table lists what
+**Attack**: choose a goal, type the target address, turn on the permission
+switch and press **Run**. The console shows the live engine output. The table lists what
 the engine found: the parameter, the injection type, the technique and payload,
 the database and its banner, and the request count. **Stop** ends a run;
 **Copy command** shows the same command for a terminal; **Save log** writes the
 console to a file.
 
 Use the attack tab only on systems you own or have written permission to test.
-The permission box must be ticked; the window does not start without it.
+The permission switch must be on; the window does not start without it.
 
 ### macOS .app + .dmg, Windows .exe
 
