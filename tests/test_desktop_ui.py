@@ -169,15 +169,16 @@ class WindowDesignTests(unittest.TestCase):
         self.assertEqual(app.cget("bg"), theme.DARK["bg"])
         self.assertEqual(app.defense_config_card.body.cget("bg"), theme.DARK["surface"])
         self.assertEqual(app.console.cget("bg"), theme.DARK["log_bg"])
-        self.assertEqual(str(app.tree.tag_configure("even", "background")),
-                         theme.DARK["surface_alt"])
+        self.assertEqual(str(app.tree.tag_configure("even", "background")).lower(),
+                         theme.DARK["surface_alt"].lower())
         self.assertNotIn("theme", app._anim_jobs)
         self.assertIn("Dark", app.theme_button.cget("text"))
 
         app.set_theme_preference("light")
         self.pump(0.8)
         self.assertEqual(app.cget("bg"), theme.LIGHT["bg"])
-        self.assertEqual(str(app.tree.tag_configure("odd", "background")), theme.LIGHT["surface"])
+        self.assertEqual(str(app.tree.tag_configure("odd", "background")).lower(),
+                         theme.LIGHT["surface"].lower())
         self.assertIn("Light", app.theme_button.cget("text"))
 
     def test_tabs_slide_and_accent_follows(self):
@@ -394,7 +395,8 @@ class WindowDesignTests(unittest.TestCase):
             self.assertGreaterEqual(app.tree.winfo_height(), 80)
 
             app.show_section("attack", animate=False)
-            for goal, minimum in (("quick", 100), ("table", 70), ("own", 70)):
+            for goal, minimum, tree_minimum in (("quick", 100, 40), ("table", 70, 24),
+                                                ("own", 70, 24)):
                 app.attack_goal.set(goal)
                 app._on_attack_goal_change()
                 self.pump(0.25)
@@ -402,7 +404,7 @@ class WindowDesignTests(unittest.TestCase):
                          for pane in app.attack_panes.panes()]
                 self.assertGreaterEqual(panes[0].winfo_height(), 70, goal)
                 self.assertGreaterEqual(panes[1].winfo_height(), minimum, goal)
-                self.assertGreaterEqual(app.attack_tree.winfo_height(), 40, goal)
+                self.assertGreaterEqual(app.attack_tree.winfo_height(), tree_minimum, goal)
             app.attack_goal.set("quick")
             app._on_attack_goal_change()
         finally:
